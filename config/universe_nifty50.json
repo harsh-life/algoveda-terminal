@@ -1,0 +1,22 @@
+{
+  "benchmark": { "local": "NIFTY50", "yahoo": "^NSEI" },
+  "note": "Edit freely. 'local' is the CSV name in data/, 'yahoo' is the Yahoo Finance symbol used by `fetch`.",
+  "symbols": [
+    { "local": "RELIANCE", "yahoo": "RELIANCE.NS" }, { "local": "TCS", "yahoo": "TCS.NS" }, { "local": "HDFCBANK", "yahoo": "HDFCBANK.NS" },
+    { "local": "INFY", "yahoo": "INFY.NS" }, { "local": "ICICIBANK", "yahoo": "ICICIBANK.NS" }, { "local": "HINDUNILVR", "yahoo": "HINDUNILVR.NS" },
+    { "local": "ITC", "yahoo": "ITC.NS" }, { "local": "SBIN", "yahoo": "SBIN.NS" }, { "local": "BHARTIARTL", "yahoo": "BHARTIARTL.NS" },
+    { "local": "KOTAKBANK", "yahoo": "KOTAKBANK.NS" }, { "local": "LT", "yahoo": "LT.NS" }, { "local": "AXISBANK", "yahoo": "AXISBANK.NS" },
+    { "local": "ASIANPAINT", "yahoo": "ASIANPAINT.NS" }, { "local": "MARUTI", "yahoo": "MARUTI.NS" }, { "local": "BAJFINANCE", "yahoo": "BAJFINANCE.NS" },
+    { "local": "HCLTECH", "yahoo": "HCLTECH.NS" }, { "local": "SUNPHARMA", "yahoo": "SUNPHARMA.NS" }, { "local": "TITAN", "yahoo": "TITAN.NS" },
+    { "local": "ULTRACEMCO", "yahoo": "ULTRACEMCO.NS" }, { "local": "NESTLEIND", "yahoo": "NESTLEIND.NS" }, { "local": "WIPRO", "yahoo": "WIPRO.NS" },
+    { "local": "ONGC", "yahoo": "ONGC.NS" }, { "local": "NTPC", "yahoo": "NTPC.NS" }, { "local": "POWERGRID", "yahoo": "POWERGRID.NS" },
+    { "local": "TATASTEEL", "yahoo": "TATASTEEL.NS" }, { "local": "JSWSTEEL", "yahoo": "JSWSTEEL.NS" }, { "local": "M_M", "yahoo": "M&M.NS" },
+    { "local": "ADANIPORTS", "yahoo": "ADANIPORTS.NS" }, { "local": "COALINDIA", "yahoo": "COALINDIA.NS" }, { "local": "TECHM", "yahoo": "TECHM.NS" },
+    { "local": "INDUSINDBK", "yahoo": "INDUSINDBK.NS" }, { "local": "BAJAJFINSV", "yahoo": "BAJAJFINSV.NS" }, { "local": "DRREDDY", "yahoo": "DRREDDY.NS" },
+    { "local": "CIPLA", "yahoo": "CIPLA.NS" }, { "local": "EICHERMOT", "yahoo": "EICHERMOT.NS" }, { "local": "GRASIM", "yahoo": "GRASIM.NS" },
+    { "local": "HEROMOTOCO", "yahoo": "HEROMOTOCO.NS" }, { "local": "BRITANNIA", "yahoo": "BRITANNIA.NS" }, { "local": "APOLLOHOSP", "yahoo": "APOLLOHOSP.NS" },
+    { "local": "DIVISLAB", "yahoo": "DIVISLAB.NS" }, { "local": "BPCL", "yahoo": "BPCL.NS" }, { "local": "HINDALCO", "yahoo": "HINDALCO.NS" },
+    { "local": "SBILIFE", "yahoo": "SBILIFE.NS" }, { "local": "HDFCLIFE", "yahoo": "HDFCLIFE.NS" }, { "local": "TATACONSUM", "yahoo": "TATACONSUM.NS" },
+    { "local": "ADANIENT", "yahoo": "ADANIENT.NS" }
+  ]
+}

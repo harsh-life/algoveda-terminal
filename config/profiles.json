@@ -1,0 +1,19 @@
+{
+  "_note": "Chosen on 2016-2022 only, then confirmed once on 2023+ hold-out (see README results). Use with --profile NAME. Universe: pass --symbols or point ALGOBOT_DATA at your fetched data.",
+  "balanced": {
+    "description": "Trend ensemble, 15 positions, graded drawdown de-risking. Best risk/return balance in testing.",
+    "strategy": "trend_ensemble",
+    "flags": { "max-positions": "15", "dd-derisk": "0.08,0.22,0.4", "cash-yield": "6" }
+  },
+  "defensive": {
+    "description": "Balanced + portfolio volatility target. Lowest drawdown in testing, gives up some return.",
+    "strategy": "trend_ensemble",
+    "flags": { "max-positions": "15", "dd-derisk": "0.08,0.22,0.4", "port-vol": "0.15", "cash-yield": "6" }
+  },
+  "aggressive": {
+    "description": "Concentrated momentum rotation (8 names, equal weight) with de-risking. Highest return AND highest drawdown/concentration risk.",
+    "strategy": "momentum_rotation",
+    "params": { "lookback": "126", "skip": "0", "topN": "8" },
+    "flags": { "max-positions": "8", "sizing": "fixed", "dd-derisk": "0.08,0.22,0.4", "port-vol": "0.18", "cash-yield": "6" }
+  }
+}

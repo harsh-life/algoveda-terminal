@@ -1,0 +1,2508 @@
+{
+ "benchmark": {
+  "local": "NIFTY50",
+  "yahoo": "^NSEI"
+ },
+ "symbols": [
+  {
+   "local": "360ONE",
+   "yahoo": "360ONE.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "ABB",
+   "yahoo": "ABB.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "ACC",
+   "yahoo": "ACC.NS",
+   "sector": "Construction Materials"
+  },
+  {
+   "local": "ACMESOLAR",
+   "yahoo": "ACMESOLAR.NS",
+   "sector": "Power"
+  },
+  {
+   "local": "AIAENG",
+   "yahoo": "AIAENG.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "APLAPOLLO",
+   "yahoo": "APLAPOLLO.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "AUBANK",
+   "yahoo": "AUBANK.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "AWL",
+   "yahoo": "AWL.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "AADHARHFC",
+   "yahoo": "AADHARHFC.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "AARTIIND",
+   "yahoo": "AARTIIND.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "AAVAS",
+   "yahoo": "AAVAS.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "ABBOTINDIA",
+   "yahoo": "ABBOTINDIA.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "ACE",
+   "yahoo": "ACE.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "ACUTAAS",
+   "yahoo": "ACUTAAS.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "ADANIENSOL",
+   "yahoo": "ADANIENSOL.NS",
+   "sector": "Power"
+  },
+  {
+   "local": "ADANIENT",
+   "yahoo": "ADANIENT.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "ADANIGREEN",
+   "yahoo": "ADANIGREEN.NS",
+   "sector": "Power"
+  },
+  {
+   "local": "ADANIPORTS",
+   "yahoo": "ADANIPORTS.NS",
+   "sector": "Services"
+  },
+  {
+   "local": "ADANIPOWER",
+   "yahoo": "ADANIPOWER.NS",
+   "sector": "Power"
+  },
+  {
+   "local": "ATGL",
+   "yahoo": "ATGL.NS",
+   "sector": "Oil Gas & Consumable Fuels"
+  },
+  {
+   "local": "ABCAPITAL",
+   "yahoo": "ABCAPITAL.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "ABREL",
+   "yahoo": "ABREL.NS",
+   "sector": "Realty"
+  },
+  {
+   "local": "ABSLAMC",
+   "yahoo": "ABSLAMC.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "CPPLUS",
+   "yahoo": "CPPLUS.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "AEGISLOG",
+   "yahoo": "AEGISLOG.NS",
+   "sector": "Oil Gas & Consumable Fuels"
+  },
+  {
+   "local": "AEGISVOPAK",
+   "yahoo": "AEGISVOPAK.NS",
+   "sector": "Oil Gas & Consumable Fuels"
+  },
+  {
+   "local": "AETHER",
+   "yahoo": "AETHER.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "AFCONS",
+   "yahoo": "AFCONS.NS",
+   "sector": "Construction"
+  },
+  {
+   "local": "AFFLE",
+   "yahoo": "AFFLE.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "AJANTPHARM",
+   "yahoo": "AJANTPHARM.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "ALKEM",
+   "yahoo": "ALKEM.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "ABDL",
+   "yahoo": "ABDL.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "ARE_M",
+   "yahoo": "ARE&M.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "AMBER",
+   "yahoo": "AMBER.NS",
+   "sector": "Consumer Durables"
+  },
+  {
+   "local": "AMBUJACEM",
+   "yahoo": "AMBUJACEM.NS",
+   "sector": "Construction Materials"
+  },
+  {
+   "local": "ANANDRATHI",
+   "yahoo": "ANANDRATHI.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "ANANTRAJ",
+   "yahoo": "ANANTRAJ.NS",
+   "sector": "Realty"
+  },
+  {
+   "local": "ANGELONE",
+   "yahoo": "ANGELONE.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "ANTHEM",
+   "yahoo": "ANTHEM.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "ANURAS",
+   "yahoo": "ANURAS.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "APARINDS",
+   "yahoo": "APARINDS.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "APOLLOHOSP",
+   "yahoo": "APOLLOHOSP.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "APOLLOTYRE",
+   "yahoo": "APOLLOTYRE.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "APTUS",
+   "yahoo": "APTUS.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "ASAHIINDIA",
+   "yahoo": "ASAHIINDIA.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "ASHOKLEY",
+   "yahoo": "ASHOKLEY.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "ASIANPAINT",
+   "yahoo": "ASIANPAINT.NS",
+   "sector": "Consumer Durables"
+  },
+  {
+   "local": "ASTERDM",
+   "yahoo": "ASTERDM.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "ASTRAL",
+   "yahoo": "ASTRAL.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "ATHERENERG",
+   "yahoo": "ATHERENERG.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "ATUL",
+   "yahoo": "ATUL.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "AUROPHARMA",
+   "yahoo": "AUROPHARMA.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "AIIL",
+   "yahoo": "AIIL.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "AVANTIFEED",
+   "yahoo": "AVANTIFEED.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "DMART",
+   "yahoo": "DMART.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "AXISBANK",
+   "yahoo": "AXISBANK.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "AZAD",
+   "yahoo": "AZAD.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "BEML",
+   "yahoo": "BEML.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "BLS",
+   "yahoo": "BLS.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "BSE",
+   "yahoo": "BSE.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "BAGMANE",
+   "yahoo": "BAGMANE.NS",
+   "sector": "Realty"
+  },
+  {
+   "local": "BAJAJ_AUTO",
+   "yahoo": "BAJAJ-AUTO.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "BAJFINANCE",
+   "yahoo": "BAJFINANCE.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "BAJAJFINSV",
+   "yahoo": "BAJAJFINSV.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "BAJAJHLDNG",
+   "yahoo": "BAJAJHLDNG.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "BAJAJHFL",
+   "yahoo": "BAJAJHFL.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "BALKRISIND",
+   "yahoo": "BALKRISIND.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "BALRAMCHIN",
+   "yahoo": "BALRAMCHIN.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "BANDHANBNK",
+   "yahoo": "BANDHANBNK.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "BANKBARODA",
+   "yahoo": "BANKBARODA.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "BANKINDIA",
+   "yahoo": "BANKINDIA.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "MAHABANK",
+   "yahoo": "MAHABANK.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "BATAINDIA",
+   "yahoo": "BATAINDIA.NS",
+   "sector": "Consumer Durables"
+  },
+  {
+   "local": "BELRISE",
+   "yahoo": "BELRISE.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "BERGEPAINT",
+   "yahoo": "BERGEPAINT.NS",
+   "sector": "Consumer Durables"
+  },
+  {
+   "local": "BHARATCOAL",
+   "yahoo": "BHARATCOAL.NS",
+   "sector": "Oil Gas & Consumable Fuels"
+  },
+  {
+   "local": "BDL",
+   "yahoo": "BDL.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "BEL",
+   "yahoo": "BEL.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "BHARATFORG",
+   "yahoo": "BHARATFORG.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "BHEL",
+   "yahoo": "BHEL.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "BPCL",
+   "yahoo": "BPCL.NS",
+   "sector": "Oil Gas & Consumable Fuels"
+  },
+  {
+   "local": "BHARTIARTL",
+   "yahoo": "BHARTIARTL.NS",
+   "sector": "Telecommunication"
+  },
+  {
+   "local": "BHARTIHEXA",
+   "yahoo": "BHARTIHEXA.NS",
+   "sector": "Telecommunication"
+  },
+  {
+   "local": "GROWW",
+   "yahoo": "GROWW.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "BIOCON",
+   "yahoo": "BIOCON.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "BSOFT",
+   "yahoo": "BSOFT.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "BBOX",
+   "yahoo": "BBOX.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "BLUESTARCO",
+   "yahoo": "BLUESTARCO.NS",
+   "sector": "Consumer Durables"
+  },
+  {
+   "local": "BOSCHLTD",
+   "yahoo": "BOSCHLTD.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "FIRSTCRY",
+   "yahoo": "FIRSTCRY.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "BRIGADE",
+   "yahoo": "BRIGADE.NS",
+   "sector": "Realty"
+  },
+  {
+   "local": "BRITANNIA",
+   "yahoo": "BRITANNIA.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "BIRET",
+   "yahoo": "BIRET.NS",
+   "sector": "Realty"
+  },
+  {
+   "local": "CCL",
+   "yahoo": "CCL.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "CESC",
+   "yahoo": "CESC.NS",
+   "sector": "Power"
+  },
+  {
+   "local": "CGPOWER",
+   "yahoo": "CGPOWER.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "CIEINDIA",
+   "yahoo": "CIEINDIA.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "CRISIL",
+   "yahoo": "CRISIL.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "CANFINHOME",
+   "yahoo": "CANFINHOME.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "CANBK",
+   "yahoo": "CANBK.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "CANHLIFE",
+   "yahoo": "CANHLIFE.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "CAPLIPOINT",
+   "yahoo": "CAPLIPOINT.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "CGCL",
+   "yahoo": "CGCL.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "CARBORUNIV",
+   "yahoo": "CARBORUNIV.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "CARTRADE",
+   "yahoo": "CARTRADE.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "CASTROLIND",
+   "yahoo": "CASTROLIND.NS",
+   "sector": "Oil Gas & Consumable Fuels"
+  },
+  {
+   "local": "CEATLTD",
+   "yahoo": "CEATLTD.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "CEMPRO",
+   "yahoo": "CEMPRO.NS",
+   "sector": "Construction"
+  },
+  {
+   "local": "CENTRALBK",
+   "yahoo": "CENTRALBK.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "CDSL",
+   "yahoo": "CDSL.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "CMPDI",
+   "yahoo": "CMPDI.NS",
+   "sector": "Services"
+  },
+  {
+   "local": "CHAMBLFERT",
+   "yahoo": "CHAMBLFERT.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "CHENNPETRO",
+   "yahoo": "CHENNPETRO.NS",
+   "sector": "Oil Gas & Consumable Fuels"
+  },
+  {
+   "local": "CHOICEIN",
+   "yahoo": "CHOICEIN.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "CHOLAHLDNG",
+   "yahoo": "CHOLAHLDNG.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "CHOLAFIN",
+   "yahoo": "CHOLAFIN.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "CIPLA",
+   "yahoo": "CIPLA.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "CUB",
+   "yahoo": "CUB.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "CLEANMAX",
+   "yahoo": "CLEANMAX.NS",
+   "sector": "Power"
+  },
+  {
+   "local": "CLEAN",
+   "yahoo": "CLEAN.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "COALINDIA",
+   "yahoo": "COALINDIA.NS",
+   "sector": "Oil Gas & Consumable Fuels"
+  },
+  {
+   "local": "COCHINSHIP",
+   "yahoo": "COCHINSHIP.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "COFORGE",
+   "yahoo": "COFORGE.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "COHANCE",
+   "yahoo": "COHANCE.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "COLPAL",
+   "yahoo": "COLPAL.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "CAMS",
+   "yahoo": "CAMS.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "CONCORDBIO",
+   "yahoo": "CONCORDBIO.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "CONCOR",
+   "yahoo": "CONCOR.NS",
+   "sector": "Services"
+  },
+  {
+   "local": "COROMANDEL",
+   "yahoo": "COROMANDEL.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "CRAFTSMAN",
+   "yahoo": "CRAFTSMAN.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "CREDITACC",
+   "yahoo": "CREDITACC.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "CROMPTON",
+   "yahoo": "CROMPTON.NS",
+   "sector": "Consumer Durables"
+  },
+  {
+   "local": "CUMMINSIND",
+   "yahoo": "CUMMINSIND.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "CUPID",
+   "yahoo": "CUPID.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "CYIENT",
+   "yahoo": "CYIENT.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "DLF",
+   "yahoo": "DLF.NS",
+   "sector": "Realty"
+  },
+  {
+   "local": "DOMS",
+   "yahoo": "DOMS.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "DABUR",
+   "yahoo": "DABUR.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "DALBHARAT",
+   "yahoo": "DALBHARAT.NS",
+   "sector": "Construction Materials"
+  },
+  {
+   "local": "DATAPATTNS",
+   "yahoo": "DATAPATTNS.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "DEEPAKFERT",
+   "yahoo": "DEEPAKFERT.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "DEEPAKNTR",
+   "yahoo": "DEEPAKNTR.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "DELHIVERY",
+   "yahoo": "DELHIVERY.NS",
+   "sector": "Services"
+  },
+  {
+   "local": "DEVYANI",
+   "yahoo": "DEVYANI.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "DIVISLAB",
+   "yahoo": "DIVISLAB.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "DIXON",
+   "yahoo": "DIXON.NS",
+   "sector": "Consumer Durables"
+  },
+  {
+   "local": "LALPATHLAB",
+   "yahoo": "LALPATHLAB.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "DRREDDY",
+   "yahoo": "DRREDDY.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "EIDPARRY",
+   "yahoo": "EIDPARRY.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "EIHOTEL",
+   "yahoo": "EIHOTEL.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "EMBASSY",
+   "yahoo": "EMBASSY.NS",
+   "sector": "Realty"
+  },
+  {
+   "local": "EICHERMOT",
+   "yahoo": "EICHERMOT.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "ELECON",
+   "yahoo": "ELECON.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "ELGIEQUIP",
+   "yahoo": "ELGIEQUIP.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "EMAMILTD",
+   "yahoo": "EMAMILTD.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "EMCURE",
+   "yahoo": "EMCURE.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "EMMVEE",
+   "yahoo": "EMMVEE.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "ENDURANCE",
+   "yahoo": "ENDURANCE.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "ENGINERSIN",
+   "yahoo": "ENGINERSIN.NS",
+   "sector": "Construction"
+  },
+  {
+   "local": "ESCORTS",
+   "yahoo": "ESCORTS.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "ETERNAL",
+   "yahoo": "ETERNAL.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "EXIDEIND",
+   "yahoo": "EXIDEIND.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "NYKAA",
+   "yahoo": "NYKAA.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "FEDERALBNK",
+   "yahoo": "FEDERALBNK.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "FACT",
+   "yahoo": "FACT.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "FINCABLES",
+   "yahoo": "FINCABLES.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "FSL",
+   "yahoo": "FSL.NS",
+   "sector": "Services"
+  },
+  {
+   "local": "FIVESTAR",
+   "yahoo": "FIVESTAR.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "FORCEMOT",
+   "yahoo": "FORCEMOT.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "FORTIS",
+   "yahoo": "FORTIS.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "FRACTAL",
+   "yahoo": "FRACTAL.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "GAIL",
+   "yahoo": "GAIL.NS",
+   "sector": "Oil Gas & Consumable Fuels"
+  },
+  {
+   "local": "GVT_D",
+   "yahoo": "GVT&D.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "GMRAIRPORT",
+   "yahoo": "GMRAIRPORT.NS",
+   "sector": "Services"
+  },
+  {
+   "local": "GABRIEL",
+   "yahoo": "GABRIEL.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "GALLANTT",
+   "yahoo": "GALLANTT.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "GRSE",
+   "yahoo": "GRSE.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "GICRE",
+   "yahoo": "GICRE.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "GILLETTE",
+   "yahoo": "GILLETTE.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "GLAND",
+   "yahoo": "GLAND.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "GLAXO",
+   "yahoo": "GLAXO.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "GLENMARK",
+   "yahoo": "GLENMARK.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "MEDANTA",
+   "yahoo": "MEDANTA.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "GPIL",
+   "yahoo": "GPIL.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "GODFRYPHLP",
+   "yahoo": "GODFRYPHLP.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "GODREJCP",
+   "yahoo": "GODREJCP.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "GODREJIND",
+   "yahoo": "GODREJIND.NS",
+   "sector": "Diversified"
+  },
+  {
+   "local": "GODREJPROP",
+   "yahoo": "GODREJPROP.NS",
+   "sector": "Realty"
+  },
+  {
+   "local": "GRANULES",
+   "yahoo": "GRANULES.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "GRAPHITE",
+   "yahoo": "GRAPHITE.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "GRASIM",
+   "yahoo": "GRASIM.NS",
+   "sector": "Construction Materials"
+  },
+  {
+   "local": "GRAVITA",
+   "yahoo": "GRAVITA.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "GESHIP",
+   "yahoo": "GESHIP.NS",
+   "sector": "Services"
+  },
+  {
+   "local": "FLUOROCHEM",
+   "yahoo": "FLUOROCHEM.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "GMDCLTD",
+   "yahoo": "GMDCLTD.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "HBLENGINE",
+   "yahoo": "HBLENGINE.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "HCLTECH",
+   "yahoo": "HCLTECH.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "HDBFS",
+   "yahoo": "HDBFS.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "HDFCAMC",
+   "yahoo": "HDFCAMC.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "HDFCBANK",
+   "yahoo": "HDFCBANK.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "HDFCLIFE",
+   "yahoo": "HDFCLIFE.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "HEGAM",
+   "yahoo": "HEGAM.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "HFCL",
+   "yahoo": "HFCL.NS",
+   "sector": "Telecommunication"
+  },
+  {
+   "local": "HAVELLS",
+   "yahoo": "HAVELLS.NS",
+   "sector": "Consumer Durables"
+  },
+  {
+   "local": "HEROMOTOCO",
+   "yahoo": "HEROMOTOCO.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "HEXT",
+   "yahoo": "HEXT.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "HSCL",
+   "yahoo": "HSCL.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "HINDALCO",
+   "yahoo": "HINDALCO.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "HAL",
+   "yahoo": "HAL.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "HINDCOPPER",
+   "yahoo": "HINDCOPPER.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "HINDPETRO",
+   "yahoo": "HINDPETRO.NS",
+   "sector": "Oil Gas & Consumable Fuels"
+  },
+  {
+   "local": "HINDUNILVR",
+   "yahoo": "HINDUNILVR.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "HINDZINC",
+   "yahoo": "HINDZINC.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "POWERINDIA",
+   "yahoo": "POWERINDIA.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "HOMEFIRST",
+   "yahoo": "HOMEFIRST.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "HONASA",
+   "yahoo": "HONASA.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "HONAUT",
+   "yahoo": "HONAUT.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "HUDCO",
+   "yahoo": "HUDCO.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "HYUNDAI",
+   "yahoo": "HYUNDAI.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "ICICIBANK",
+   "yahoo": "ICICIBANK.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "ICICILIFE",
+   "yahoo": "ICICILIFE.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "ICICIGI",
+   "yahoo": "ICICIGI.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "ICICIAMC",
+   "yahoo": "ICICIAMC.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "IDBI",
+   "yahoo": "IDBI.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "IDFCFIRSTB",
+   "yahoo": "IDFCFIRSTB.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "IFCI",
+   "yahoo": "IFCI.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "IIFL",
+   "yahoo": "IIFL.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "INOXINDIA",
+   "yahoo": "INOXINDIA.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "IRB",
+   "yahoo": "IRB.NS",
+   "sector": "Construction"
+  },
+  {
+   "local": "IRCON",
+   "yahoo": "IRCON.NS",
+   "sector": "Construction"
+  },
+  {
+   "local": "ITCHOTELS",
+   "yahoo": "ITCHOTELS.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "ITC",
+   "yahoo": "ITC.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "ITI",
+   "yahoo": "ITI.NS",
+   "sector": "Telecommunication"
+  },
+  {
+   "local": "INDIACEM",
+   "yahoo": "INDIACEM.NS",
+   "sector": "Construction Materials"
+  },
+  {
+   "local": "INDIAMART",
+   "yahoo": "INDIAMART.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "INDIANB",
+   "yahoo": "INDIANB.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "IEX",
+   "yahoo": "IEX.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "INDHOTEL",
+   "yahoo": "INDHOTEL.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "IOC",
+   "yahoo": "IOC.NS",
+   "sector": "Oil Gas & Consumable Fuels"
+  },
+  {
+   "local": "IOB",
+   "yahoo": "IOB.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "IRCTC",
+   "yahoo": "IRCTC.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "IRFC",
+   "yahoo": "IRFC.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "IREDA",
+   "yahoo": "IREDA.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "IGL",
+   "yahoo": "IGL.NS",
+   "sector": "Oil Gas & Consumable Fuels"
+  },
+  {
+   "local": "INDUSTOWER",
+   "yahoo": "INDUSTOWER.NS",
+   "sector": "Telecommunication"
+  },
+  {
+   "local": "INDUSINDBK",
+   "yahoo": "INDUSINDBK.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "NAUKRI",
+   "yahoo": "NAUKRI.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "INFY",
+   "yahoo": "INFY.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "INOXWIND",
+   "yahoo": "INOXWIND.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "INTELLECT",
+   "yahoo": "INTELLECT.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "INDIGO",
+   "yahoo": "INDIGO.NS",
+   "sector": "Services"
+  },
+  {
+   "local": "IGIL",
+   "yahoo": "IGIL.NS",
+   "sector": "Services"
+  },
+  {
+   "local": "IKS",
+   "yahoo": "IKS.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "IPCALAB",
+   "yahoo": "IPCALAB.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "JKCEMENT",
+   "yahoo": "JKCEMENT.NS",
+   "sector": "Construction Materials"
+  },
+  {
+   "local": "JBMA",
+   "yahoo": "JBMA.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "JKTYRE",
+   "yahoo": "JKTYRE.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "JMFINANCIL",
+   "yahoo": "JMFINANCIL.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "JSWCEMENT",
+   "yahoo": "JSWCEMENT.NS",
+   "sector": "Construction Materials"
+  },
+  {
+   "local": "JSWENERGY",
+   "yahoo": "JSWENERGY.NS",
+   "sector": "Power"
+  },
+  {
+   "local": "JSWINFRA",
+   "yahoo": "JSWINFRA.NS",
+   "sector": "Services"
+  },
+  {
+   "local": "JSWSTEEL",
+   "yahoo": "JSWSTEEL.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "JAINREC",
+   "yahoo": "JAINREC.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "JPPOWER",
+   "yahoo": "JPPOWER.NS",
+   "sector": "Power"
+  },
+  {
+   "local": "J_KBANK",
+   "yahoo": "J&KBANK.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "JINDALSAW",
+   "yahoo": "JINDALSAW.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "JSL",
+   "yahoo": "JSL.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "JINDALSTEL",
+   "yahoo": "JINDALSTEL.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "JIOFIN",
+   "yahoo": "JIOFIN.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "JUBLFOOD",
+   "yahoo": "JUBLFOOD.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "JUBLINGREA",
+   "yahoo": "JUBLINGREA.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "JWL",
+   "yahoo": "JWL.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "JYOTICNC",
+   "yahoo": "JYOTICNC.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "KPRMILL",
+   "yahoo": "KPRMILL.NS",
+   "sector": "Textiles"
+  },
+  {
+   "local": "KEI",
+   "yahoo": "KEI.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "KPITTECH",
+   "yahoo": "KPITTECH.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "KSB",
+   "yahoo": "KSB.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "KAJARIACER",
+   "yahoo": "KAJARIACER.NS",
+   "sector": "Consumer Durables"
+  },
+  {
+   "local": "KPIL",
+   "yahoo": "KPIL.NS",
+   "sector": "Construction"
+  },
+  {
+   "local": "KALYANKJIL",
+   "yahoo": "KALYANKJIL.NS",
+   "sector": "Consumer Durables"
+  },
+  {
+   "local": "KARURVYSYA",
+   "yahoo": "KARURVYSYA.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "KAYNES",
+   "yahoo": "KAYNES.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "KEC",
+   "yahoo": "KEC.NS",
+   "sector": "Construction"
+  },
+  {
+   "local": "KFINTECH",
+   "yahoo": "KFINTECH.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "KIRLOSBROS",
+   "yahoo": "KIRLOSBROS.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "KIRLOSENG",
+   "yahoo": "KIRLOSENG.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "KOTAKBANK",
+   "yahoo": "KOTAKBANK.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "KIMS",
+   "yahoo": "KIMS.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "LTF",
+   "yahoo": "LTF.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "LTTS",
+   "yahoo": "LTTS.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "LGEINDIA",
+   "yahoo": "LGEINDIA.NS",
+   "sector": "Consumer Durables"
+  },
+  {
+   "local": "LICHSGFIN",
+   "yahoo": "LICHSGFIN.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "LTFOODS",
+   "yahoo": "LTFOODS.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "LTM",
+   "yahoo": "LTM.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "LT",
+   "yahoo": "LT.NS",
+   "sector": "Construction"
+  },
+  {
+   "local": "LAURUSLABS",
+   "yahoo": "LAURUSLABS.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "LEMONTREE",
+   "yahoo": "LEMONTREE.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "LENSKART",
+   "yahoo": "LENSKART.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "LICI",
+   "yahoo": "LICI.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "LINDEINDIA",
+   "yahoo": "LINDEINDIA.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "LLOYDSME",
+   "yahoo": "LLOYDSME.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "LODHA",
+   "yahoo": "LODHA.NS",
+   "sector": "Realty"
+  },
+  {
+   "local": "LUPIN",
+   "yahoo": "LUPIN.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "MMTC",
+   "yahoo": "MMTC.NS",
+   "sector": "Services"
+  },
+  {
+   "local": "MRF",
+   "yahoo": "MRF.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "MTARTECH",
+   "yahoo": "MTARTECH.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "MGL",
+   "yahoo": "MGL.NS",
+   "sector": "Oil Gas & Consumable Fuels"
+  },
+  {
+   "local": "M_MFIN",
+   "yahoo": "M&MFIN.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "M_M",
+   "yahoo": "M&M.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "MANAPPURAM",
+   "yahoo": "MANAPPURAM.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "MRPL",
+   "yahoo": "MRPL.NS",
+   "sector": "Oil Gas & Consumable Fuels"
+  },
+  {
+   "local": "MANKIND",
+   "yahoo": "MANKIND.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "MARICO",
+   "yahoo": "MARICO.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "MARUTI",
+   "yahoo": "MARUTI.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "MFSL",
+   "yahoo": "MFSL.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "MAXHEALTH",
+   "yahoo": "MAXHEALTH.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "MAZDOCK",
+   "yahoo": "MAZDOCK.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "MEESHO",
+   "yahoo": "MEESHO.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "MINDACORP",
+   "yahoo": "MINDACORP.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "MSUMI",
+   "yahoo": "MSUMI.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "MOTILALOFS",
+   "yahoo": "MOTILALOFS.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "MPHASIS",
+   "yahoo": "MPHASIS.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "MCX",
+   "yahoo": "MCX.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "MUTHOOTFIN",
+   "yahoo": "MUTHOOTFIN.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "NATCOPHARM",
+   "yahoo": "NATCOPHARM.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "NBCC",
+   "yahoo": "NBCC.NS",
+   "sector": "Construction"
+  },
+  {
+   "local": "NCC",
+   "yahoo": "NCC.NS",
+   "sector": "Construction"
+  },
+  {
+   "local": "NHPC",
+   "yahoo": "NHPC.NS",
+   "sector": "Power"
+  },
+  {
+   "local": "NLCINDIA",
+   "yahoo": "NLCINDIA.NS",
+   "sector": "Power"
+  },
+  {
+   "local": "NMDC",
+   "yahoo": "NMDC.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "NSLNISP",
+   "yahoo": "NSLNISP.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "NTPCGREEN",
+   "yahoo": "NTPCGREEN.NS",
+   "sector": "Power"
+  },
+  {
+   "local": "NTPC",
+   "yahoo": "NTPC.NS",
+   "sector": "Power"
+  },
+  {
+   "local": "NH",
+   "yahoo": "NH.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "NATIONALUM",
+   "yahoo": "NATIONALUM.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "NAVA",
+   "yahoo": "NAVA.NS",
+   "sector": "Power"
+  },
+  {
+   "local": "NAVINFLUOR",
+   "yahoo": "NAVINFLUOR.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "NESTLEIND",
+   "yahoo": "NESTLEIND.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "NETWEB",
+   "yahoo": "NETWEB.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "NEULANDLAB",
+   "yahoo": "NEULANDLAB.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "NAM_INDIA",
+   "yahoo": "NAM-INDIA.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "NUVAMA",
+   "yahoo": "NUVAMA.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "NUVOCO",
+   "yahoo": "NUVOCO.NS",
+   "sector": "Construction Materials"
+  },
+  {
+   "local": "OBEROIRLTY",
+   "yahoo": "OBEROIRLTY.NS",
+   "sector": "Realty"
+  },
+  {
+   "local": "ONGC",
+   "yahoo": "ONGC.NS",
+   "sector": "Oil Gas & Consumable Fuels"
+  },
+  {
+   "local": "OIL",
+   "yahoo": "OIL.NS",
+   "sector": "Oil Gas & Consumable Fuels"
+  },
+  {
+   "local": "OLAELEC",
+   "yahoo": "OLAELEC.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "OLECTRA",
+   "yahoo": "OLECTRA.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "PAYTM",
+   "yahoo": "PAYTM.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "ONESOURCE",
+   "yahoo": "ONESOURCE.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "OFSS",
+   "yahoo": "OFSS.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "POLICYBZR",
+   "yahoo": "POLICYBZR.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "PCBL",
+   "yahoo": "PCBL.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "PGEL",
+   "yahoo": "PGEL.NS",
+   "sector": "Consumer Durables"
+  },
+  {
+   "local": "PIIND",
+   "yahoo": "PIIND.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "PNBHOUSING",
+   "yahoo": "PNBHOUSING.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "PTCIL",
+   "yahoo": "PTCIL.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "PVRINOX",
+   "yahoo": "PVRINOX.NS",
+   "sector": "Media Entertainment & Publication"
+  },
+  {
+   "local": "PAGEIND",
+   "yahoo": "PAGEIND.NS",
+   "sector": "Textiles"
+  },
+  {
+   "local": "PARADEEP",
+   "yahoo": "PARADEEP.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "PATANJALI",
+   "yahoo": "PATANJALI.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "PERSISTENT",
+   "yahoo": "PERSISTENT.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "PETRONET",
+   "yahoo": "PETRONET.NS",
+   "sector": "Oil Gas & Consumable Fuels"
+  },
+  {
+   "local": "PHOENIXLTD",
+   "yahoo": "PHOENIXLTD.NS",
+   "sector": "Realty"
+  },
+  {
+   "local": "PWL",
+   "yahoo": "PWL.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "PIDILITIND",
+   "yahoo": "PIDILITIND.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "PINELABS",
+   "yahoo": "PINELABS.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "PIRAMALFIN",
+   "yahoo": "PIRAMALFIN.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "PPLPHARMA",
+   "yahoo": "PPLPHARMA.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "POLYMED",
+   "yahoo": "POLYMED.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "POLYCAB",
+   "yahoo": "POLYCAB.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "POONAWALLA",
+   "yahoo": "POONAWALLA.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "PFC",
+   "yahoo": "PFC.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "POWERGRID",
+   "yahoo": "POWERGRID.NS",
+   "sector": "Power"
+  },
+  {
+   "local": "PREMIERENE",
+   "yahoo": "PREMIERENE.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "PRESTIGE",
+   "yahoo": "PRESTIGE.NS",
+   "sector": "Realty"
+  },
+  {
+   "local": "PFOCUS",
+   "yahoo": "PFOCUS.NS",
+   "sector": "Media Entertainment & Publication"
+  },
+  {
+   "local": "PRIVISCL",
+   "yahoo": "PRIVISCL.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "PNB",
+   "yahoo": "PNB.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "RRKABEL",
+   "yahoo": "RRKABEL.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "RBLBANK",
+   "yahoo": "RBLBANK.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "RECLTD",
+   "yahoo": "RECLTD.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "RHIM",
+   "yahoo": "RHIM.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "RITES",
+   "yahoo": "RITES.NS",
+   "sector": "Construction"
+  },
+  {
+   "local": "RADICO",
+   "yahoo": "RADICO.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "RVNL",
+   "yahoo": "RVNL.NS",
+   "sector": "Construction"
+  },
+  {
+   "local": "RAILTEL",
+   "yahoo": "RAILTEL.NS",
+   "sector": "Telecommunication"
+  },
+  {
+   "local": "RAINBOW",
+   "yahoo": "RAINBOW.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "RKFORGE",
+   "yahoo": "RKFORGE.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "REDINGTON",
+   "yahoo": "REDINGTON.NS",
+   "sector": "Services"
+  },
+  {
+   "local": "RELIANCE",
+   "yahoo": "RELIANCE.NS",
+   "sector": "Oil Gas & Consumable Fuels"
+  },
+  {
+   "local": "RPOWER",
+   "yahoo": "RPOWER.NS",
+   "sector": "Power"
+  },
+  {
+   "local": "RUBICON",
+   "yahoo": "RUBICON.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "SBICARD",
+   "yahoo": "SBICARD.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "SBILIFE",
+   "yahoo": "SBILIFE.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "SJVN",
+   "yahoo": "SJVN.NS",
+   "sector": "Power"
+  },
+  {
+   "local": "SHRIPISTON",
+   "yahoo": "SHRIPISTON.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "SRF",
+   "yahoo": "SRF.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "SAGILITY",
+   "yahoo": "SAGILITY.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "SAILIFE",
+   "yahoo": "SAILIFE.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "SAMMAANCAP",
+   "yahoo": "SAMMAANCAP.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "MOTHERSON",
+   "yahoo": "MOTHERSON.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "SANSERA",
+   "yahoo": "SANSERA.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "SARDAEN",
+   "yahoo": "SARDAEN.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "SCHAEFFLER",
+   "yahoo": "SCHAEFFLER.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "SCHNEIDER",
+   "yahoo": "SCHNEIDER.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "SCI",
+   "yahoo": "SCI.NS",
+   "sector": "Services"
+  },
+  {
+   "local": "SHREECEM",
+   "yahoo": "SHREECEM.NS",
+   "sector": "Construction Materials"
+  },
+  {
+   "local": "SHRIRAMFIN",
+   "yahoo": "SHRIRAMFIN.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "SHYAMMETL",
+   "yahoo": "SHYAMMETL.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "ENRIN",
+   "yahoo": "ENRIN.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "SIEMENS",
+   "yahoo": "SIEMENS.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "SIGNATURE",
+   "yahoo": "SIGNATURE.NS",
+   "sector": "Realty"
+  },
+  {
+   "local": "SOBHA",
+   "yahoo": "SOBHA.NS",
+   "sector": "Realty"
+  },
+  {
+   "local": "SOLARINDS",
+   "yahoo": "SOLARINDS.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "SONACOMS",
+   "yahoo": "SONACOMS.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "STARHEALTH",
+   "yahoo": "STARHEALTH.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "SBIN",
+   "yahoo": "SBIN.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "SAIL",
+   "yahoo": "SAIL.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "STLTECH",
+   "yahoo": "STLTECH.NS",
+   "sector": "Telecommunication"
+  },
+  {
+   "local": "SUMICHEM",
+   "yahoo": "SUMICHEM.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "SUNPHARMA",
+   "yahoo": "SUNPHARMA.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "SUNTV",
+   "yahoo": "SUNTV.NS",
+   "sector": "Media Entertainment & Publication"
+  },
+  {
+   "local": "SUNDARMFIN",
+   "yahoo": "SUNDARMFIN.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "SUPREMEIND",
+   "yahoo": "SUPREMEIND.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "SUZLON",
+   "yahoo": "SUZLON.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "SWANCORP",
+   "yahoo": "SWANCORP.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "SWIGGY",
+   "yahoo": "SWIGGY.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "SYNGENE",
+   "yahoo": "SYNGENE.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "SYRMA",
+   "yahoo": "SYRMA.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "TBOTEK",
+   "yahoo": "TBOTEK.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "TDPOWERSYS",
+   "yahoo": "TDPOWERSYS.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "TVSMOTOR",
+   "yahoo": "TVSMOTOR.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "TATACAP",
+   "yahoo": "TATACAP.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "TATACHEM",
+   "yahoo": "TATACHEM.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "TATACOMM",
+   "yahoo": "TATACOMM.NS",
+   "sector": "Telecommunication"
+  },
+  {
+   "local": "TCS",
+   "yahoo": "TCS.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "TATACONSUM",
+   "yahoo": "TATACONSUM.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "TATAELXSI",
+   "yahoo": "TATAELXSI.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "TATAINVEST",
+   "yahoo": "TATAINVEST.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "TMCV",
+   "yahoo": "TMCV.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "TMPV",
+   "yahoo": "TMPV.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "TATAPOWER",
+   "yahoo": "TATAPOWER.NS",
+   "sector": "Power"
+  },
+  {
+   "local": "TATASTEEL",
+   "yahoo": "TATASTEEL.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "TATATECH",
+   "yahoo": "TATATECH.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "TTML",
+   "yahoo": "TTML.NS",
+   "sector": "Telecommunication"
+  },
+  {
+   "local": "TECHM",
+   "yahoo": "TECHM.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "TECHNOE",
+   "yahoo": "TECHNOE.NS",
+   "sector": "Construction"
+  },
+  {
+   "local": "TEGA",
+   "yahoo": "TEGA.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "TEJASNET",
+   "yahoo": "TEJASNET.NS",
+   "sector": "Telecommunication"
+  },
+  {
+   "local": "TENNIND",
+   "yahoo": "TENNIND.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "THANGAMAYL",
+   "yahoo": "THANGAMAYL.NS",
+   "sector": "Consumer Durables"
+  },
+  {
+   "local": "NIACL",
+   "yahoo": "NIACL.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "RAMCOCEM",
+   "yahoo": "RAMCOCEM.NS",
+   "sector": "Construction Materials"
+  },
+  {
+   "local": "THERMAX",
+   "yahoo": "THERMAX.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "TIMKEN",
+   "yahoo": "TIMKEN.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "TITAGARH",
+   "yahoo": "TITAGARH.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "TITAN",
+   "yahoo": "TITAN.NS",
+   "sector": "Consumer Durables"
+  },
+  {
+   "local": "TORNTPHARM",
+   "yahoo": "TORNTPHARM.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "TORNTPOWER",
+   "yahoo": "TORNTPOWER.NS",
+   "sector": "Power"
+  },
+  {
+   "local": "TARIL",
+   "yahoo": "TARIL.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "TRENT",
+   "yahoo": "TRENT.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "TRIDENT",
+   "yahoo": "TRIDENT.NS",
+   "sector": "Textiles"
+  },
+  {
+   "local": "TRITURBINE",
+   "yahoo": "TRITURBINE.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "TIINDIA",
+   "yahoo": "TIINDIA.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "UCOBANK",
+   "yahoo": "UCOBANK.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "UNOMINDA",
+   "yahoo": "UNOMINDA.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "UPL",
+   "yahoo": "UPL.NS",
+   "sector": "Chemicals"
+  },
+  {
+   "local": "UTIAMC",
+   "yahoo": "UTIAMC.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "ULTRACEMCO",
+   "yahoo": "ULTRACEMCO.NS",
+   "sector": "Construction Materials"
+  },
+  {
+   "local": "UNIONBANK",
+   "yahoo": "UNIONBANK.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "UBL",
+   "yahoo": "UBL.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "UNITDSPR",
+   "yahoo": "UNITDSPR.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "URBANCO",
+   "yahoo": "URBANCO.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "USHAMART",
+   "yahoo": "USHAMART.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "VTL",
+   "yahoo": "VTL.NS",
+   "sector": "Textiles"
+  },
+  {
+   "local": "VBL",
+   "yahoo": "VBL.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "VAML",
+   "yahoo": "VAML.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "VISL",
+   "yahoo": "VISL.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "VEDL",
+   "yahoo": "VEDL.NS",
+   "sector": "Metals & Mining"
+  },
+  {
+   "local": "VOGL",
+   "yahoo": "VOGL.NS",
+   "sector": "Oil Gas & Consumable Fuels"
+  },
+  {
+   "local": "VEDPOWER",
+   "yahoo": "VEDPOWER.NS",
+   "sector": "Power"
+  },
+  {
+   "local": "VIJAYA",
+   "yahoo": "VIJAYA.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "VMM",
+   "yahoo": "VMM.NS",
+   "sector": "Consumer Services"
+  },
+  {
+   "local": "IDEA",
+   "yahoo": "IDEA.NS",
+   "sector": "Telecommunication"
+  },
+  {
+   "local": "VOLTAS",
+   "yahoo": "VOLTAS.NS",
+   "sector": "Consumer Durables"
+  },
+  {
+   "local": "WAAREEENER",
+   "yahoo": "WAAREEENER.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "WELCORP",
+   "yahoo": "WELCORP.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "WELSPUNLIV",
+   "yahoo": "WELSPUNLIV.NS",
+   "sector": "Textiles"
+  },
+  {
+   "local": "WHIRLPOOL",
+   "yahoo": "WHIRLPOOL.NS",
+   "sector": "Consumer Durables"
+  },
+  {
+   "local": "WIPRO",
+   "yahoo": "WIPRO.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "WOCKPHARMA",
+   "yahoo": "WOCKPHARMA.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "YESBANK",
+   "yahoo": "YESBANK.NS",
+   "sector": "Financial Services"
+  },
+  {
+   "local": "ZFCVINDIA",
+   "yahoo": "ZFCVINDIA.NS",
+   "sector": "Automobile and Auto Components"
+  },
+  {
+   "local": "ZEEL",
+   "yahoo": "ZEEL.NS",
+   "sector": "Media Entertainment & Publication"
+  },
+  {
+   "local": "ZENTEC",
+   "yahoo": "ZENTEC.NS",
+   "sector": "Capital Goods"
+  },
+  {
+   "local": "ZENSARTECH",
+   "yahoo": "ZENSARTECH.NS",
+   "sector": "Information Technology"
+  },
+  {
+   "local": "ZYDUSLIFE",
+   "yahoo": "ZYDUSLIFE.NS",
+   "sector": "Healthcare"
+  },
+  {
+   "local": "ZYDUSWELL",
+   "yahoo": "ZYDUSWELL.NS",
+   "sector": "Fast Moving Consumer Goods"
+  },
+  {
+   "local": "ECLERX",
+   "yahoo": "ECLERX.NS",
+   "sector": "Services"
+  }
+ ]
+}

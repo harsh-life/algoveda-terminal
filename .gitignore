@@ -1,0 +1,17 @@
+﻿node_modules/
+# price data and everything generated from it (rebuilt by the tools, too big for git)
+data/
+data500/
+data_bhav/
+data_global/
+bhav/
+realdata/
+signals/
+reports/
+state/
+*.log
+*.err
+__pycache__/
+.pytest_cache/
+*.pkl
+.env
