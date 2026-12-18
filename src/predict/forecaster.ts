@@ -52,6 +52,7 @@ export interface ForecasterState {
   gap: ReturnType<RLS["toJSON"]>;
   gapFast?: ReturnType<RLS["toJSON"]>;
   expertIc?: number[];
+  weightHist?: { t: string; w: number }[];
   expertW?: number[];
   day: ReturnType<RLS["toJSON"]>;
   wk: ReturnType<RLS["toJSON"]>;
@@ -72,6 +73,7 @@ export class Forecaster {
   gap: RLS; // slow memory expert (about a year)
   gapFast: RLS; // fast memory expert (about a month)
   expertIc = [0, 0]; // recent daily rank skill of each expert, smoothed
+  weightHist: { t: string; w: number }[] = []; // share of trust in the short memory expert, per day
   expertW = [0.5, 0.5]; // how much the forecast trusts each expert today
   day: RLS;
   wk: RLS;
@@ -118,6 +120,7 @@ export class Forecaster {
     this.gap = RLS.fromJSON(s.gap);
     if (s.gapFast) this.gapFast = RLS.fromJSON(s.gapFast);
     if (s.expertIc) this.expertIc = s.expertIc;
+    if (s.weightHist) this.weightHist = s.weightHist;
     if (s.expertW) this.expertW = s.expertW;
     this.day = RLS.fromJSON(s.day);
     this.wk = RLS.fromJSON(s.wk);
@@ -133,7 +136,7 @@ export class Forecaster {
 
   save(): ForecasterState {
     return {
-      gap: this.gap.toJSON(), gapFast: this.gapFast.toJSON(), expertIc: this.expertIc, expertW: this.expertW, day: this.day.toJSON(), wk: this.wk.toJSON(), bias: Object.fromEntries(this.bias), varLongG: this.varLongG, varShortG: this.varShortG,
+      gap: this.gap.toJSON(), gapFast: this.gapFast.toJSON(), expertIc: this.expertIc, expertW: this.expertW, weightHist: this.weightHist.slice(-900), day: this.day.toJSON(), wk: this.wk.toJSON(), bias: Object.fromEntries(this.bias), varLongG: this.varLongG, varShortG: this.varShortG,
       varLongW: this.varLongW, varShortW: this.varShortW, buckets: this.buckets, daily: this.daily.slice(-600), misses: this.misses.slice(-400),
       lastDate: this.lastDate, lambdaNow: this.lambdaNow, topShifts: this.topShifts,
     };
@@ -241,6 +244,8 @@ export class Forecaster {
     if (this.daily.length > 1200) this.daily.shift();
     this.topShifts = FEATURE_NAMES.map((name, k) => ({ name, shift: this.gap.w[k] - this.wAtStart[k] })).sort((a, b) => Math.abs(b.shift) - Math.abs(a.shift)).slice(0, 4);
     void d;
+    this.weightHist.push({ t: date, w: this.expertW[1] });
+    if (this.weightHist.length > 2000) this.weightHist.shift();
     this.lastDate = date;
   }
 

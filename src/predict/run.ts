@@ -179,7 +179,9 @@ export function writePredictOutputs(res: ReturnType<typeof predictBacktest>, o: 
     gate, marketCorr,
     options: { ...o, globals: (o.globals ?? []).map((g) => g.name) }, from: res.rows[0]?.t, to: res.rows[res.rows.length - 1]?.t, days: res.rows.length,
     rankIc: meanIc, rankIcTStat: icSd > 0 ? (meanIc / icSd) * Math.sqrt(ic.length) : 0, marketAvgGapPct: market, table, summary: sm,
-    series: res.rows.slice(-800).map((r) => ({ t: r.t, gap5: r.picks.gap5?.net ?? 0, day5: r.picks.day5?.net ?? 0, market: r.market })),
+    series: res.rows.slice(-1000).map((r) => ({ t: r.t, gap5: r.picks.gap5?.net ?? 0, day5: r.picks.day5?.net ?? 0, market: r.market, ic: r.ic, exp5: r.exp5 })),
+    errorSeries: res.forecaster.daily.slice(-700).filter((d) => d.n > 0).map((d) => ({ t: d.t, mae: d.maeGap, base: d.maeGapBase })),
+    weightSeries: res.forecaster.weightHist.slice(-700),
     misses: res.forecaster.misses.slice(-12).reverse(),
   };
   fs.writeFileSync(path.resolve("state/forecast_eval.json"), JSON.stringify(evalOut));

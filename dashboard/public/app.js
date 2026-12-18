@@ -38,34 +38,147 @@ function empty(msg, action) {
   return `<div class="card empty">${I.empty}<div>${msg}</div>${action ?? ""}</div>`;
 }
 
-function lineChart(points, { w = 760, h = 220, base = null, color = "#1d4f8f", fmt = (v) => v.toFixed(1) } = {}) {
+/* ---------- interactive charts ---------- */
+const CH = [];
+const LW = 760, LH = 230, LPAD = { l: 54, r: 12, t: 12, b: 22 };
+
+function lineSvg(points, base, fmt) {
   if (!points.length) return "";
-  const vals = points.map((p) => p.v);
+  const vals = points.flatMap((p) => (p.v2 != null ? [p.v, p.v2] : [p.v]));
   let lo = Math.min(...vals, base ?? Infinity), hi = Math.max(...vals, base ?? -Infinity);
   if (hi === lo) { hi += 1; lo -= 1; }
-  const pad = { l: 52, r: 10, t: 10, b: 22 };
-  const x = (i) => pad.l + (i / Math.max(1, points.length - 1)) * (w - pad.l - pad.r);
-  const y = (v) => pad.t + (1 - (v - lo) / (hi - lo)) * (h - pad.t - pad.b);
-  const grid = [0, 0.5, 1].map((q) => { const v = lo + (hi - lo) * q; return `<line x1="${pad.l}" x2="${w - pad.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e3e6ea"/><text x="4" y="${y(v) + 4}">${fmt(v)}</text>`; }).join("");
-  const baseLine = base != null ? `<line x1="${pad.l}" x2="${w - pad.r}" y1="${y(base)}" y2="${y(base)}" stroke="#8a93a0" stroke-dasharray="4 4"/>` : "";
-  const d = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
-  return `<svg class="chart" viewBox="0 0 ${w} ${h}" width="100%">${grid}${baseLine}<path d="${d}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"/><text x="${pad.l}" y="${h - 4}">${points[0].t ?? ""}</text><text x="${w - pad.r - 66}" y="${h - 4}">${points[points.length - 1].t ?? ""}</text></svg>`;
+  const x = (i) => LPAD.l + (i / Math.max(1, points.length - 1)) * (LW - LPAD.l - LPAD.r);
+  const y = (v) => LPAD.t + (1 - (v - lo) / (hi - lo)) * (LH - LPAD.t - LPAD.b);
+  const grid = [0, 0.5, 1].map((q) => { const v = lo + (hi - lo) * q; return `<line x1="${LPAD.l}" x2="${LW - LPAD.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e3e6ea"/><text x="4" y="${y(v) + 4}">${fmt(v)}</text>`; }).join("");
+  const baseLine = base != null ? `<line x1="${LPAD.l}" x2="${LW - LPAD.r}" y1="${y(base)}" y2="${y(base)}" stroke="#8a93a0" stroke-dasharray="4 4"/>` : "";
+  const path = (key) => points.map((p, i) => (p[key] == null ? "" : `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`)).join("");
+  const d = path("v");
+  const second = points.some((p) => p.v2 != null) ? `<path d="${path("v2")}" fill="none" stroke="#8a93a0" stroke-width="1.3" stroke-linejoin="round"/>` : "";
+  const area = `${d}L${x(points.length - 1).toFixed(1)},${y(Math.max(lo, Math.min(hi, base ?? lo)))}L${x(0).toFixed(1)},${y(Math.max(lo, Math.min(hi, base ?? lo)))}Z`;
+  return `<svg class="chart" viewBox="0 0 ${LW} ${LH}" width="100%" style="touch-action:none;cursor:crosshair">${grid}${baseLine}
+    <path d="${area}" fill="#1d4f8f" opacity=".07"/>${second}<path d="${d}" fill="none" stroke="#1d4f8f" stroke-width="1.6" stroke-linejoin="round"/>
+    <rect class="sel" x="0" y="${LPAD.t}" width="0" height="${LH - LPAD.t - LPAD.b}" fill="#1d4f8f" opacity=".15"/>
+    <g class="cross" style="display:none"><line y1="${LPAD.t}" y2="${LH - LPAD.b}" stroke="#15191f" stroke-width="1" stroke-dasharray="3 3"/><circle r="4" fill="#fff" stroke="#1d4f8f" stroke-width="2"/></g>
+    <text x="${LPAD.l}" y="${LH - 5}">${points[0].t ?? ""}</text><text x="${LW - LPAD.r - 66}" y="${LH - 5}">${points[points.length - 1].t ?? ""}</text></svg>`;
 }
 
-function barChart(items, { w = 520, h = 190 } = {}) {
-  const vals = items.map((i) => i.v);
-  const m = Math.max(0.0001, ...vals.map((v) => Math.abs(v)));
+/** Line chart with hover readout, range buttons and drag to zoom. A point may carry v2 for a second grey line.
+ *  opts.tip(p, i, pts) replaces the default readout; opts.legend names the two lines. */
+function lineChart(points, { base = null, fmt = (v) => v.toFixed(1), val = (v) => v.toFixed(2), unit = "", tip = null, legend = null, ranges = true } = {}) {
+  if (!points.length) return "";
+  const id = CH.push({ kind: "line", points, base, fmt, val, unit, tip, from: 0, to: points.length }) - 1;
+  const btn = (label, n) => `<button data-range="${n}" type="button">${label}</button>`;
+  const lg = legend ? `<span><i class="lg" style="background:#1d4f8f"></i>${esc(legend[0])} <i class="lg" style="background:#8a93a0;margin-left:10px"></i>${esc(legend[1])}</span>` : `<span class="mute">Hover to read, drag to zoom, double click to reset</span>`;
+  return `<div class="cbox" data-cid="${id}"><div class="ctools">${lg}${ranges ? `<span>${btn("3M", 63)}${btn("6M", 126)}${btn("1Y", 252)}${btn("All", 0)}</span>` : ""}</div><div class="cplot"></div></div>`;
+}
+
+function drawLine(box) {
+  const c = CH[+box.dataset.cid];
+  const pts = c.points.slice(c.from, c.to);
+  const plot = box.querySelector(".cplot");
+  plot.innerHTML = lineSvg(pts, c.base, c.fmt) + '<div class="ctip" style="display:none"></div>';
+  const svg = plot.querySelector("svg"), tip = plot.querySelector(".ctip"), cross = svg.querySelector(".cross"), sel = svg.querySelector(".sel");
+  box.querySelectorAll("[data-range]").forEach((b) => b.classList.toggle("on", (+b.dataset.range === 0 && c.from === 0 && c.to === c.points.length) || (+b.dataset.range > 0 && c.points.length - c.from === +b.dataset.range && c.to === c.points.length)));
+  const vals = pts.flatMap((p) => (p.v2 != null ? [p.v, p.v2] : [p.v]));
+  const lo0 = Math.min(...vals, c.base ?? Infinity), hi0 = Math.max(...vals, c.base ?? -Infinity), lo1 = lo0 === hi0 ? lo0 - 1 : lo0, hi1 = lo0 === hi0 ? hi0 + 1 : hi0;
+  const xOf = (i) => LPAD.l + (i / Math.max(1, pts.length - 1)) * (LW - LPAD.l - LPAD.r);
+  const yOf = (v) => LPAD.t + (1 - (v - lo1) / (hi1 - lo1)) * (LH - LPAD.t - LPAD.b);
+  const idxAt = (ev) => { const r = svg.getBoundingClientRect(); const xv = ((ev.clientX - r.left) / r.width) * LW; return Math.max(0, Math.min(pts.length - 1, Math.round(((xv - LPAD.l) / (LW - LPAD.l - LPAD.r)) * (pts.length - 1)))); };
+  let drag = null;
+  svg.addEventListener("mousemove", (ev) => {
+    const i = idxAt(ev), p = pts[i];
+    cross.style.display = ""; cross.querySelector("line").setAttribute("x1", xOf(i)); cross.querySelector("line").setAttribute("x2", xOf(i));
+    cross.querySelector("circle").setAttribute("cx", xOf(i)); cross.querySelector("circle").setAttribute("cy", yOf(p.v));
+    tip.style.display = "";
+    if (c.tip) tip.innerHTML = c.tip(p, i, pts);
+    else {
+      const first = pts[0].v, prev = i > 0 ? pts[i - 1].v : p.v;
+      let peak = -Infinity; for (let k = 0; k <= c.from + i; k++) peak = Math.max(peak, c.points[k].v);
+      const dd = (p.v / peak - 1) * 100, since = (p.v / first - 1) * 100, day = (p.v / prev - 1) * 100;
+      tip.innerHTML = `<b>${esc(p.t ?? "")}</b><div>${c.val(p.v)}${c.unit}</div><div class="${cls(since)}">${pct(since, 1)} since ${esc(pts[0].t ?? "start")}</div><div class="${cls(day)}">${pct(day, 2)} that day</div><div class="${cls(dd)}">${pct(dd, 1)} from the peak</div>${p.v2 != null ? `<div class="mute">Average stock: ${c.val(p.v2)}</div>` : ""}`;
+    }
+    const r = svg.getBoundingClientRect(), left = (xOf(i) / LW) * r.width;
+    tip.style.left = (left > r.width * 0.62 ? left - tip.offsetWidth - 12 : left + 12) + "px"; tip.style.top = "6px";
+    if (drag !== null) { const a = Math.min(drag, i), b = Math.max(drag, i); sel.setAttribute("x", xOf(a)); sel.setAttribute("width", xOf(b) - xOf(a)); }
+  });
+  svg.addEventListener("mouseleave", () => { cross.style.display = "none"; tip.style.display = "none"; drag = null; sel.setAttribute("width", 0); });
+  svg.addEventListener("mousedown", (ev) => { drag = idxAt(ev); });
+  svg.addEventListener("mouseup", (ev) => {
+    if (drag === null) return;
+    const a = Math.min(drag, idxAt(ev)), b = Math.max(drag, idxAt(ev)); drag = null; sel.setAttribute("width", 0);
+    if (b - a >= 3) { c.to = c.from + b + 1; c.from = c.from + a; drawLine(box); }
+  });
+  svg.addEventListener("dblclick", () => { c.from = 0; c.to = c.points.length; drawLine(box); });
+}
+
+function barSvg(items, bottom = false, w = 520, h = 190) {
+  const m = Math.max(0.0001, ...items.map((i) => Math.abs(i.v)));
   const pad = { l: 8, r: 8, t: 14, b: 26 };
-  const bw = (w - pad.l - pad.r) / items.length;
-  const zero = pad.t + (h - pad.t - pad.b) / 2;
+  const bw = (w - pad.l - pad.r) / items.length, zero = bottom ? h - pad.b : pad.t + (h - pad.t - pad.b) / 2;
+  const room = bottom ? h - pad.t - pad.b - 4 : (h - pad.t - pad.b) / 2 - 4;
   const bars = items.map((it, k) => {
-    const hh = (Math.abs(it.v) / m) * ((h - pad.t - pad.b) / 2 - 4);
-    const yy = it.v >= 0 ? zero - hh : zero;
-    return `<rect x="${pad.l + k * bw + 5}" y="${yy}" width="${bw - 10}" height="${Math.max(1, hh)}" rx="0" fill="${it.v >= 0 ? "#0b7a3b" : "#c0272d"}"/><text x="${pad.l + k * bw + bw / 2}" y="${h - 8}" text-anchor="middle">${esc(it.label)}</text>`;
+    const hh = (Math.abs(it.v) / m) * room, yy = it.v >= 0 ? zero - hh : zero;
+    return `<g class="bar" data-i="${k}"><rect x="${pad.l + k * bw}" y="${pad.t}" width="${bw}" height="${h - pad.t - pad.b}" fill="transparent"/><rect class="b" x="${pad.l + k * bw + (items.length > 14 ? 1 : 5)}" y="${yy}" width="${Math.max(1, bw - (items.length > 14 ? 2 : 10))}" height="${Math.max(1, hh)}" fill="${it.color ?? (it.v >= 0 ? "#0b7a3b" : "#c0272d")}"/><text x="${pad.l + k * bw + bw / 2}" y="${h - 8}" text-anchor="middle">${esc(it.label)}</text></g>`;
   }).join("");
   return `<svg class="chart" viewBox="0 0 ${w} ${h}" width="100%"><line x1="${pad.l}" x2="${w - pad.r}" y1="${zero}" y2="${zero}" stroke="#8a93a0"/>${bars}</svg>`;
 }
 
+function barChart(items, opts = {}) {
+  const id = CH.push({ kind: "bar", items, tip: opts.tip ?? ((it) => `<b>${esc(it.label)}</b><div>${pct(it.v, 3)}</div>`) }) - 1;
+  return `<div class="cbox" data-cid="${id}"><div class="cplot">${barSvg(items, !!opts.bottom)}<div class="ctip" style="display:none"></div></div></div>`;
+}
+
+function drawBar(box) {
+  const c = CH[+box.dataset.cid], plot = box.querySelector(".cplot"), tip = plot.querySelector(".ctip");
+  plot.querySelectorAll(".bar").forEach((g) => {
+    const it = c.items[+g.dataset.i];
+    g.addEventListener("mousemove", (ev) => {
+      plot.querySelectorAll(".b").forEach((b) => (b.style.opacity = ".45")); g.querySelector(".b").style.opacity = "1";
+      tip.style.display = ""; tip.innerHTML = c.tip(it);
+      const r = plot.getBoundingClientRect(); tip.style.left = Math.max(0, Math.min(r.width - tip.offsetWidth - 4, ev.clientX - r.left + 12)) + "px"; tip.style.top = "6px";
+    });
+    g.addEventListener("mouseleave", () => { tip.style.display = "none"; plot.querySelectorAll(".b").forEach((b) => (b.style.opacity = "1")); });
+  });
+}
+
+/** Month by month grid. Cells are shaded by size of the return; hover for the exact number. */
+function heatmap(daily) {
+  const m = new Map();
+  for (const r of daily) { const k = r.t.slice(0, 7); m.set(k, (m.get(k) ?? 1) * (1 + r.v / 100)); }
+  const years = [...new Set([...m.keys()].map((k) => k.slice(0, 4)))].sort();
+  const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const big = Math.max(1, ...[...m.values()].map((v) => Math.abs(v - 1) * 100));
+  const cell = (y, mo) => {
+    const v = m.get(`${y}-${String(mo + 1).padStart(2, "0")}`);
+    if (v === undefined) return '<td class="hm empty"></td>';
+    const r = (v - 1) * 100, a = Math.min(1, Math.abs(r) / big) * 0.85 + 0.1;
+    return `<td class="hm" style="background:${r >= 0 ? `rgba(11,122,59,${a})` : `rgba(192,39,45,${a})`};color:${a > 0.55 ? "#fff" : "#15191f"}" data-tip="<b>${names[mo]} ${y}</b><div>${pct(r, 1)} for the month</div>">${r.toFixed(0)}</td>`;
+  };
+  return `<table class="heat"><tr><th></th>${names.map((n) => `<th>${n}</th>`).join("")}<th>Year</th></tr>${years.map((y) => {
+    let tot = 1; for (let i = 0; i < 12; i++) { const v = m.get(`${y}-${String(i + 1).padStart(2, "0")}`); if (v) tot *= v; }
+    return `<tr><td>${y}</td>${names.map((_, i) => cell(y, i)).join("")}<td class="${cls(tot - 1)}">${((tot - 1) * 100).toFixed(0)}</td></tr>`;
+  }).join("")}</table>`;
+}
+
+function wireCharts() {
+  document.querySelectorAll(".cbox").forEach((box) => {
+    const c = CH[+box.dataset.cid];
+    if (!c) return;
+    if (c.kind === "line") {
+      drawLine(box);
+      box.querySelectorAll("[data-range]").forEach((b) => b.addEventListener("click", () => { const n = +b.dataset.range; c.to = c.points.length; c.from = n ? Math.max(0, c.points.length - n) : 0; drawLine(box); }));
+    } else drawBar(box);
+  });
+}
+
+let hmTip = null;
+document.addEventListener("mouseover", (e) => {
+  const t = e.target.closest?.("td.hm[data-tip]");
+  if (!hmTip) { hmTip = document.createElement("div"); hmTip.className = "ctip"; hmTip.style.position = "fixed"; document.body.appendChild(hmTip); }
+  if (!t) { hmTip.style.display = "none"; return; }
+  hmTip.innerHTML = t.dataset.tip; hmTip.style.display = "";
+  const r = t.getBoundingClientRect(); hmTip.style.left = r.left + r.width / 2 - hmTip.offsetWidth / 2 + "px"; hmTip.style.top = r.top - hmTip.offsetHeight - 6 + "px";
+});
 /* ---------- views ---------- */
 ﻿function viewToday() {
   const F = S.forecast, G = S.gap, t = S.today;
@@ -87,6 +200,7 @@ function barChart(items, { w = 520, h = 190 } = {}) {
   <h2>Stocks most likely to open higher</h2>
   <p class="hint">Only stocks you could really trade: enough volume, price above Rs 20, and not locked at a price limit. The range is where the opening move landed 80% of the time in similar past cases.</p>
   <div class="card">${rows ? `<table><tr><th>Stock</th><th>Last close</th><th>Expected opening move</th><th>Right so far</th><th>Rough open</th></tr>${rows}</table>` : '<div class="empty">No forecast yet.</div>'}</div>
+  ${F.today?.byGap?.length ? `<h2>The same list as a picture</h2><p class="hint">Expected opening move for the ten stocks. Hover a bar for the likely range.</p><div class="card">${barChart(F.today.byGap.slice(0, 10).map((p) => ({ label: p.symbol.slice(0, 7), v: p.gapPct, p })), { tip: (it) => `<b>${esc(it.p.symbol)}</b><div class="pos">${pct(it.p.gapPct, 2)} expected open</div><div class="mute">Likely range ${pct(it.p.gapPct - it.p.gapBand, 1)} to ${pct(it.p.gapPct + it.p.gapBand, 1)}</div><div>Last close ${num(it.p.close)}</div><div>Right so far ${it.p.hitRate == null ? "n/a" : Math.round(it.p.hitRate * 100) + "%"}</div>` })}</div>` : ""}
   ${gp.length ? `<h2>A second opinion</h2><p class="hint">A different method (several tree models, retrained every few months) on the same question. ${both.length ? `Both methods like: <b>${esc(both.join(", "))}</b>.` : "The two lists do not overlap tonight."}</p>
   <div class="card"><table><tr><th>Stock</th><th>Last close</th><th>Score</th><th>Share of money</th></tr>${second}</table></div>` : ""}
   <div class="note-box">Plain truth: these are estimates, and they are wrong often. Most gaps are tiny and a few are big surprises. Nothing here has ever earned a steady 1% to 2% a day once costs and untradeable stocks are removed. The Track record tab shows what it really did.</div>`;
@@ -104,8 +218,30 @@ function viewResults() {
   const t = F?.table ?? {};
   const main = t.gap5;
   let curve = [];
-  if (F) { let eq = 100; curve = F.series.map((r) => ({ t: r.t, v: (eq *= 1 + r.gap5 / 100) })); }
+  let extra = "";
+  if (F) {
+    let eq = 100, mk = 100;
+    curve = F.series.map((r) => ({ t: r.t, v: (eq *= 1 + r.gap5 / 100), v2: (mk *= 1 + r.market / 100) }));
+    let peak = 100;
+    const under = curve.map((p) => { peak = Math.max(peak, p.v); return { t: p.t, v: (p.v / peak - 1) * 100 }; });
+    const roll = F.series.map((r, i, a) => { const w = a.slice(Math.max(0, i - 59), i + 1); return { t: r.t, v: w.reduce((x, y) => x + y.gap5, 0) / w.length }; }).slice(59);
+    const bins = []; for (let b = -4; b <= 4.01; b += 0.5) bins.push(b);
+    const counts = bins.map(() => 0);
+    for (const r of F.series) { const k = Math.max(0, Math.min(bins.length - 1, Math.round((Math.max(-4, Math.min(4, r.gap5)) + 4) / 0.5))); counts[k]++; }
+    const hist = bins.map((b, i) => ({ label: i % 4 === 0 ? String(b) : "", v: counts[i], color: b >= 0 ? "#0b7a3b" : "#c0272d", lo: b }));
+    const histTip = (it) => `<b>${it.lo <= -4 ? "-4% or worse" : it.lo >= 4 ? "+4% or better" : pct(it.lo, 1) + " to " + pct(it.lo + 0.5, 1)}</b><div>${it.v} days (${num((it.v / F.series.length) * 100, 1)}%)</div>`;
+    extra = `
+  <div class="grid g2">
+    <div><h2>Dips along the way</h2><p class="hint">How far below its best point the picks were on each day. Deeper and longer means harder to sit through.</p><div class="card">${lineChart(under, { base: 0, fmt: (v) => v.toFixed(0) + "%", tip: (p) => `<b>${esc(p.t)}</b><div class="${cls(p.v)}">${pct(p.v, 1)} below the peak</div>` })}</div></div>
+    <div><h2>Rolling 60 day average</h2><p class="hint">The average daily result over the last 60 days. Above zero means the edge was alive then.</p><div class="card">${lineChart(roll, { base: 0, fmt: (v) => v.toFixed(2) + "%", tip: (p) => `<b>${esc(p.t)}</b><div class="${cls(p.v)}">${pct(p.v, 3)} a day over the prior 60 days</div>` })}</div></div>
+  </div>
+  <div class="grid g2">
+    <div><h2>How days are spread</h2><p class="hint">Every trading day in the test, grouped by result. A wide left side is the risk.</p><div class="card">${barChart(hist, { bottom: true, tip: histTip })}</div></div>
+    <div><h2>Month by month</h2><p class="hint">Return for each month if the picks were followed. Hover a cell for the exact figure.</p><div class="card">${heatmap(F.series.map((r) => ({ t: r.t, v: r.gap5 })))}</div></div>
+  </div>`;
+  }
   const dec = E ? Object.entries(E.deciles).map(([k, v]) => ({ label: String(+k + 1), v })) : [];
+  const decTip = (it) => `<b>Tenth ${esc(it.label)} of 10</b><div class="${cls(it.v)}">${pct(it.v, 3)} average next day</div><div class="mute">${it.label === "1" ? "Lowest scores" : it.label === "10" ? "Highest scores" : "Middle"}</div>`;
   return `
   ${main ? `<div class="grid g4">
     ${stat(I.cash, "Average per day, top 5 openings", `<span class="${cls(main.avgNetPct)}">${pct(main.avgNetPct, 3)}</span>`, `The average stock did ${pct(F.marketAvgGapPct, 3)}`)}
@@ -114,9 +250,11 @@ function viewResults() {
     ${stat(I.results, "How well it ranks stocks", num(F.rankIc, 3), `Rank score. 0 is a coin toss. Seen over ${F.days} days`)}
   </div>` : ""}
   <div class="note-box"><b>Read this before trusting any number.</b> The picks were also tested on a full NSE record that includes stocks later delisted, and the result held (about +0.3% a day). Three weaknesses remain. The official closing price is an average of the last half hour, so buying exactly at it is not possible. Stocks that were suspended before delisting show no final loss. And these figures are before fees, taxes and slippage, which together can take a large part of a gain this small.</div>
-  ${curve.length ? `<h2>If you had followed the opening picks every day</h2><p class="hint">Starts at 100. Each evening buy the top 5 near the close and sell at the next open. Before fees and taxes. Only days the model had not learned from.</p><div class="card">${lineChart(curve, { base: 100 })}</div>` : ""}
+  ${curve.length ? `<h2>If you had followed the opening picks every day</h2><p class="hint">Starts at 100. Each evening buy the top 5 near the close and sell at the next open. Only days the model had not learned from. <b>This adds every day's gain back in with no fees, taxes or slippage, so the end number looks huge. Do not read it as a forecast: real costs would cut it by a large share.</b></p><div class="card">${lineChart(curve, { base: 100, val: (v) => "Index " + v.toFixed(2), legend: ["Top 5 picks", "Average stock"] })}</div>` : ""}
+  ${extra}
   ${F?.gate ? `<h2>Staying out on weak days</h2><p class="hint">The bot trades only when the expected gain is above a bar. Overnight news from the US, Europe and Asia helps it spot weak mornings (its guess for the whole market's opening matched the real one with a correlation of ${num(F.marketCorr, 2)}).</p>
-  <div class="card"><table><tr><th>Trade only if expected gain is at least</th><th>Days traded</th><th>Average per day</th><th>Winning days</th><th>Deepest drop</th></tr>${F.gate.map((g) => `<tr><td>${g.threshold <= -9 ? "Always trade" : pct(g.threshold, 1)}</td><td>${num(g.tradedPct, 0)}%</td><td class="${cls(g.avgPerDay)}">${pct(g.avgPerDay, 3)}</td><td>${num(g.winPct, 0)}%</td><td class="neg">${num(g.maxDrawdownPct, 0)}%</td></tr>`).join("")}</table></div>` : ""}
+  <div class="card"><table><tr><th>Trade only if expected gain is at least</th><th>Days traded</th><th>Average per day</th><th>Winning days</th><th>Deepest drop</th></tr>${F.gate.map((g) => `<tr><td>${g.threshold <= -9 ? "Always trade" : pct(g.threshold, 1)}</td><td>${num(g.tradedPct, 0)}%</td><td class="${cls(g.avgPerDay)}">${pct(g.avgPerDay, 3)}</td><td>${num(g.winPct, 0)}%</td><td class="neg">${num(g.maxDrawdownPct, 0)}%</td></tr>`).join("")}</table></div>
+  <div class="card" style="margin-top:10px"><p class="hint" style="margin-top:0">Average per day for each bar. Hover for how many days were traded and how deep the drop was.</p>${barChart(F.gate.map((g) => ({ label: g.threshold <= -9 ? "All" : String(g.threshold), v: g.avgPerDay, g })), { tip: (it) => `<b>${it.g.threshold <= -9 ? "Always trade" : "Trade if expected gain is at least " + pct(it.g.threshold, 1)}</b><div>${pct(it.v, 3)} average per day</div><div>${num(it.g.tradedPct, 0)}% of days traded</div><div>${num(it.g.winPct, 0)}% winning days</div><div class="neg">${num(it.g.maxDrawdownPct, 0)}% deepest drop</div>` })}</div>` : ""}
   <h2>Every approach, side by side</h2>
   <p class="hint">All on days the bot had not trained on, all before fees and taxes, all limited to stocks that could really be traded.</p>
   <div class="card"><table><tr><th>Approach</th><th>Average day</th><th>Winning days</th><th>Days at +1%</th><th>Days at +2%</th><th>Worst day</th><th>Deepest drop</th></tr>
@@ -127,7 +265,7 @@ function viewResults() {
     ${approachRow("Next day close, top 5", t.day5, "Buy near close, sell next close")}
     ${approachRow("Same day trade, top 5", fromMl(E), "Buy next open, sell next close")}
   </table></div>
-  ${dec.length ? `<div class="grid g2"><div><h2>Does a higher score mean a better day?</h2><p class="hint">Same day trade. Tenths of stocks from lowest score (1) to highest (10).</p><div class="card">${barChart(dec)}</div></div>
+  ${dec.length ? `<div class="grid g2"><div><h2>Does a higher score mean a better day?</h2><p class="hint">Same day trade. Tenths of stocks from lowest score (1) to highest (10).</p><div class="card">${barChart(dec, { tip: decTip })}</div></div>
   <div><h2>Reading the table</h2><div class="card"><p>Ranking is real: the bottom tenth does much worse than the top tenth.</p><p>But the average stock loses money between open and close in this data, so buying the open and selling the close does not pay. The money, if any, is in the overnight gap, and that is also where survivorship in the data hurts most.</p></div></div></div>` : ""}
   ${S.reports.includes("tearsheet_y_gap1.html") ? `<p><a class="btn" href="/reports/tearsheet_y_gap1.html" target="_blank">${I.results}Open the full report</a></p>` : S.reports.includes("tearsheet.html") ? `<p><a class="btn" href="/reports/tearsheet.html" target="_blank">${I.results}Open the full report</a></p>` : ""}`;
 }
@@ -156,7 +294,13 @@ function viewLearning() {
     ${stat(I.results, "What moved most", esc(sm.topShifts[0]?.name ?? "n/a"), "The input it changed its mind about most")}
   </div>
   <div class="note-box">It ranks stocks well but does not size moves better than a plain guess, so treat the expected percentage as a ranking hint, not a price target.</div>
-  <div class="grid g2"><div><h2>What it got wrong, and why</h2><p class="hint">Reasons it gives for its worst misses.</p><div class="card"><table><tr><th>Reason</th><th>Times</th></tr>${reasons}</table></div></div>
+  <div class="grid g2">
+    <div><h2>Is its forecast beating a plain guess?</h2><p class="hint">Average opening forecast error per day (blue) against simply guessing no move (grey). Blue under grey is the bot adding value.</p><div class="card">${lineChart((F.errorSeries ?? []).map((d) => ({ t: d.t, v: d.mae, v2: d.base })), { fmt: (v) => v.toFixed(2) + "%", legend: ["Bot error", "Guessing zero"], tip: (p) => `<b>${esc(p.t)}</b><div>Bot error ${num(p.v, 3)}%</div><div class="mute">Guessing zero ${num(p.v2, 3)}%</div><div class="${p.v < p.v2 ? "pos" : "neg"}">${p.v < p.v2 ? "Bot was closer" : "Plain guess was closer"}</div>` })}</div></div>
+    <div><h2>Which memory it trusts</h2><p class="hint">Share of the forecast coming from the short memory expert. It rises when recent history predicts better than long history.</p><div class="card">${lineChart((F.weightSeries ?? []).map((d) => ({ t: d.t, v: d.w * 100 })), { base: 50, fmt: (v) => v.toFixed(0) + "%", tip: (p) => `<b>${esc(p.t)}</b><div>${num(p.v, 0)}% short memory</div><div class="mute">${num(100 - p.v, 0)}% long memory</div>` })}</div></div>
+  </div>
+  <h2>How well it ranks stocks</h2><p class="hint">Rolling 60 day rank score. Above zero means the stocks it liked most really did open higher than the ones it liked least.</p>
+  <div class="card">${lineChart(F.series.map((r, i, a) => { const w = a.slice(Math.max(0, i - 59), i + 1); return { t: r.t, v: w.reduce((x, y) => x + y.ic, 0) / w.length }; }).slice(59), { base: 0, fmt: (v) => v.toFixed(2), tip: (p) => `<b>${esc(p.t)}</b><div class="${cls(p.v)}">${num(p.v, 3)} rank score</div><div class="mute">0 is a coin toss</div>` })}</div>
+  <div class="grid g2"><div><h2>What it got wrong, and why</h2><p class="hint">Reasons it gives for its worst misses.</p><div class="card">${barChart(sm.reasons.slice(0, 6).map(([r, n]) => ({ label: r.split(",")[0].split(" ").slice(0, 2).join(" "), v: n, color: "#8a5a00", full: r })), { bottom: true, tip: (it) => `<b>${esc(it.full)}</b><div>${it.v} misses</div>` })}<table style="margin-top:8px"><tr><th>Reason</th><th>Times</th></tr>${reasons}</table></div></div>
   <div><h2>Latest misses</h2><p class="hint">Largest recent gaps between forecast and result.</p><div class="card"><table><tr><th>Day</th><th>Stock</th><th>Kind</th><th>Said</th><th>Got</th><th>Reason</th></tr>${misses}</table></div></div></div>` : ""}
   ${diary(S.gap.learning, "Tree models: how they changed their mind, opening forecasts")}
   ${diary(S.learning, "Tree models: same day trades")}
@@ -171,7 +315,7 @@ function viewPortfolio() {
     const pend = p.pending.map((o) => `<tr><td class="sym">${esc(o.symbol)}</td><td>${o.side === "buy" ? "Buy" : "Sell"}</td><td>${o.side === "buy" ? o.qty : "all"}</td><td>${esc(o.reason ?? "")}</td></tr>`).join("");
     return `<h2>${esc(p.name)}</h2><p class="hint">Rules: ${esc(p.strategy)}. Started ${esc(p.startedOn)}, last updated ${esc(p.lastDate ?? "n/a")}.</p>
     <div class="grid g4">${stat(I.wallet, "Worth now", inr(p.equity), `Started with ${inr(p.start)}`)}${stat(I.results, "Change", `<span class="${cls(ret)}">${pct(ret)}</span>`, `${p.trades} finished trades`)}${stat(I.cash, "Cash", inr(p.cash), "Not invested")}</div>
-    <div class="card" style="margin-top:14px">${lineChart(p.curve, { fmt: (v) => (v / 1e5).toFixed(1) + "L" })}</div>
+    <div class="card" style="margin-top:14px">${lineChart(p.curve, { fmt: (v) => (v / 1e5).toFixed(1) + "L", val: (v) => inr(v) })}</div>
     <div class="grid g2" style="margin-top:14px"><div class="card"><b>Holding</b><table><tr><th>Stock</th><th>Shares</th><th>Bought at</th><th>Stop</th><th>Since</th></tr>${pos || '<tr><td colspan="5" class="mute">Nothing held right now</td></tr>'}</table></div>
     <div class="card"><b>Waiting for the next open</b><table><tr><th>Stock</th><th>Action</th><th>Shares</th><th>Why</th></tr>${pend || '<tr><td colspan="4" class="mute">No orders waiting</td></tr>'}</table></div></div>`;
   }).join("");
@@ -200,7 +344,9 @@ function render() {
   $("#subtitle").textContent = v[1];
   $("#nav").innerHTML = TABS.map(([k, label, icon]) => `<a href="#${k}" class="${k === key ? "on" : ""}">${icon}${label}</a>`).join("");
   $("#actions").innerHTML = v[3].map((j) => `<button data-job="${j}" ${busy ? "disabled" : ""} class="${j === "daily" || j === "learn" ? "primary" : ""}">${JOB_LABEL[j][0]}${JOB_LABEL[j][1]}</button>`).join("");
+  CH.length = 0;
   $("#view").innerHTML = S ? v[2]() : '<div class="card empty">Loading...</div>';
+  wireCharts();
 }
 
 async function load() {
