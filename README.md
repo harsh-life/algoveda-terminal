@@ -1,4 +1,4 @@
-# AlgoBot
+﻿# AlgoBot
 
 Offline algorithmic-trading **research and paper-trading engine** for Indian equities.
 TypeScript core (fast, event-driven, tested) + optional Python research layer (ML signals).
@@ -40,6 +40,7 @@ walkforward --train 504 --test 126        rolling out-of-sample
 montecarlo --paths 2000                   path uncertainty
 stress                                    cost/slippage stress
 signals --strategy S                      what to do at the next open
+predict [--with-costs --no-globals]       daily forecaster: opening gaps, trade or cash call, learning log
 paper init|run|status [name] ...          persistent paper-trading session
 ```
 
@@ -62,14 +63,9 @@ npm run bot -- paper status mybook
 ```
 State is saved atomically in `state/`; the replay is deterministic.
 
-## Python ML layer (optional)
+## Python ML layer
 
-```bash
-pip install -r research_py/requirements.txt
-python research_py/train_ml.py                        # walk-forward gradient boosting -> signals/ml_scores.csv
-npm run bot -- backtest --strategy ml_scores
-```
-Scores are produced with an expanding window **and an embargo**, so every score is out-of-sample. The script prints rank-IC and decile spread first — if IC ≈ 0 there is no signal; don't trade it.
+See "How the bot works now" below. `python -m quant.run all --fast --sample-every 4` (intraday target) or `--target y_gap1` (overnight) runs the walk-forward self-learning loop and writes `signals/`, `state/` and a tearsheet. The older `research_py/train_ml.py` is superseded.
 
 ## Honest limitations
 
@@ -80,7 +76,7 @@ Scores are produced with an expanding window **and an embargo**, so every score 
 
 ---
 
-## Measured results (read the caveats)
+## Measured results for the trend and momentum strategies (read the caveats)
 
 Method: parameters chosen on **2016–2022 only**; **2023-01 → 2026-12 was run once as an untouched hold-out**.
 Costs (STT, stamp, GST, DP), 5 bps slippage, liquidity cap and 6% cash yield are all included.
@@ -117,87 +113,58 @@ illiquid). `fetch --missing --workers 4` resumes downloads. `--min-turnover` (de
 
 ## Dashboard and one-click start
 
-Double click `Start_AlgoBot.bat`. It installs what is missing on first run, picks the biggest price folder, and opens http://localhost:4177.
-Tabs: Tonight (shortlist), Track record, What it learned, Practice portfolio, Prices. Buttons on each tab run the downloads, the learning round and the paper portfolio update. Nothing places real orders.
+Double click `Start_AlgoBot.bat`. It installs what is missing on first run, picks the price folder, and opens http://localhost:4177.
+Tabs: Tonight (trade or stay in cash, plus the opening forecasts), Track record, What it learned, Practice portfolio, Prices. The "evening routine" button downloads prices, forecasts, rebuilds the shortlist and updates the practice portfolio. Nothing places real orders.
+The launcher uses `data500` (Yahoo prices) unless `ALGOBOT_DATA` is set. The survivorship-free numbers below come from `data_bhav`.
 
-## Python research layer (`research_py/quant`)
+## How the bot works now
 
-numpy, pandas, TA-Lib, scikit-learn, LightGBM, XGBoost, SciPy, statsmodels, PyPortfolioOpt, quantstats.
-`python -m quant.run all --fast --sample-every 4` runs a walk-forward loop: every 126 days it trains several models, keeps the one with the best recent rank-IC, weights past misses higher, and shortens its memory when the market has drifted. Tests: `python -m pytest research_py/tests` (feature causality, purge gap) and `npm test`.
+Daily idea: buy near the close, sell at the next open ("overnight gap"), only stocks that could really fill (20 day turnover of Rs 5 crore or more, price Rs 20 or more, not locked at a price limit), index and commodity funds excluded, realised moves capped at 20% (the NSE band).
 
-### Measured, out of sample, 2020 to 2026, 687 liquid stocks, next open to next close, 0.15% round trip cost
+* **Online forecaster** (`npm run bot -- predict`): regression that updates one result at a time. A long-memory expert (about a year) and a short-memory expert (about a month) run side by side; each day it measures which ranked stocks better and shifts trust toward it (never below 10%). Every forecast is graded before it learns from it; big misses are logged with a reason. It also reads overnight global markets (below).
+* **Tree models** (`python -m quant.run all --target y_gap1`): LightGBM, XGBoost, histogram boosting, ridge and an ensemble, retrained every 126 days. The champion is picked on recent rank-IC, past misses get more weight, and memory is shortened when the market has drifted.
+* **Blend** (`python -m quant.blend`): average of the two rankings.
+* **Trade or stay in cash**: the bot trades only when the top five are expected to open at least 0.2% higher.
+* **Costs are off by default** so numbers read as raw expected moves. Add `--with-costs` to `predict` (0.20% fees and taxes plus slippage that grows as turnover shrinks), or `--cost-pct` to the Python runner.
 
-| Picks per day | Average net per day | Days at +1% or more | Days at +2% or more | Max drawdown |
-|---|---|---|---|---|
-| top 3 | +0.03% | 15% | 7% | -63% |
-| top 5 | -0.02% | 13% | 5% | -72% |
-| top 10 | -0.05% | 9% | 3% | -76% |
+## Data tools
 
-The score ranks stocks correctly (average next day move climbs from -0.42% in the lowest tenth to +0.02% in the highest), but the average stock loses about 0.15% between open and close in this data, so a long-only daily pick list does not make money after costs. A steady 1 to 2% a day was not reached, and no result here supports expecting it.
+* `python -m quant.global_data`: 26 free overnight series via yfinance (US, Europe, Asia indices, oil, gold, silver, both VIXs, Bank Nifty, USD/INR, dollar index, US 10 year). Related markets are averaged into one block each. US and Europe close before the next Indian open, so nothing looks ahead. GIFT Nifty has no free history on Yahoo and is not included.
+* `python -m quant.bhav_download` then `python -m quant.bhav_build`: NSE daily bhavcopy since 2019 for every stock that traded (delisted included) into `data_bhav/`. NSE's own adjusted previous close is chained so splits do not create fake gaps. Index funds and symbols failing a previous-close check are dropped (296).
+* Yahoo opens match NSE official opens (checked on 12 stocks with `jugaad-data`).
 
-## Overnight gap results and fine tuning (latest)
+## Measured results (overnight gap, top 5 picks a day, out of sample)
 
-Idea: buy near the close, sell at the next open, only stocks a retail order could really fill (20 day turnover of Rs 5 crore or more, price Rs 20 or more, not locked at a price limit), 0.25% round trip cost.
+Before fees and taxes, which is how the dashboard shows them:
 
-| Method | Average per day (net) | Winning days | Days at +1% | Deepest drop |
-|---|---|---|---|---|
-| Online regression forecaster, top 5 (`predict`) | +0.28% | 64% | 20% | -25% |
-| Tree models, top 5, 2020 to 2026 | +0.43% | 76% | 22% | -34% |
-| Tree models, top 5, hold-out 2024 onward | +0.35% | 71% | 15% | -10% |
+| Method | Years | Average per day | Deepest drop |
+|---|---|---|---|
+| Online forecaster, survivorship-free data | 2021 to 2026 | +0.58% | -13% |
+| Tree models, Yahoo data | 2020 to 2026 | +0.68% (85% winning days, 32% of days at +1%) | -31% |
+| Tree models, hold-out only (decided on 2020 to 2023) | 2024 onward | about +0.35% after 0.25% cost | -10% |
 
-What made the numbers look better than they were: stocks locked at their upper circuit gap up again the next morning but a buy order never fills there. Filtering them cut the first result from +1.5% a day to about +0.3%.
+With realistic costs (about 0.2% fees plus 0.1% to 0.6% slippage depending on liquidity) the forecaster measured **+0.24% a day**, deepest drop -22%, and about -7% when it skips weak days. A steady 1% to 2% a day was not reached and nothing here supports expecting it.
 
-Fine tuning (`python -m quant.tune`): conviction gates, volatility tilts, score weighting and pool size were tried on 2020 to 2023 only. None beat plain top 5 by more than noise, so the plain version is kept. Concentrating into fewer names raises the worst day (down to -22%) without a better average.
+What each addition did:
 
-Data check: Yahoo opens match NSE official opens (median difference 0.000%, tested on 12 stocks with `jugaad-data`). The overnight gain and intraday fade shows up in NSE's own prices. Survivorship is the remaining problem: the universe is today's listed stocks, and the average stock gains about 0.2% a day overnight here, which is not a believable long-run figure. Expect real results below these.
+* Global overnight data: does not help choose between stocks (a US move lifts all stocks alike) but predicts the market-wide opening (correlation 0.41 between predicted and real average gap). That is what makes the stay-in-cash call useful.
+* Blending the two rankings: small gain in average and a smaller worst day.
+* Fine tuning pick count, volatility tilts, score weighting and conviction gates (`python -m quant.tune`): nothing beat plain top 5 by more than noise.
 
-Reaching 1% a day was not achieved. Leverage would scale returns and drawdowns together and add funding cost, so it is not built in.
+Mistakes caught on the way (kept as tests): stocks locked at the upper circuit produced a fake +1.5% a day; ETF opening prices in the bhavcopy are unreliable; unadjusted corporate actions (+412%, -90% moves) produced a fake +1% a day in a next-day-close variant, which truly measures about -0.06%.
 
-## Libraries installed (Python)
+## Limits that remain
 
-Data: yfinance, nselib, jugaad-data, pandas-datareader, alpha_vantage, finnhub-python (free key needed, set `FINNHUB_API_KEY`; US focused).
+* The NSE close is the average of the last 30 minutes, so buying exactly at it is not possible.
+* A stock suspended before delisting shows no final loss.
+* Fees, taxes and slippage are not in the headline numbers; they can take a large share of a gain this small.
+* Some funds with unusual names may still pass the filter.
+* News sentiment and fundamentals are not used: there is no free historical, point-in-time archive, so they cannot be backtested honestly.
+
+## Libraries (Python)
+
+Data: yfinance, nselib, jugaad-data, pandas-datareader, alpha_vantage, finnhub-python (needs a free key in `FINNHUB_API_KEY`, US focused, not used yet).
 Modelling: scikit-learn, LightGBM, XGBoost, statsmodels, arch, hmmlearn, optuna, shap, tsfresh, feature-engine.
 Portfolio and risk: PyPortfolioOpt, skfolio, riskfolio-lib, quantstats, empyrical-reloaded, pyfolio-reloaded, alphalens-reloaded.
 Backtesting and indicators: vectorbt, backtesting.py, TA-Lib, ta.
-All 25 imports were checked together after install. The bot's own pipeline currently uses the modelling, portfolio and TA-Lib ones; the rest are available for research.
-
-## Blending the two forecasters (`python -m quant.blend`)
-
-Average of the daily rank from the tree models and the online regression (their ranks correlate at 0.56, so they see different things). Top 5, after 0.25% costs, tradable stocks only.
-
-| Weight on trees | Hold-out 2024 onward, avg per day | Worst day | Deepest drop | Excess over average stock |
-|---|---|---|---|---|
-| 0% (regression only) | +0.20% | -11.5% | -21% | +0.02% |
-| 50% | +0.35% | -6.8% | -11% | +0.17% |
-| 100% (trees only) | +0.33% | -8.9% | -10% | +0.15% |
-
-The blend is a small gain in average and a smaller worst day, not a step change. The last column is the more honest edge: what the picks earned beyond the average tradable stock, which strips out part of the survivorship lift. About +0.15% a day, so well under 1%.
-
-## Survivorship-free check (`bhav_download`, `bhav_build`)
-
-`python -m quant.bhav_download` pulls NSE's daily bhavcopy for every trading day since 2019 (all stocks that traded, delisted ones included). `python -m quant.bhav_build` turns them into `data_bhav/`, chaining NSE's own adjusted previous close so splits and bonuses do not create fake gaps. Index funds, gold and silver funds and symbols failing a previous-close consistency check are dropped (296 symbols); their open prices in the bhavcopy are not reliable (NIFTYBEES showed a made-up +1% a day gap). Then `ALGOBOT_DATA=data_bhav npx tsx src/cli.ts predict --min-turnover 5e7`.
-
-Result (2021 to 2026, 1,128 liquid stocks, top 5 overnight picks, 0.25% cost): about +0.28% a day net, 68% winning days, deepest drop -41%. The Yahoo universe over the same years gave the same average, so survivorship in the price file was not what produced the edge.
-
-Weaknesses that remain: the NSE close is the average of the last 30 minutes, so you cannot buy exactly at it; a stock suspended before delisting shows no final loss; some funds with unusual names may still slip through the filter (HDFCSML250 was picked); slippage in small stocks is larger than a flat 0.25%. The close to close variant shows +0.9% a day in this data and is not believed: it has not been checked for the same data problems.
-
-## Stronger learning, more data, realistic costs (latest)
-
-**Two memories, one that learns which to trust.** The forecaster now runs a long-memory expert (about a year) and a short-memory expert (about a month). Each day, after the results arrive, it measures how well each ranked the stocks, smooths that, and shifts weight toward the better one (never below 10%). The Learning tab shows the current split.
-
-**Realistic costs.** Each stock is charged its own round trip cost: 0.20% fees and taxes plus slippage that grows as turnover shrinks (about 0.03% to 0.30% a side). Picks are ranked by expected gain after their own cost, so thin stocks need a bigger edge. Funds and index trackers are excluded, and realised moves are capped at 20%, the NSE band, because larger numbers in the data are unadjusted corporate actions (they had produced a fake +1% a day next-day-close result, now gone: it measures about -0.06% a day).
-
-**Global overnight data** (`python -m quant.global_data`, free, via yfinance, 26 series): US stocks (S&P, Nasdaq, Nasdaq 100, Dow, Russell), Europe (DAX, FTSE, CAC, Euro Stoxx 50), Asia (Nikkei, Hang Seng, Shanghai, KOSPI, ASX, Taiwan, Straits Times), oil (WTI, Brent), gold, silver, US VIX, India VIX, Bank Nifty, USD/INR, dollar index, US 10 year. Related markets are averaged into one block each. US and Europe close before the next Indian open, so none of it looks ahead.
-GIFT Nifty: no free history exists on Yahoo under any ticker tried, so it is not included and could not be tested.
-
-What it did (2021 to 2026, survivorship-free universe, top 5 overnight picks, size-aware costs):
-
-| | Average per day, net | Deepest drop |
-|---|---|---|
-| Stock features only | +0.231% | -24% |
-| Plus global overnight data | +0.243% | -22% |
-| Plus "stay in cash unless expected gain is 0.2% or more" (90% of days traded) | +0.279% | -7% |
-
-Global data does not help pick between stocks (a US move lifts all stocks alike). It helps with the market as a whole: predicted and real average opening gap correlate at 0.41. The gate threshold was read from the same history, so treat the -7% as optimistic.
-
-**Not done, and why.** News sentiment: no free per-stock news archive, so it cannot be backtested; it could only be logged from today onward. Fundamentals: free sources give today's snapshot, not what was known at each past date, so using them in a backtest would leak the future.
+The pipeline itself uses the modelling, portfolio and TA-Lib ones; the rest are installed for research. Tests: `npm test` and `python -m pytest research_py/tests`.
