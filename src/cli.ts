@@ -22,7 +22,7 @@ import { sortedCalendar } from "./data/store.js";
 import type { Bar, Params, Universe } from "./types.js";
 import type { Metrics } from "./metrics.js";
 
-const BENCH = process.env.ALGOBOT_BENCH ?? "NIFTY50";
+const BENCH = process.env.ALGOVEDA_BENCH ?? "NIFTY50";
 const flag = (a: ParsedArgs, k: string): string | undefined => (typeof a.flags[k] === "string" ? (a.flags[k] as string) : undefined);
 const numFlag = (a: ParsedArgs, k: string): number | undefined => (flag(a, k) !== undefined ? Number(flag(a, k)) : undefined);
 
@@ -336,6 +336,8 @@ async function main() {
       console.log(`Forecast error on the gap: ${out.summary.gapMae.toFixed(3)}% vs ${out.summary.gapMaeBaseline.toFixed(3)}% for guessing zero.`);
       console.log(`Five day direction hit rate: ${(out.summary.weekHitRate * 100).toFixed(1)}% over ${out.summary.weekSamples} calls.`);
       for (const [k, v] of Object.entries(out.table)) if (v) console.log(`  ${k.padEnd(6)} net ${v.avgNetPct >= 0 ? "+" : ""}${v.avgNetPct.toFixed(3)}%/day (gross ${v.avgGrossPct.toFixed(3)})  win ${v.winDaysPct.toFixed(0)}%  >=1% ${v.daysOver1Pct.toFixed(0)}%  >=2% ${v.daysOver2Pct.toFixed(0)}%  sharpe ${v.sharpe.toFixed(2)}  maxDD ${v.maxDrawdownPct.toFixed(0)}%`);
+      const g5 = out.table.gap5;
+      if (g5 && !o.sizeCost && !o.costPct) console.log(`These figures have no costs taken out. After a 0.25% round trip, gap5 would be ${(g5.avgGrossPct - 0.25).toFixed(3)}% a day. Add --with-costs for a full charge.`);
       fs.writeFileSync("state/forecast_trail.json", JSON.stringify(res.trail));
       fs.writeFileSync("state/forecast_trail_day.json", JSON.stringify(res.trailDay));
       console.log("Biggest recent misses:");
@@ -367,7 +369,7 @@ async function main() {
       break;
     }
     default:
-      console.log(`algobot - offline algorithmic trading research & paper-trading engine (Indian equities)
+      console.log(`algoveda - offline algorithmic trading research & paper-trading engine (Indian equities)
 
 DATA      universe [--index nifty500,microcap250,...|all]  rebuild config/universe.json from NSE (union)
           gen [--stocks 30 --years 8 --seed 42]      synthetic offline market (testing only)

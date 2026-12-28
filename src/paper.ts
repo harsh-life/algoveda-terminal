@@ -5,7 +5,7 @@ import { getStrategy, mergeParams } from "./strategies/index.js";
 import { sortedCalendar } from "./data/store.js";
 import type { Bar, EngineState, Params, PendingOrder, Universe } from "./types.js";
 
-export const STATE_DIR = path.resolve(process.env.ALGOBOT_STATE ?? "state");
+export const STATE_DIR = path.resolve(process.env.ALGOVEDA_STATE ?? "state");
 
 export interface PaperSession {
   name: string;

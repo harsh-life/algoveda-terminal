@@ -1,15 +1,18 @@
-// Local dashboard server. No dependencies. Started by Start_AlgoBot.bat.
+// Local dashboard server. No dependencies. Started by Start_Algoveda.bat.
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { runCommand, symbolList, functionList } from "../src/terminal/functions.ts";
+import { dataDir } from "../src/terminal/market.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
-const PORT = Number(process.env.ALGOBOT_PORT ?? 4177);
-const DATA = process.env.ALGOBOT_DATA ?? path.join(root, "data");
+const PORT = Number(process.env.ALGOVEDA_PORT ?? 4177);
 process.chdir(root);
+const DATA = dataDir();
+process.env.ALGOVEDA_DATA = DATA;
 
 const read = (f) => { try { return JSON.parse(fs.readFileSync(path.join(root, f), "utf8")); } catch { return null; } };
 
@@ -59,7 +62,7 @@ function summary() {
 const jobs = new Map();
 let running = null;
 const py = process.platform === "win32" ? "python" : "python3";
-const env = { ...process.env, ALGOBOT_DATA: DATA, PYTHONPATH: path.join(root, "research_py"), PYTHONIOENCODING: "utf-8" };
+const env = { ...process.env, ALGOVEDA_DATA: DATA, PYTHONPATH: path.join(root, "research_py"), PYTHONIOENCODING: "utf-8" };
 const tsx = (...a) => ({ cmd: "npx", args: ["tsx", "src/cli.ts", ...a] });
 const quant = (...a) => ({ cmd: py, args: ["-u", "-m", "quant.run", ...a] });
 const paperSteps = () => {
@@ -67,6 +70,7 @@ const paperSteps = () => {
   return have ? [tsx("paper", "run", "practice")] : [tsx("paper", "init", "practice", "--profile", "balanced"), tsx("paper", "run", "practice")];
 };
 const JOBS = {
+  news: { label: "Getting headlines", steps: () => [{ cmd: "npx", args: ["tsx", "src/terminal/news.ts"] }] },
   refresh: { label: "Downloading fresh prices", steps: () => [tsx("fetch", "--workers", "4")] },
   learn: { label: "Learning from the latest results", steps: () => [quant("all", "--fast", "--sample-every", "4"), quant("all", "--target", "y_gap1", "--fast", "--sample-every", "4")] },
   picks: { label: "Building tonight's shortlist", steps: () => [quant("today", "--fast"), quant("today", "--target", "y_gap1", "--fast")] },
@@ -104,6 +108,15 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
 http.createServer((req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const send = (code, body, type = "application/json; charset=utf-8") => { res.writeHead(code, { "Content-Type": type, "Cache-Control": "no-store" }); res.end(body); };
+  // Only this computer's own pages may talk to the server.
+  if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host ?? "")) return send(403, "Forbidden", "text/plain");
+  if (req.method === "POST" && req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) return send(403, "Forbidden", "text/plain");
+  if (url.pathname === "/api/list") return send(200, JSON.stringify({ symbols: symbolList(), functions: functionList() }));
+  if (url.pathname === "/api/fn") {
+    runCommand(url.searchParams.get("q") ?? "", url.searchParams.get("sym") || undefined)
+      .then((r) => send(200, JSON.stringify(r)), (e) => send(200, JSON.stringify({ error: e.message })));
+    return;
+  }
   if (url.pathname === "/api/summary") return send(200, JSON.stringify(summary()));
   if (url.pathname === "/api/job" && req.method === "POST") {
     let body = "";
@@ -124,9 +137,9 @@ http.createServer((req, res) => {
   if (!file.startsWith(path.join(here, "public")) || !fs.existsSync(file)) return send(404, "Not found", "text/plain");
   send(200, fs.readFileSync(file), TYPES[path.extname(file)] ?? "application/octet-stream");
 }).listen(PORT, "127.0.0.1", () => {
-  console.log(`AlgoBot is running at http://localhost:${PORT}  (close this window to stop it)`);
+  console.log(`Algoveda is running at http://localhost:${PORT}  (close this window to stop it)`);
   console.log(`Price data folder: ${DATA}`);
 }).on("error", (e) => {
-  console.error(e.code === "EADDRINUSE" ? `Port ${PORT} is already in use. AlgoBot may already be open at http://localhost:${PORT}` : e.message);
+  console.error(e.code === "EADDRINUSE" ? `Port ${PORT} is already in use. Algoveda may already be open at http://localhost:${PORT}` : e.message);
   process.exit(1);
 });

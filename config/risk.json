@@ -1,0 +1,9 @@
+{
+  "_note": "Limits used by RISK and SIZE. Percent of portfolio value unless said otherwise.",
+  "riskPerTradePct": 0.5,
+  "maxPositionPct": 10,
+  "maxSectorPct": 30,
+  "maxDailyLossPct": 2,
+  "stopAtr": 2.5,
+  "stressNiftyPct": -10
+}

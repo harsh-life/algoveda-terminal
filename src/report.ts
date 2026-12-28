@@ -52,7 +52,7 @@ export function renderReport(r: BacktestResult, extra?: { title?: string; notes?
   const kv = (k: string, v: string) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
   const b = m.benchmark;
   const trades = [...r.trades].slice(-150).reverse();
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(extra?.title ?? "AlgoBot report")}</title><style>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(extra?.title ?? "Algoveda report")}</title><style>
 body{font:14px/1.45 system-ui,Segoe UI,sans-serif;margin:0;background:#f8fafc;color:#111827}main{max-width:980px;margin:0 auto;padding:24px}
 h1{margin:0 0 4px}h2{margin:28px 0 8px;font-size:16px}.sub{color:#6b7280;margin-bottom:16px}
 .card{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:16px;margin-bottom:14px}

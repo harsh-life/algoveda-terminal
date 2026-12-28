@@ -15,6 +15,7 @@ const I = {
   empty: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="9" width="34" height="30" rx="4"/><path d="M13 29l7-7 5 5 10-11"/><path d="M13 35h22" opacity=".4"/></svg>',
 };
 const TABS = [
+  ["terminal", "Terminal", I.results],
   ["today", "Tonight", I.today],
   ["results", "Track record", I.results],
   ["learning", "What it learned", I.learn],
@@ -51,7 +52,7 @@ function lineSvg(points, base, fmt) {
   const y = (v) => LPAD.t + (1 - (v - lo) / (hi - lo)) * (LH - LPAD.t - LPAD.b);
   const grid = [0, 0.5, 1].map((q) => { const v = lo + (hi - lo) * q; return `<line x1="${LPAD.l}" x2="${LW - LPAD.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e3e6ea"/><text x="4" y="${y(v) + 4}">${fmt(v)}</text>`; }).join("");
   const baseLine = base != null ? `<line x1="${LPAD.l}" x2="${LW - LPAD.r}" y1="${y(base)}" y2="${y(base)}" stroke="#8a93a0" stroke-dasharray="4 4"/>` : "";
-  const path = (key) => points.map((p, i) => (p[key] == null ? "" : `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`)).join("");
+  const path = (key) => { let pen = "M"; return points.map((p, i) => { if (p[key] == null) return ""; const cmd = `${pen}${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`; pen = "L"; return cmd; }).join(""); };
   const d = path("v");
   const second = points.some((p) => p.v2 != null) ? `<path d="${path("v2")}" fill="none" stroke="#8a93a0" stroke-width="1.3" stroke-linejoin="round"/>` : "";
   const area = `${d}L${x(points.length - 1).toFixed(1)},${y(Math.max(lo, Math.min(hi, base ?? lo)))}L${x(0).toFixed(1)},${y(Math.max(lo, Math.min(hi, base ?? lo)))}Z`;
@@ -160,8 +161,8 @@ function heatmap(daily) {
   }).join("")}</table>`;
 }
 
-function wireCharts() {
-  document.querySelectorAll(".cbox").forEach((box) => {
+function wireCharts(root = document) {
+  root.querySelectorAll(".cbox").forEach((box) => {
     const c = CH[+box.dataset.cid];
     if (!c) return;
     if (c.kind === "line") {
@@ -329,21 +330,24 @@ function viewData() {
 }
 
 const VIEWS = {
+  terminal: ["Terminal", "Type a stock, then a function. HELP lists them all", null, ["daily", "refresh", "news", "forecast"]],
   today: ["Tonight", "Stocks to look at before tomorrow's open", viewToday, ["daily", "forecast", "picks"]],
   results: ["Track record", "What the picks really earned on days the bot had not trained on", viewResults, []],
   learning: ["What it learned", "A diary of how the bot changes its mind", viewLearning, ["forecast", "learn"]],
   portfolio: ["Practice portfolio", "Pretend money, real rules", viewPortfolio, ["paper"]],
   data: ["Prices", "The history everything is built from", viewData, ["refresh"]],
 };
-const JOB_LABEL = { daily: [I.calendar, "Run the evening routine"], forecast: [I.brain, "Replay and forecast"], refresh: [I.refresh, "Download fresh prices"], learn: [I.brain, "Learn and rebuild"], picks: [I.today, "Rebuild tonight's list"], paper: [I.wallet, "Update practice portfolio"] };
+const JOB_LABEL = { news: [I.data, "Get headlines"], daily: [I.calendar, "Run the evening routine"], forecast: [I.brain, "Replay and forecast"], refresh: [I.refresh, "Download fresh prices"], learn: [I.brain, "Learn and rebuild"], picks: [I.today, "Rebuild tonight's list"], paper: [I.wallet, "Update practice portfolio"] };
 
 function render() {
-  const key = (location.hash || "#today").slice(1);
-  const v = VIEWS[key] ?? VIEWS.today;
+  const key = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "terminal";
+  const v = VIEWS[key];
+  document.body.classList.toggle("term", key === "terminal");
   $("#title").textContent = v[0];
   $("#subtitle").textContent = v[1];
   $("#nav").innerHTML = TABS.map(([k, label, icon]) => `<a href="#${k}" class="${k === key ? "on" : ""}">${icon}${label}</a>`).join("");
   $("#actions").innerHTML = v[3].map((j) => `<button data-job="${j}" ${busy ? "disabled" : ""} class="${j === "daily" || j === "learn" ? "primary" : ""}">${JOB_LABEL[j][0]}${JOB_LABEL[j][1]}</button>`).join("");
+  if (key === "terminal") { if (!$(".panels")) { CH.length = 0; Term.mount($("#view")); } return; }
   CH.length = 0;
   $("#view").innerHTML = S ? v[2]() : '<div class="card empty">Loading...</div>';
   wireCharts();
@@ -375,6 +379,6 @@ document.addEventListener("click", (e) => {
   if (b && !busy) runJob(b.dataset.job);
 });
 window.addEventListener("hashchange", render);
-$("#brand").innerHTML = `${I.mark.replace("<svg", '<svg width="30" height="30"')}<span>AlgoBot</span>`;
-load();
+function start() { load(); render(); }
+$("#brand").innerHTML = `${I.mark.replace("<svg", '<svg width="30" height="30"')}<span>Algoveda</span>`;
 setInterval(() => { if (!busy) load(); }, 60000);

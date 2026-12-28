@@ -1,17 +1,29 @@
 {
-  "name": "algobot",
-  "version": "0.1.0",
+  "name": "algoveda",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Offline, event-driven algorithmic trading research + paper-trading engine for Indian equities",
+  "description": "Indian equities terminal, research engine, paper trading and news pipeline",
   "scripts": {
+    "start": "node --import tsx dashboard/server.mjs",
     "bot": "tsx src/cli.ts",
+    "news": "tsx src/terminal/news.ts",
+    "pulse": "tsx src/pulse/main.ts",
     "test": "tsx --test test/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "evening": "tsx src/jobs/evening.ts",
+    "schedule": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/schedule.ps1",
+    "unschedule": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/schedule.ps1 -Remove"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.4",
+    "dotenv": "^17.4.2",
+    "rss-parser": "^3.13.0",
+    "technicalindicators": "^3.1.0",
+    "tsx": "^4.19.0"
   },
   "devDependencies": {
     "@types/node": "^22.5.0",
-    "tsx": "^4.19.0",
     "typescript": "^5.6.0"
   }
 }

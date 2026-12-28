@@ -1,0 +1,14 @@
+{
+  "servers": [
+    {
+      "name": "nse-live",
+      "url": "https://mcp.nseindia.in/cmmkt/mcp",
+      "about": "NSE official: cash market quotes, indices and movers, delayed 1 to 3 minutes. Information only, no redistribution or commercial use."
+    },
+    {
+      "name": "nse-eod",
+      "url": "https://mcp.nseindia.in/bhavcopy/cm/mcp",
+      "about": "NSE official: end of day history, valuations, breadth and corporate actions. Information only, no redistribution or commercial use."
+    }
+  ]
+}

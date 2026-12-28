@@ -35,7 +35,7 @@ def _panel(a):
     prices = load_prices(min_turnover=a.min_turnover)
     n = len([s for s in prices if s != BENCH])
     if n < 20:
-        raise SystemExit(f"Need at least 20 liquid symbols with 400+ bars (found {n}). Check ALGOBOT_DATA.")
+        raise SystemExit(f"Need at least 20 liquid symbols with 400+ bars (found {n}). Check ALGOVEDA_DATA.")
     print(f"Universe: {n} liquid symbols. Building features ...")
     return prices, build_panel(prices)
 
@@ -73,7 +73,7 @@ def cmd_eval(a, panel, scores):
     try:
         import quantstats as qs
 
-        r = (d5["net"] / 100).rename("AlgoBot top 5 picks")
+        r = (d5["net"] / 100).rename("Algoveda top 5 picks")
         bench = (d5["market"] / 100).rename("All liquid stocks")
         Path("reports").mkdir(exist_ok=True)
         qs.reports.html(r, bench, output=f"reports/tearsheet{sfx(a)}.html", title="Daily picks, out of sample", download_filename=f"reports/tearsheet{sfx(a)}.html")

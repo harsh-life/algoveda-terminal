@@ -1,0 +1,99 @@
+// Pulls headlines from the RSS feeds into state/news.json. Needs no database or key.
+//   npm run news
+import fs from "node:fs";
+import https from "node:https";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import Parser from "rss-parser";
+import { companyNames, readJson } from "./market.js";
+
+export interface Story { source: string; title: string; link: string; at: string }
+
+const KEEP_DAYS = 30;
+const NAMES_URL = "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv";
+
+export const stories = (): Story[] => (readJson<Story[]>("state/news.json") ?? []).map((s) => ({ ...s, title: decode(s.title) }));
+
+/** Some feeds escape their titles twice. The browser escapes again when drawing, so plain text is wanted here. */
+export function decode(t: string): string {
+  const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+  return t.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (all, e: string) => {
+    if (e[0] !== "#") return named[e.toLowerCase()] ?? all;
+    const code = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
+  });
+}
+
+/** Headlines that name the company or write its symbol in capitals. Misses nicknames, by design. */
+export function matching(all: Story[], symbol: string, name?: string): Story[] {
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const tests: RegExp[] = [];
+  if (symbol.length >= 3) tests.push(new RegExp(`\\b${esc(symbol)}\\b`));
+  const core = (name ?? "").replace(/\b(limited|ltd\.?)\s*$/i, "").trim();
+  if (core.length >= 4) tests.push(new RegExp(`\\b${esc(core)}\\b`, "i"));
+  return all.filter((s) => tests.some((t) => t.test(s.title)));
+}
+
+function getText(url: string): Promise<string> {
+  // NSE's archive needs IPv4 and a browser-like User-Agent.
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; Algoveda)" }, timeout: 20_000, family: 4 }, (res) => {
+      if (res.statusCode !== 200) { res.resume(); reject(new Error(`HTTP ${res.statusCode}`)); return; }
+      let data = "";
+      res.on("data", (c) => (data += c));
+      res.on("end", () => resolve(data));
+    });
+    req.on("timeout", () => req.destroy(new Error("request timed out")));
+    req.on("error", reject);
+  });
+}
+
+async function refreshNames() {
+  const file = path.resolve("state/names.json");
+  const spelled = path.resolve("state/nse_symbols.json");
+  if (fs.existsSync(file) && fs.existsSync(spelled) && Date.now() - fs.statSync(file).mtimeMs < 7 * 864e5) return;
+  const lines = (await getText(NAMES_URL)).trim().split(/\r?\n/);
+  const names: Record<string, string> = {};
+  const odd: Record<string, string> = {};
+  for (const line of lines.slice(1)) {
+    const [symbol, name] = line.split(",");
+    if (!symbol || !name) continue;
+    const key = symbol.trim().replace(/[^A-Za-z0-9]/g, "_");
+    names[key] = name.trim();
+    if (key !== symbol.trim()) odd[key] = symbol.trim();
+  }
+  if (!Object.keys(names).length) return;
+  fs.writeFileSync(file, JSON.stringify(names));
+  fs.writeFileSync(spelled, JSON.stringify(odd));
+}
+
+export async function refreshNews() {
+  fs.mkdirSync(path.resolve("state"), { recursive: true });
+  try { await refreshNames(); } catch (e) { console.warn(`company names not updated: ${e instanceof Error ? e.message : e}`); }
+  const feeds = JSON.parse(fs.readFileSync(path.resolve("src/pulse/config/rss_feeds.json"), "utf8")) as { source: string; url: string }[];
+  const parser = new Parser({ timeout: 15000 });
+  const byLink = new Map(stories().map((s) => [s.link, s]));
+  const before = byLink.size;
+  let failed = 0;
+  for (const feed of feeds) {
+    try {
+      for (const item of (await parser.parseURL(feed.url)).items ?? []) {
+        const link = item.link?.trim(), title = decode(item.title?.trim() ?? "");
+        if (!link || !title || !/^https?:\/\//i.test(link)) continue;
+        const at = item.isoDate ?? byLink.get(link)?.at ?? new Date().toISOString();
+        byLink.set(link, { source: feed.source, title, link, at });
+      }
+    } catch (e) {
+      failed++;
+      console.warn(`${feed.source} failed: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+  const cutoff = new Date(Date.now() - KEEP_DAYS * 864e5).toISOString();
+  const kept = [...byLink.values()].filter((s) => s.at >= cutoff).sort((a, b) => (a.at < b.at ? 1 : -1));
+  fs.writeFileSync(path.resolve("state/news.json"), JSON.stringify(kept));
+  console.log(`news: ${kept.length} stored (${byLink.size - before} new), ${failed} of ${feeds.length} feeds failed. Company names known: ${Object.keys(companyNames()).length}`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  refreshNews().then(() => process.exit(0), (e) => { console.error(e); process.exit(1); });
+}

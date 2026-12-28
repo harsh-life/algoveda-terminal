@@ -1,0 +1,70 @@
+{
+  "world": [
+    {
+      "source": "bbc_world",
+      "url": "https://feeds.bbci.co.uk/news/world/rss.xml"
+    },
+    {
+      "source": "bbc_business",
+      "url": "https://feeds.bbci.co.uk/news/business/rss.xml"
+    },
+    {
+      "source": "cnbc_world",
+      "url": "https://www.cnbc.com/id/100727362/device/rss/rss.html"
+    },
+    {
+      "source": "aljazeera",
+      "url": "https://www.aljazeera.com/xml/rss/all.xml"
+    },
+    {
+      "source": "guardian_business",
+      "url": "https://www.theguardian.com/uk/business/rss"
+    },
+    {
+      "source": "marketwatch",
+      "url": "https://feeds.content.dowjones.io/public/rss/mw_topstories"
+    },
+    {
+      "source": "ft_markets",
+      "url": "https://www.ft.com/markets?format=rss"
+    },
+    {
+      "source": "nikkei_asia",
+      "url": "https://asia.nikkei.com/rss/feed/nar"
+    },
+    {
+      "source": "dw_business",
+      "url": "https://rss.dw.com/rdf/rss-en-bus"
+    },
+    {
+      "source": "investing",
+      "url": "https://www.investing.com/rss/news_25.rss"
+    },
+    {
+      "source": "oilprice",
+      "url": "https://oilprice.com/rss/main"
+    }
+  ],
+  "official": [
+    {
+      "source": "rbi",
+      "url": "https://www.rbi.org.in/pressreleases_rss.xml"
+    },
+    {
+      "source": "sebi",
+      "url": "https://www.sebi.gov.in/sebirss.xml"
+    },
+    {
+      "source": "pib",
+      "url": "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3"
+    },
+    {
+      "source": "us_fed",
+      "url": "https://www.federalreserve.gov/feeds/press_all.xml"
+    },
+    {
+      "source": "ecb",
+      "url": "https://www.ecb.europa.eu/rss/press.html"
+    }
+  ]
+}

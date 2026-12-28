@@ -10,7 +10,7 @@ BENCH = "NIFTY50"
 
 
 def data_dir() -> Path:
-    return Path(os.environ.get("ALGOBOT_DATA", "data"))
+    return Path(os.environ.get("ALGOVEDA_DATA", "data"))
 
 
 def load_prices(dir_: str | Path | None = None, min_bars: int = 400, min_turnover: float = 1e7) -> dict[str, pd.DataFrame]:

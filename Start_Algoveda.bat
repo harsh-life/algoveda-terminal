@@ -1,10 +1,10 @@
 @echo off
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
-title AlgoBot
+title Algoveda
 
 echo.
-echo   AlgoBot
+echo   Algoveda
 echo   ---------------------------------------------
 echo.
 
@@ -26,13 +26,13 @@ if not exist node_modules (
 )
 
 rem Pick the biggest price folder that exists
-if not defined ALGOBOT_DATA (
+if not defined ALGOVEDA_DATA (
   if exist "%CD%\data500\NIFTY50.csv" (
-    set "ALGOBOT_DATA=%CD%\data500"
+    set "ALGOVEDA_DATA=%CD%\data500"
   ) else if exist "%CD%\realdata\NIFTY50.csv" (
-    set "ALGOBOT_DATA=%CD%\realdata"
+    set "ALGOVEDA_DATA=%CD%\realdata"
   ) else (
-    set "ALGOBOT_DATA=%CD%\data"
+    set "ALGOVEDA_DATA=%CD%\data"
   )
 )
 set "PYTHONPATH=%CD%\research_py"
@@ -44,14 +44,14 @@ if errorlevel 1 (
   echo.
 )
 
-echo   Price folder: %ALGOBOT_DATA%
+echo   Price folder: %ALGOVEDA_DATA%
 echo   Opening the dashboard in your browser...
-echo   Close this window to stop AlgoBot.
+echo   Close this window to stop Algoveda.
 echo.
 
 start "" "http://localhost:4177"
-node dashboard\server.mjs
+node --import tsx dashboard\server.mjs
 
 echo.
-echo   AlgoBot has stopped.
+echo   Algoveda has stopped.
 pause

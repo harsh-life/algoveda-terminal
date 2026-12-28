@@ -94,7 +94,8 @@ test("related global markets are blended into one block", () => {
   const g = loadGlobals(dir);
   const eu = g.find((x) => x.name === "EUROPE")!;
   assert.ok(eu, "Europe block exists");
-  assert.ok(Math.abs(eu.ret.get("2024-01-02")! - 1) < 1e-9, "average of +2% and 0% is +1%");
+  assert.ok(Math.abs(eu.ret.get("2024-01-03")! - 1) < 1e-9, "average of +2% and 0% is +1%");
+  assert.equal(eu.ret.get("2024-01-02"), undefined, "Europe closes after India, so a day's move is not known until the next day");
   assert.ok(!g.some((x) => x.name === "DAX"), "members are not repeated on their own");
 });
 

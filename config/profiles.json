@@ -1,5 +1,5 @@
 {
-  "_note": "Chosen on 2016-2022 only, then confirmed once on 2023+ hold-out (see README results). Use with --profile NAME. Universe: pass --symbols or point ALGOBOT_DATA at your fetched data.",
+  "_note": "Chosen on 2016-2022 only, then confirmed once on 2023+ hold-out (see README results). Use with --profile NAME. Universe: pass --symbols or point ALGOVEDA_DATA at your fetched data.",
   "balanced": {
     "description": "Trend ensemble, 15 positions, graded drawdown de-risking. Best risk/return balance in testing.",
     "strategy": "trend_ensemble",

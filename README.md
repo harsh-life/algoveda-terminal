@@ -1,21 +1,79 @@
-﻿# AlgoBot
+# Algoveda
 
-Offline algorithmic-trading **research and paper-trading engine** for Indian equities.
-TypeScript core (fast, event-driven, tested) + optional Python research layer (ML signals).
-Everything runs from local CSV files; the only network call is the optional `fetch`.
+A terminal and research engine for Indian equities that runs on your own computer: stock lookup and screening, charts, headlines, strategy backtests, forecasts with a graded track record, and paper trading.
 
-> Research tooling, not investment advice. It places **no real orders** — there is deliberately no
-> broker connection. Paper-trade for a long time before risking money, and never trust a backtest
-> you haven't stress-tested.
+> Research tooling, not investment advice. It places **no real orders**: there is deliberately no broker connection.
 
-## Quick start
+## Start
+
+Double click `Start_Algoveda.bat`, or:
 
 ```bash
 npm install
-npm run bot -- gen                       # synthetic offline market (to test the machinery)
-# or real data (needs internet once):   npm run bot -- fetch
-npm run bot -- compare                   # every strategy side by side
-npm run bot -- backtest --strategy trend_ensemble --report     # -> reports/trend_ensemble.html
+npm start          # opens at http://localhost:4177
+```
+
+With no price data yet, run `npm run bot -- fetch` once (needs internet).
+
+## Online data
+
+These need the internet, no account and no key. Each panel names its source and time. Online data is held in memory only and is never written into the price folders.
+
+| Code | Shows | Source |
+| --- | --- | --- |
+| `TCS Q`, `MON` | live quote, indices, movers | NSE MCP server (official) |
+| `MOOD`, `VAL`, `TCS CACT`, `TCS CHK` | breadth, valuation, corporate actions, stored prices checked against NSE | NSE MCP server (official) |
+| `ANN`, `EVTS` | company filings, board meetings, ex dates | NSE RSS feeds |
+| `FII` | institutional buying and selling | NSE website endpoint (may change) |
+| `WEI`, `TCS GIP` | world markets, today's chart | Yahoo Finance (unofficial) |
+| `TCS CN`, `TCS DES` | stored headlines plus a fresh search | Google News RSS |
+| `WN`, `REG` | world news, big earthquakes, RBI, SEBI, PIB, Fed, ECB | public RSS, USGS, GDELT |
+| `FX`, `YC`, `ECO` | currencies, US yield curve, economies | Frankfurter (ECB), US Treasury, World Bank |
+| `MF`, `CRYPTO` | fund NAVs, crypto prices | AMFI, CoinGecko |
+| `ALRT TCS > 4000` | price alerts while the panel is open | NSE MCP server |
+| `MCP` | every tool of every connected MCP server | `config/mcp.json` |
+
+To add another MCP server, put its address in `config/mcp.json`. Only tools that read can be run. Set `ALGOVEDA_OFFLINE=1` to stop all online requests from the terminal functions.
+
+**Terms.** NSE provides its data for information only: no redistribution, commercial use or model training. Google News feeds are for personal, non commercial reading. Keep this program on your own computer; putting it on a public website would break those terms.
+
+## Terminal
+
+Type a function, or a stock and then a function, and press Enter. The loaded stock carries into the next function. Up to four panels, each with its own command line. `Alt+1` to `Alt+4` switch panels, `/` jumps to the command line, up and down arrows recall earlier commands.
+
+| Type | Shows |
+|---|---|
+| `RELIANCE DES` | Price, returns against Nifty, trend, forecast, headlines |
+| `TCS GP`, `TCS HP` | Chart, daily history |
+| `MOST`, `SEC`, `WEI` | Movers, sectors, world markets |
+| `EQS rsi < 35 and close > sma200` | Screener |
+| `COMP TCS INFY` | Returns, risk and correlation |
+| `SBIN BT supertrend`, `SIG` | Strategy test on one stock, today's signals |
+| `FCST`, `TRACK`, `PORT` | Forecast, its track record, practice portfolio |
+| `CN`, `W`, `DATA`, `HELP` | Headlines, watchlist, how old the data is, all functions |
+
+A new function is one entry in `src/terminal/functions.ts`.
+
+## Layout
+
+| Folder | Holds |
+|---|---|
+| `src/` | Backtest engine, strategies, forecaster, paper trading, command line |
+| `src/terminal/` | Terminal functions, screener language, headlines |
+| `src/pulse/` | News, sentiment and signal pipeline for the Supabase dashboard ([docs](docs/pulse.md)) |
+| `dashboard/` | The web app and its local server |
+| `research_py/` | Python models |
+| `docs/` | Research on the Bloomberg Terminal and open-source terminals ([report](docs/terminal-research.md)) |
+
+Prices are daily closes, not live quotes. Data comes from unofficial Yahoo and public NSE sources, for your own use; showing it to others generally needs a licence.
+
+## Command line
+
+```bash
+npm run bot -- compare                                  # every strategy side by side
+npm run bot -- backtest --strategy trend_ensemble --report
+npm run news                                            # headlines
+npm run pulse                                           # pipeline (needs .env)
 npm test
 ```
 
@@ -113,9 +171,9 @@ illiquid). `fetch --missing --workers 4` resumes downloads. `--min-turnover` (de
 
 ## Dashboard and one-click start
 
-Double click `Start_AlgoBot.bat`. It installs what is missing on first run, picks the price folder, and opens http://localhost:4177.
-Tabs: Tonight (trade or stay in cash, plus the opening forecasts), Track record, What it learned, Practice portfolio, Prices. The "evening routine" button downloads prices, forecasts, rebuilds the shortlist and updates the practice portfolio. Nothing places real orders.
-The launcher uses `data500` (Yahoo prices) unless `ALGOBOT_DATA` is set. The survivorship-free numbers below come from `data_bhav`.
+`Start_Algoveda.bat` installs what is missing on first run, picks the price folder, and opens http://localhost:4177.
+Tabs: Terminal, Tonight (trade or stay in cash, plus the opening forecasts), Track record, What it learned, Practice portfolio, Prices. The "evening routine" button downloads prices, forecasts, rebuilds the shortlist and updates the practice portfolio. Nothing places real orders.
+The launcher uses `data500` (Yahoo prices) unless `ALGOVEDA_DATA` is set. The survivorship-free numbers below come from `data_bhav`.
 
 ## How the bot works now
 
@@ -159,7 +217,7 @@ Mistakes caught on the way (kept as tests): stocks locked at the upper circuit p
 * A stock suspended before delisting shows no final loss.
 * Fees, taxes and slippage are not in the headline numbers; they can take a large share of a gain this small.
 * Some funds with unusual names may still pass the filter.
-* News sentiment and fundamentals are not used: there is no free historical, point-in-time archive, so they cannot be backtested honestly.
+* News sentiment and fundamentals are not used by the backtests: there is no free historical, point-in-time archive, so they cannot be backtested honestly.
 
 ## Libraries (Python)
 
@@ -168,3 +226,17 @@ Modelling: scikit-learn, LightGBM, XGBoost, statsmodels, arch, hmmlearn, optuna,
 Portfolio and risk: PyPortfolioOpt, skfolio, riskfolio-lib, quantstats, empyrical-reloaded, pyfolio-reloaded, alphalens-reloaded.
 Backtesting and indicators: vectorbt, backtesting.py, TA-Lib, ta.
 The pipeline itself uses the modelling, portfolio and TA-Lib ones; the rest are installed for research. Tests: `npm test` and `python -m pytest research_py/tests`.
+## More screens
+
+| Code | What it shows |
+|---|---|
+| OMON, DLV, DEALS | Options chain with max pain, implied volatility and delta; delivery share; bulk and block deals |
+| TA, RV, CRD, SHP | Technical readings, peer comparison, credit, shareholding |
+| COT, CBRT, FRED, ECFC | Futures positioning, central bank rates, US series, economic forecasts |
+| RISK, SIZE | Value at risk, stress and limit breaches; position size from `config/risk.json` |
+| NA, BRIEF, SCORE | News reading, a five day view of one stock, and how past views turned out |
+
+`npm run schedule` runs the evening job daily at 19:00 (`npm run unschedule` removes it).
+NA, BRIEF and SCORE use Gemini when `GEMINI_API_KEY` is set in `.env`. Free tier limits are low and Google may use free tier requests for training. NSE MCP data is never sent to it.
+
+Command line runs use the synthetic `data` folder unless `ALGOVEDA_DATA=data500` is set. The launcher sets it for you.

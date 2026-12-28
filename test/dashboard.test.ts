@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = path.resolve("dashboard");
-const files = [path.join(dir, "server.mjs"), ...fs.readdirSync(path.join(dir, "public")).map((f) => path.join(dir, "public", f)), path.resolve("Start_AlgoBot.bat")];
+const files = [path.join(dir, "server.mjs"), ...fs.readdirSync(path.join(dir, "public")).map((f) => path.join(dir, "public", f)), path.resolve("Start_Algoveda.bat")];
 
 test("dashboard copy has no em dashes or en dashes", () => {
   for (const f of files) assert.ok(!/[\u2013\u2014]/.test(fs.readFileSync(f, "utf8")), `${path.basename(f)} contains a long dash`);
@@ -23,6 +23,6 @@ test("dashboard uses hand drawn svg icons, not emoji or icon packs", () => {
 });
 
 test("a single bat file starts the dashboard", () => {
-  const bat = fs.readFileSync(path.resolve("Start_AlgoBot.bat"), "utf8");
+  const bat = fs.readFileSync(path.resolve("Start_Algoveda.bat"), "utf8");
   assert.ok(bat.includes("dashboard\\server.mjs"));
 });

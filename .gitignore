@@ -15,3 +15,6 @@ __pycache__/
 .pytest_cache/
 *.pkl
 .env
+node_modules/
+dist/
+logs/
