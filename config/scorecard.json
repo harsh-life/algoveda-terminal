@@ -2,6 +2,12 @@
   "asOf": "2026-12-29",
   "rows": [
     {
+      "what": "Only the most confident calls (about 1 in 1,000)",
+      "result": "Right about 71-74% over 5 days, but they bunched into 15 days, mostly in 2024. In 2026 they were right 38% and lost money.",
+      "verdict": "Not reliable",
+      "tone": "r"
+    },
+    {
       "what": "Will a stock go up or down over a week",
       "result": "Right 51% of the time, on about 9 lakh past calls. A coin gets 50%. Its guess of the size of the next opening move was worse than guessing no move.",
       "verdict": "Barely better than a coin",
