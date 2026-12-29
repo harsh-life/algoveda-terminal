@@ -17,6 +17,7 @@ import { READING } from "./reading.js";
 import { RISK } from "./risk.js";
 import { WORLD_FNS } from "./world.js";
 import { healthList, offline } from "../sources/http.js";
+import { hasRecords, records, warnings } from "./company.js";
 import { googleNews, yahooChart, yahooNews } from "../sources/open.js";
 import { compileFilter } from "./screen.js";
 
@@ -42,15 +43,18 @@ const FNS: Fn[] = [
     code: "DES", usage: "RELIANCE DES", help: "One stock at a glance: price, returns, trend, forecast and headlines", symbol: true,
     run: async ({ symbol }) => {
       const s = need(symbol);
+      const name = companyNames()[s];
+      // a company with filings but no price file here still has plenty to show
+      if (!bars(s, 1)?.length && hasRecords(s)) return { title: `${s}${name ? ` · ${name}` : ""}`, symbol: s, source: "saved filings; no price history on this computer", blocks: [...warnings(s), ...records(s)] };
       const b = history(s, 320);
       const r = rowFor(s, b, sectors().get(s) ?? "");
       const bench = bars(BENCH, 320) ?? [];
       const fc = readJson<{ asOf: string; byGap: { symbol: string; gapPct: number; hitRate: number | null }[] }>("signals/forecast_today.json");
       const mine = fc?.byGap?.find((x) => x.symbol === s);
-      const name = companyNames()[s];
       const [quote, found] = await Promise.all([liveQuote(s).catch((e: Error) => e), headlines(s)]);
       const news = found.items.slice(0, 8);
       const blocks: Block[] = [
+        ...warnings(s),
         ...(quote instanceof Error ? (offline() ? [] : [text(`No live quote. ${quote.message}`)]) : [quoteBlock(quote)]),
         { type: "stats", items: [
           { label: "Stored close", value: f(r.close), note: `${p(r.chg)} on ${r.date}`, tone: r.chg },
@@ -66,6 +70,7 @@ const FNS: Fn[] = [
         ] },
         { type: "line", title: "Last year", points: b.slice(-252).map((x) => ({ t: x.t, v: x.c })) },
         news.length ? { type: "news", items: news } : text(found.note ?? "No headline names this company."),
+        ...records(s),
       ];
       return { title: `${s}${name ? ` · ${name}` : ""}${r.sector ? ` · ${r.sector}` : ""}`, symbol: s, asOf: r.date, source: quote instanceof Error ? source() : `${source()} and NSE MCP`, blocks };
     },
@@ -415,11 +420,11 @@ export function parseCommand(input: string, isSymbol: (s: string) => boolean): {
 
 export async function runCommand(input: string, loaded?: string): Promise<Result> {
   const known = new Set(listSymbols(dataDir()));
-  const parsed = parseCommand(input, (s) => known.has(s));
+  const parsed = parseCommand(input, (s) => known.has(s) || hasRecords(s));
   const fn = BY_CODE.get(parsed.code)!;
   // Carry the loaded stock into functions that need one. CN, COMP and W mean the whole list without it.
   const carry = fn.symbol && !["CN", "COMP", "W", "ANN", "DLV", "DEALS", "SHP", "NA"].includes(fn.code);
-  const symbol = parsed.symbol ?? (carry && loaded && known.has(loaded) ? loaded : undefined);
+  const symbol = parsed.symbol ?? (carry && loaded && (known.has(loaded) || hasRecords(loaded)) ? loaded : undefined);
   return { code: fn.code, ...(await fn.run({ symbol, args: parsed.args })) };
 }
 

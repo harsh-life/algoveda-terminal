@@ -107,7 +107,7 @@ npm test
 ## Commands
 
 ```
-gen | fetch | info                         data
+fetch | info                               data
 strategies | backtest | compare           research
 tournament [--split DATE]                 all strategies, design years vs held-out years
 optimize k=a,b,c ... --objective sharpe   grid search with stability
@@ -146,7 +146,7 @@ See "How the bot works now" below. `python -m quant.run all --fast --sample-ever
 
 * Daily bars only (no intraday / order book). Long-only (Indian cash equities can't be shorted overnight).
 * Survivorship bias: the default universe is today's Nifty 50 — past results flatter reality. Use point-in-time constituents for serious work.
-* Synthetic data (`gen`) has no real edge; it only proves the plumbing.
+* Made-up prices are used only inside the automated tests. The app has no command that writes them.
 * Going live needs a broker adapter, order-state reconciliation, and SEBI-compliant algo registration — intentionally out of scope.
 
 ---
@@ -287,7 +287,7 @@ The pipeline itself uses the modelling, portfolio and TA-Lib ones; the rest are 
 `npm run schedule` runs the evening job daily at 19:00 (`npm run unschedule` removes it).
 NA, BRIEF and SCORE use Gemini when `GEMINI_API_KEY` is set in `.env`. Free tier limits are low and Google may use free tier requests for training. NSE MCP data is never sent to it.
 
-Command line runs use the synthetic `data` folder unless `ALGOVEDA_DATA=data500` is set. The launcher sets it for you.
+Command line runs read real prices from `data500` unless `ALGOVEDA_DATA` names another folder.
 
 ## Dashboard
 

@@ -2,8 +2,7 @@ import fs from "node:fs";
 import https from "node:https";
 import path from "node:path";
 import { parseArgs, coerce, type ParsedArgs } from "./util/args.js";
-import { loadUniverse, listSymbols, readBars, writeBars, DATA_DIR } from "./data/store.js";
-import { generateMarket } from "./data/synthetic.js";
+import { loadUniverse, listSymbols, readBars, DATA_DIR } from "./data/store.js";
 import { refreshSymbol } from "./data/yahoo.js";
 import { runBacktest, type BacktestOptions } from "./runner.js";
 import { optimize, type Objective } from "./research/optimize.js";
@@ -67,7 +66,7 @@ function paramsFromArgs(a: ParsedArgs): Params {
 function load(a: ParsedArgs): { universe: Universe; bench?: Bar[] } {
   const syms = flag(a, "symbols")?.split(",").map((s) => s.trim()).filter(Boolean);
   const all = syms?.length ? syms : listSymbols().filter((s) => s !== BENCH);
-  if (!all.length) throw new Error(`No data in ${DATA_DIR}. Try: npm run bot -- gen   (offline demo data)  or  npm run bot -- fetch`);
+  if (!all.length) throw new Error(`No data in ${DATA_DIR}. Get real prices first: npm run bot -- fetch`);
   const to = flag(a, "to");
   let universe = loadUniverse({ symbols: all, to });
   // tradability screen: median daily turnover (close*volume) over the last 60 bars must clear a floor (default INR 1 crore)
@@ -137,15 +136,6 @@ async function main() {
   switch (a.cmd) {
     case "strategies": {
       for (const s of Object.values(STRATEGIES)) console.log(`\n${s.name}\n  ${s.description}\n  defaults: ${JSON.stringify(s.defaults)}${s.grid ? `\n  grid:     ${JSON.stringify(s.grid)}` : ""}`);
-      break;
-    }
-    case "gen": {
-      const n = numFlag(a, "stocks") ?? 30;
-      const symbols = Array.from({ length: n }, (_, i) => `SYN${String(i + 1).padStart(2, "0")}`);
-      const { stocks, index } = generateMarket({ symbols, years: numFlag(a, "years") ?? 8, seed: numFlag(a, "seed") ?? 42 });
-      for (const [s, b] of Object.entries(stocks)) writeBars(s, b);
-      writeBars(BENCH, index);
-      console.log(`Wrote ${n} synthetic stocks + ${BENCH} to ${DATA_DIR}. (Synthetic: for testing the machinery, not for judging strategies.)`);
       break;
     }
     case "universe": {
@@ -438,7 +428,6 @@ async function main() {
       console.log(`algoveda - offline algorithmic trading research & paper-trading engine (Indian equities)
 
 DATA      universe [--index nifty500,microcap250,...|all]  rebuild config/universe.json from NSE (union)
-          gen [--stocks 30 --years 8 --seed 42]      synthetic offline market (testing only)
           fetch [--missing --workers 4 --symbols A,B]  download adjusted daily bars from Yahoo (only online step)
           info                                        list local data
 RESEARCH  strategies                                  list strategies and parameters

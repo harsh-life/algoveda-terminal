@@ -237,3 +237,10 @@ th:has(.whyh){text-align:left}
 .seg.market button.on{background:var(--rail);border-color:var(--rail);color:#fff}
 /* volume bars under the price */
 .vol{display:block;width:100%;height:40px;fill:var(--line2)}
+/* shown inside the computer's dashboard, which has its own heading */
+body.embed .top{display:none}
+body.embed #nav a:not([href="#data"],[href="#funds"],[href="#news"]){display:none}
+body.embed{flex-direction:column}
+body.embed .rail{position:static;width:100%;height:auto;flex-direction:row;padding:4px}
+body.embed .brand,body.embed .rail-foot{display:none}
+body.embed nav{flex-direction:row}

@@ -137,3 +137,4 @@ table.score td.wrap,table.score th.wrap{text-align:left;font-family:var(--ui)}
 .markets a{flex:1;text-align:center;padding:6px;border:1px solid #2c3547;color:#aab3c2;text-decoration:none;border-radius:2px;font-weight:600}
 .markets a.on{background:#262f42;color:#fff;border-color:#5b9bff}
 tr.total td{font-weight:700;border-top:2px solid var(--line2)}
+#library{flex:1;width:100%;border:1px solid var(--line);background:#fff}

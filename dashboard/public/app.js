@@ -25,6 +25,7 @@ const TABS = [
   ["learning", "What it learned", I.learn],
   ["portfolio", "Practice portfolio", I.wallet],
   ["data", "Prices", I.data],
+  ["library", "All data", I.data],
 ];
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -527,18 +528,21 @@ const VIEWS = {
   learning: ["What it learned", "A diary of how the bot changes its mind", viewLearning, ["forecast", "learn"]],
   portfolio: ["Practice portfolio", "Pretend money, real rules", viewPortfolio, ["paper"]],
   data: ["Prices", "The history everything is built from", viewData, ["refresh"]],
+  library: ["All data", "Every dataset: company filings, money flows, mutual funds, headlines", null, []],
 };
 const JOB_LABEL = { news: [I.data, "Get headlines"], daily: [I.calendar, "Run the evening routine"], forecast: [I.brain, "Replay and forecast"], refresh: [I.refresh, "Download fresh prices"], learn: [I.brain, "Learn and rebuild"], picks: [I.today, "Rebuild tonight's list"], paper: [I.wallet, "Update practice portfolio"] };
 
 function render() {
   const key = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "home";
   const v = VIEWS[key];
-  document.body.classList.toggle("term", key === "terminal");
+  document.body.classList.toggle("term", key === "terminal" || key === "library");
   $("#title").textContent = v[0];
   $("#subtitle").textContent = v[1];
   $("#nav").innerHTML = TABS.map(([k, label, icon]) => `<a href="#${k}" class="${k === key ? "on" : ""}">${icon}${label}</a>`).join("");
   $("#actions").innerHTML = v[3].map((j) => `<button data-job="${j}" ${busy ? "disabled" : ""} class="${j === "daily" || j === "learn" ? "primary" : ""}">${JOB_LABEL[j][0]}${JOB_LABEL[j][1]}</button>`).join("");
   if (key === "terminal") { if (!$(".panels")) { CH.length = 0; Term.mount($("#view")); } return; }
+  // the website's own data pages, so there is one of them to keep right. Left alone once open, so it keeps its place
+  if (key === "library") { if (!$("#library")) $("#view").innerHTML = '<iframe id="library" src="/web/?embed=1#data" title="All data"></iframe>'; return; }
   CH.length = 0;
   $("#view").innerHTML = S ? v[2]() : '<div class="card empty">Loading...</div>';
   wireCharts();

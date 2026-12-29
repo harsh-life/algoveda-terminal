@@ -811,6 +811,7 @@ document.addEventListener("visibilitychange", () => {
 });
 setInterval(() => { if (!document.hidden) refresh(); }, 20000);
 
+if (new URLSearchParams(location.search).has("embed")) document.body.classList.add("embed");
 // opened from the dashboard on this computer: it already knows the login
 if (["localhost", "127.0.0.1"].includes(location.hostname) && location.pathname.startsWith("/web")) {
   fetch("/api/weblogin").then((r) => (r.ok ? r.json() : null)).then((known) => {
