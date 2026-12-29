@@ -327,3 +327,15 @@ Every Saturday (`scripts/weekly_picks.cmd`, set up by `npm run schedule`) `quant
 ### Company warnings and money flows
 
 `src/sources/tigzig.ts` reads TigZig's free public files (built from NSE, NSDL, AMFI and RBI publications) once a day: surveillance lists, promoter pledges, serious filings and rating cuts as warnings on each stock; foreign and domestic flows, futures positions, sector money, bank lending, mutual fund buying and large funds on the website's Market page. No licence is stated beyond "as is", so keep it to your own use. None of it has been tested as a price signal.
+
+### Data library, funds and past headlines
+
+`npm run library` (also part of the evening job) condenses every TigZig dataset into one encrypted row for the website's Data and Funds pages and the company records on each stock page, and adds new headlines to the `news_archive` table. Run `src/pulse/db/site_library.sql` once first. Any mutual fund can be searched and charted live through the database.
+
+### 6 AM email (works with the PC off)
+
+The database sends one mail a day at 6:00 IST: your practice shares, 20 news stories, 20 exchange filings and the 20 largest bulk and block deals of the last trading day.
+
+1. Run `src/pulse/db/site_digest.sql` once.
+2. Make a free key at resend.com, signing up with the address that should receive the mail (without your own domain Resend only delivers to that address).
+3. Add `RESEND_API_KEY=...` and `DIGEST_TO=...` to `.env`, then `npm run digest`. It stores them in the database and sends one mail at once. `DIGEST_TO` can list several addresses, separated by commas. To reach addresses other than your Resend account's, verify a domain at resend.com/domains and add `DIGEST_FROM=Algoveda <brief@yourdomain>`.

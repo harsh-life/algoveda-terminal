@@ -85,6 +85,9 @@ if (fs.existsSync(".env") && /^GEMINI_API_KEY=./m.test(fs.readFileSync(".env", "
     steps.push({ name: "Model views", ok: false, detail: (err as Error).message.slice(0, 200) });
   }
 }
+// every dataset, fund prices and the headline archive
+const library = await run(["src/sync/library.ts"], 60);
+steps.push({ name: "Data library", ok: library.code === 0, detail: lastLine(library.out) });
 // the website too, so it is current even when the dashboard is closed
 const site = await run(["src/sync/snapshot.ts"], 5);
 steps.push({ name: "Website", ok: site.code === 0, detail: lastLine(site.out) });

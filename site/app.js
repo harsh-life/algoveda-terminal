@@ -93,6 +93,50 @@ async function loadAccount(refreshPrices) {
   acct = { account: account[0], orders, quotes: Object.fromEntries(quotes.map((q) => [q.symbol, q])), history, watch: watch.map((w) => w.symbol), calls };
 }
 
+/* ---------- the library and lookups ---------- */
+let library = null, libraryWait = null;
+function needLibrary() {
+  if (library || libraryWait) return;
+  libraryWait = api("site_snapshot?select=*&id=eq.3").then(async (rows) => { library = rows[0] ? await unlock(rows[0]) : { datasets: [], companies: {}, funds: { rows: [], holdings: {} }, cricket: [] }; render(true); })
+    .catch((e) => { toast = `The data library did not load: ${e.message}`; render(); })
+    .finally(() => { libraryWait = null; });
+}
+const waiting = '<p class="mute">Loading the library…</p>';
+
+let fundText = "", fundHits = null, fundSeq = 0;
+const fundCharts = {}, pastNews = {};
+let pastText = "", pastRows = null, pastSeq = 0;
+/** The archive holds every headline; the database does the searching. */
+const archive = (word, n = 60) => api(`news_archive?select=at,publisher,title,url&title=ilike.${encodeURIComponent("*" + word.replace(/[*%_(),"\\]/g, " ").trim() + "*")}&order=at.desc&limit=${n}`);
+const archiveList = (rows) => (rows.length ? `<ul class="story">${rows.map((r) => `<li><span class="mute when">${esc(r.at.slice(0, 10))}</span><span>${link(r.url, r.title)} <span class="mute small">${esc(r.publisher)}</span></span></li>`).join("")}</ul>` : '<p class="mute">No headline found.</p>');
+const shortName = (s) => (row(s)?.[1] || s).split(" ").slice(0, 2).join(" ");
+
+function loadFund(code) {
+  if (fundCharts[code]) return;
+  fundCharts[code] = "wait";
+  rpc("fund_nav", { code: Number(code) }).then((rows) => { fundCharts[code] = rows.map((r) => [r.date, r.nav]); render(true); }, (e) => { delete fundCharts[code]; toast = e.message; render(); });
+}
+
+/** A table from a list of columns and rows of text, with numbers set to the right. */
+const plain = (heads, rows) => table(heads.map(esc), rows.map((r) => `<tr>${r.map((v) => `<td class="${v.length > 24 ? "why" : ""}">${/^https?:/.test(v) ? link(v, "open") : esc(v)}</td>`).join("")}</tr>`));
+function records(s) {
+  if (!library) return waiting;
+  const c = library.companies[s];
+  if (!c) return '<p class="mute">No filings found for this company.</p>';
+  const part = (title, heads, rows) => (rows?.length ? `<h3 class="sub-h">${title}</h3>${plain(heads, rows)}` : "");
+  return [part("Insider trades", ["Reported", "Who", "As", "Trade", "Shares", "Value (Rs)", "Holds after %"], c.insider),
+    part("Takeover rule filings", ["Reported", "Acquirer", "Type", "Bought %", "Sold %", "Holds after %"], c.takeover),
+    part("Promoter pledges and releases", ["Date", "Promoter", "Event", "Kind", "Share %", "Tied up after %", "Lender"], c.pledge),
+    c.related ? part(`Related party dealings, period to ${esc(c.related.period)} (Rs ${num(c.related.crore, 1)} crore in all)`, ["With", "Kind", "Rs crore"], c.related.top.map((r) => r.map(String))) : "",
+    part("Sustainability report", ["Item", "As filed"], c.esg),
+    c.news?.length ? `<h3 class="sub-h">Company announcements</h3>${c.news.map((r) => `<p class="src">${r.map((v) => (/^https?:/.test(v) ? link(v, "open") : esc(v))).filter(Boolean).join(" · ")}</p>`).join("")}` : ""].join("") || '<p class="mute">No filings found for this company.</p>';
+}
+function heldBy(s) {
+  if (!library) return "";
+  const funds = Object.entries(library.funds.holdings).flatMap(([name, list]) => list.filter((h) => h[0] === s).map((h) => [name, h[2]])).sort((a, b) => b[1] - a[1]);
+  return funds.length ? `<h3 class="sub-h">Funds that hold it most (of those tracked, month to ${esc(library.funds.month)})</h3>${plain(["Fund", "% of the fund"], funds.slice(0, 12).map((r) => [r[0], String(r[1])]))}` : "";
+}
+
 /* ---------- working things out ---------- */
 const row = (s) => data.by.get(s);
 const priceOf = (s) => Number(acct.quotes[s]?.price ?? row(s)?.[2] ?? NaN);
@@ -278,7 +322,14 @@ function stockPage(s) {
     <h2>Price, 6 months</h2><div class="card">${c ? chart("s:" + s, c) : '<p class="mute">Loading the chart…</p>'}</div>
     ${l >= 0 ? `<div class="note-box">Number ${l + 1} of ${data.leaders.ranked} on the momentum ranking the stock picker buys from.</div>` : ""}
     <h2>News that could move it</h2><div class="card">${about.length ? `<ul class="story">${about.map((x) => `<li><span class="${x.up ? "pos" : "neg"} when">${x.up ? "&#9650; up" : "&#9660; down"}</span><span><a href="#news/${x.i.id}">${esc(x.i.title)}</a><br><span class="mute">${esc(x.e.why)}</span></span></li>`).join("")}</ul>` : '<p class="mute">Nothing in the last day.</p>'}</div>
-    <h2>Company filings</h2><div class="card">${filings.length ? `<ul class="story">${filings.map((f) => `<li><span class="mute when">${ago(f.at)}</span><span>${esc(f.kind)}: ${link(f.link, f.text)}</span></li>`).join("")}</ul>` : '<p class="mute">None recently.</p>'}</div>`;
+    <h2>Company records</h2><div class="card">${records(s)}${heldBy(s)}</div>
+    <h2>Past headlines</h2><div class="card">${pastNews[s] ? archiveList(pastNews[s]) : '<p class="mute">Searching…</p>'}</div>
+    <h2>Recent exchange filings</h2><div class="card">${filings.length ? `<ul class="story">${filings.map((f) => `<li><span class="mute when">${ago(f.at)}</span><span>${esc(f.kind)}: ${link(f.link, f.text)}</span></li>`).join("")}</ul>` : '<p class="mute">None recently.</p>'}</div>`;
+}
+function loadPast(s) {
+  if (s in pastNews || !data.by.has(s)) return;
+  pastNews[s] = null;
+  archive(shortName(s), 25).then((rows) => { pastNews[s] = rows; render(); }, () => { delete pastNews[s]; });
 }
 function loadChart(s) {
   if (live[s] || !data.by.has(s)) return;
@@ -315,7 +366,9 @@ const PAGES = {
     <div class="card" id="found">${screenTable()}</div>`],
   news: ["News", () => {
     const e = data.events;
-    return `<p class="hint">Press a story to see which shares it could lift or hurt, and why. ${recordLine()}</p>
+    return `<div class="card form"><input id="past-search" placeholder="Search past headlines: a company, a country, a topic" value="${esc(pastText)}" autocomplete="off"></div>
+      <div class="card scroll" id="past-rows"${pastRows ? "" : " hidden"}>${pastRows ? archiveList(pastRows) : ""}</div>
+      <p class="hint">Press a story to see which shares it could lift or hurt, and why. ${recordLine()}</p>
       <div class="grid g3">${data.impacts.map(newsCard).join("") || '<p class="mute">No story has been read yet.</p>'}</div>
       ${e.brief ? `<h2>Briefing</h2><div class="grid g2">${e.brief.items.map((i) => `<div class="card"><b>${esc(i.event)}</b><p>${esc(i.happened)}</p><p><b>Could mean:</b> ${esc(i.effect)}</p><p><span class="pos">May help:</span> ${esc(i.helped)}<br><span class="neg">May hurt:</span> ${esc(i.hurt)}</p><p><b>Experts:</b> ${esc(i.experts)}</p>${i.sources.map((s) => `<p class="src">${link(s.link, s.title)}</p>`).join("")}</div>`).join("")}</div>` : ""}
       <h2>Company filings</h2><div class="card scroll"><ul class="story">${data.filings.map((f) => `<li><span class="mute when">${ago(f.at)}</span><span><b>${data.by.has(f.symbol) ? symLink(f.symbol) : esc(f.symbol)}</b> ${esc(f.kind)}: ${link(f.link, f.text)}</span></li>`).join("")}</ul></div>
@@ -340,6 +393,37 @@ const PAGES = {
       <h2>Largest share mutual funds</h2><div class="card scroll">${table(["Fund", "Kind", "Size, Rs crore", "Risk"], x.schemes.map((s) => `<tr><td class="why">${esc(s[0])}</td><td>${esc(s[1])}</td><td>${num(s[2], 0)}</td><td>${esc(s[3])}</td></tr>`))}</div>
       <p class="hint">From NSE, NSDL, AMFI and RBI publications, gathered by TigZig. Read once a day. None of it has been shown to predict prices.</p>`;
   }],
+  funds: ["Funds", (id) => {
+    if (id) {
+      loadFund(id);
+      const r = library?.funds.rows.find((x) => String(x[0]) === id) ?? null;
+      const hit = fundHits?.find((x) => String(x.scheme_code) === id);
+      const name = r?.[1] ?? hit?.scheme_name ?? `Fund ${id}`, c = fundCharts[id];
+      const held = Object.entries(library?.funds.holdings ?? {}).find(([n]) => name.startsWith(n))?.[1];
+      return `<div class="card"><h3>${esc(name)}</h3><div class="mute">${esc(r?.[2] ?? hit?.category ?? "")}</div></div>
+        ${r ? `<div class="grid g4">${[["1 month", r[5]], ["1 year", r[7]], ["3 years, a year", r[8]], ["5 years, a year", r[9]]].map(([k, v]) => stat(k, `<span class="${cls(v)}">${pct(v, 1)}</span>`)).join("")}</div>` : ""}
+        <h2>Price (NAV), up to 5 years</h2><div class="card">${Array.isArray(c) ? chart("f:" + id, c, (v) => num(v, 2)) : '<p class="mute">Loading the chart…</p>'}</div>
+        ${held ? `<h2>Largest holdings, month to ${esc(library.funds.month)}</h2><div class="card">${table(["Company", "% of the fund", ""], held.map((h) => `<tr><td class="why">${data.by.has(h[0]) ? symLink(h[0]) : esc(h[1])}</td><td>${num(h[2], 2)}</td><td>${data.by.has(h[0]) ? buttons(h[0]) : ""}</td></tr>`))}</div>` : ""}
+        <p class="hint">Past returns say nothing certain about future ones.</p>`;
+    }
+    const list = (rows) => table(["Fund", "Kind", "Size Rs cr", "NAV", "1 month", "6 months", "1 year", "3 years", "5 years"], rows.map((r) => `<tr><td class="why"><a href="#funds/${r[0]}">${esc(r[1])}</a></td><td>${esc(r[2])}</td><td>${num(r[3], 0)}</td><td>${num(r[4])}</td>${[5, 6, 7, 8, 9].map((i) => `<td class="${cls(r[i])}">${pct(r[i], 1)}</td>`).join("")}</tr>`));
+    return `<div class="card form"><input id="fund-search" placeholder="Search any mutual fund by name" value="${esc(fundText)}" autocomplete="off"></div>
+      <div class="card" id="fund-hits"${fundHits ? "" : " hidden"}>${fundHits ? fundList() : ""}</div>
+      <h2>Largest share and mixed funds, direct plans</h2><p class="hint">3 and 5 years are per year. Sorted by size.</p><div class="card">${library ? list(library.funds.rows) : waiting}</div>`;
+  }],
+  data: ["Data", (id) => {
+    if (!library) return waiting;
+    if (id) {
+      const d = library.datasets.find((x) => x.id === id);
+      if (!d) return '<p class="mute">No such dataset.</p>';
+      return `<div class="card"><h3>${esc(d.title)}</h3><p>${esc(d.about)}</p><p class="mute small">${esc(d.by)} ${esc(d.covers)} · ${d.total ? num(d.total, 0) + " rows in full" : ""}</p>
+        <p>${d.files.map((f) => link(f[1], `Download all (${f[0]})`)).join(" · ")}</p></div>
+        ${d.rows.length ? `<div class="card form"><input id="data-filter" placeholder="Filter these rows" autocomplete="off"></div><p class="hint">The newest ${d.rows.length} rows.</p><div class="card scroll" id="data-rows">${plain(d.cols, d.rows)}</div>` : '<p class="hint">Too large or a bundle of the other tables: use the download.</p>'}`;
+    }
+    const groups = { vigil: "Company filings and signals", tremor: "Money flows, economy and global credit", mf: "Mutual funds", sif: "Specialised investment funds", news: "Headlines", cricket: "Cricket" };
+    return `${Object.entries(groups).map(([app, title]) => `<h2>${title}</h2><div class="grid g3">${library.datasets.filter((d) => d.app === app).map((d) => `<a class="card news" href="#data/${encodeURIComponent(d.id)}"><b>${esc(d.title)}</b><div class="mute small">${d.total ? num(d.total, 0) + " rows" : ""} ${esc(d.covers).slice(0, 60)}</div></a>`).join("")}</div>`).join("")}
+      ${library.cricket.length ? `<h2>Cricket leaders</h2><div class="grid g2">${library.cricket.map((c) => `<div class="card"><h3>${esc(c.name)}</h3>${table(["Batter", "Runs"], c.runs.map((r) => `<tr><td>${esc(r[0])}</td><td>${num(r[1], 0)}</td></tr>`))}${table(["Bowler", "Wickets"], c.wickets.map((r) => `<tr><td>${esc(r[0])}</td><td>${num(r[1], 0)}</td></tr>`))}</div>`).join("")}</div><p class="hint">From Cricsheet (ODC-BY 1.0).</p>` : ""}`;
+  }],
   bots: ["Strategies", () => {
     const o = data.overview;
     return `${scoreboard(o.sessions.filter((s) => s.name !== "practice"))}<h2>Strategies</h2><p class="hint">Rules the computer follows with its own practice money. Copy one into your account to try it yourself.</p>
@@ -354,11 +438,13 @@ const PAGES = {
   }],
 };
 
-const TABS = ["home", "trade", "stocks", "news", "market", "bots"];
+const TABS = ["home", "trade", "stocks", "news", "market", "funds", "data", "bots"];
 function route() {
   const [page, ...rest] = location.hash.slice(1).split("/");
   return { page: page === "stock" || TABS.includes(page) ? page : "home", id: rest.join("/") };
 }
+const fundList = () => table(["Fund", "Kind", "Since"], fundHits.map((h) => `<tr><td class="why"><a href="#funds/${h.scheme_code}">${esc(h.scheme_name)}</a></td><td>${esc(h.category_sub)}</td><td>${esc(h.first_date)}</td></tr>`), "No fund found.");
+
 /** Draws the page. A field being typed in is left alone unless `force`. */
 function render(force) {
   if (!data) return;
@@ -375,9 +461,10 @@ function render(force) {
     return;
   }
   const s = page === "stock" ? decodeURIComponent(id) : "";
-  if (s) loadChart(s);
+  if (s) { loadChart(s); loadPast(s); }
+  if (s || page === "funds" || page === "data") needLibrary();
   $("#title").textContent = s || (page === "news" && id ? "Story" : PAGES[page][0]);
-  $("#view").innerHTML = s ? stockPage(s) : page === "news" && id ? newsDetail(id) : PAGES[page][1]();
+  $("#view").innerHTML = s ? stockPage(s) : page === "news" && id ? newsDetail(id) : PAGES[page][1](decodeURIComponent(id));
 }
 
 /** Prices for every stock a story names, which the account may not be following. */
@@ -433,6 +520,29 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("input", (e) => {
   if (e.target.id === "search") { screen.text = e.target.value; $("#found").innerHTML = screenTable(); return; }
+  if (e.target.id === "data-filter") {
+    const t = e.target.value.toLowerCase();
+    for (const tr of [...$("#data-rows").querySelectorAll("tr")].slice(1)) tr.hidden = !tr.textContent.toLowerCase().includes(t);
+    return;
+  }
+  if (e.target.id === "fund-search" || e.target.id === "past-search") {
+    const fund = e.target.id === "fund-search", text = e.target.value;
+    if (fund) fundText = text; else pastText = text;
+    const n = fund ? ++fundSeq : ++pastSeq;
+    // wait until the typing pauses
+    setTimeout(async () => {
+      if (n !== (fund ? fundSeq : pastSeq)) return;
+      const box = () => $(fund ? "#fund-hits" : "#past-rows");
+      if (text.trim().length < 3) { if (fund) fundHits = null; else pastRows = null; if (box()) box().hidden = true; return; }
+      try {
+        const rows = fund ? await rpc("fund_search", { q: text }) : await archive(text);
+        if (n !== (fund ? fundSeq : pastSeq)) return;
+        if (fund) fundHits = rows; else pastRows = rows;
+        if (box()) { box().hidden = false; box().innerHTML = fund ? fundList() : archiveList(rows); }
+      } catch (err) { if (box()) { box().hidden = false; box().textContent = err.message; } }
+    }, 350);
+    return;
+  }
   const field = e.target.dataset?.t;
   if (!field) return;
   if (field === "symbol") setSymbol(e.target.value);

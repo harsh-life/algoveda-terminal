@@ -229,4 +229,6 @@ th:has(.whyh){text-align:left}
 .risks li.high{color:var(--loss)}
 .risks li.watch{color:var(--amber)}
 @media (max-width:820px){nav a{font-size:11px;letter-spacing:-.1px}}
+/* eight tabs do not fit a phone: the bar scrolls sideways */
+@media (max-width:820px){nav{overflow-x:auto;scrollbar-width:none}nav a{flex:1 0 auto;padding:14px 9px;font-size:12px}}
 
