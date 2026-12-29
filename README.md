@@ -319,3 +319,7 @@ Run `src/pulse/db/site_trading.sql` once in the database. Orders (market, limit,
 A strategy gets real money only after six months of practice trading, ahead of the Nifty after charges, never more than 15% below its best (`src/terminal/scoreboard.ts`; shown on the website). `split-1` to `split-4` are the stock picker in four parts trading in different weeks: from 2023 it backtests at 11.9% a year against 8.7% for the Nifty price index, with the same worst drop (15.8%).
 
 Current lead: a GPU ensemble ranking stocks by their chance of beating the typical stock over 21 days (`research_py/gpu/extra`, checked with `quant.picks_account`). It is a lead, not proof: many variants were looked at, 2023-26 has been seen before, and drops were measured only at the end of each holding period. The smaller local version (`quant.model_picks`) did not hold up. The research price folder has stocks only to 18 December 2026.
+
+### Weekly forward test
+
+Every Saturday (`scripts/weekly_picks.cmd`, set up by `npm run schedule`) `quant.weekly_picks` refreshes NSE prices, delivery figures and filings, runs the model on a Kaggle GPU (private dataset and notebook), records its top 20 in `state/model_picks.json` and scores earlier lists: bought at the first open after recording, held 21 trading days, 0.6% costs. The computer has to be on, or the run happens when it next is. It appears on the website as "Weekly GPU model".

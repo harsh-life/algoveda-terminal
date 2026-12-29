@@ -5,7 +5,7 @@
 param([string]$At = "19:00", [switch]$Remove, [switch]$IfMissing)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-$names = "Algoveda evening job", "Algoveda news database", "Algoveda website sync"
+$names = "Algoveda evening job", "Algoveda news database", "Algoveda website sync", "Algoveda weekly model test"
 
 if ($Remove) {
   foreach ($name in $names) {
@@ -35,4 +35,15 @@ if ((Test-Path $env_) -and (Select-String -Path $env_ -Pattern "^SUPABASE_SERVIC
   Add-Task "Algoveda news database" "src\pulse\main.ts" (New-ScheduledTaskTrigger -Daily -At "08:00") "Algoveda: news, prices and digest into Supabase"
   $every = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Minutes 30)
   Add-Task "Algoveda website sync" "src\sync\snapshot.ts --unless-dashboard" $every "Algoveda: refreshes the website while the dashboard is closed"
+}
+
+# needs the Kaggle key in your user folder; Saturday, after the week's last prices are out
+if (Test-Path "$env:USERPROFILE\.kaggle\*") {
+  $name = "Algoveda weekly model test"
+  if (-not ($IfMissing -and (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue))) {
+    $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" -Argument "--headless cmd /c `"$root\scripts\weekly_picks.cmd`"" -WorkingDirectory $root
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 3)
+    Register-ScheduledTask -TaskName $name -Action $action -Trigger (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Saturday -At "10:00") -Settings $settings -Description "Algoveda: records and scores the GPU model's weekly list. Log in $root\state\weekly_picks.log" -Force | Out-Null
+    Write-Output "Scheduled '$name'. Next run: $((Get-ScheduledTaskInfo -TaskName $name).NextRunTime)"
+  }
 }

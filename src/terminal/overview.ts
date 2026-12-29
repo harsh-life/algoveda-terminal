@@ -66,11 +66,14 @@ function sessions() {
   });
 }
 
-const ORDER = ["split", "stocks", "mix"];
+const ORDER = ["model", "split", "stocks", "mix"];
 const rank = (n: string) => (ORDER.includes(n) ? ORDER.indexOf(n) : ORDER.length);
 
 export function overview() {
-  const list = sessions().sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
+  // the GPU model's weekly lists, scored by research_py/quant/weekly_picks.py
+  const model = read("state/model_session.json");
+  const all = model ? [...sessions(), { ...model, score: score(Math.max(0, model.days - 1), model.ret, model.nifty, model.worst) }] : sessions();
+  const list = all.sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
   const news = liveNews();
   const mine = new Set(news.held);
   const evening = read("state/evening.json");

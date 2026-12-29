@@ -17,15 +17,18 @@ import pandas as pd
 from .data import BENCH, load_prices
 
 FILE = Path("data_history/announcements.csv.gz")
-URL = "https://www.nseindia.com/api/corporate-announcements?index=equities&from_date={:%d-%m-%Y}&to_date={:%d-%m-%Y}"
-HEADERS = {"User-Agent": "Mozilla/5.0", "Accept": "application/json", "Referer": "https://www.nseindia.com/"}
+URL = "https://www.nseindia.in/api/corporate-announcements?index=equities&from_date={:%d-%m-%Y}&to_date={:%d-%m-%Y}"
+HEADERS = {"User-Agent": "Mozilla/5.0", "Accept": "application/json", "Referer": "https://www.nseindia.in/"}
 
 
-def fetch():
-    if FILE.exists():
-        return pd.read_csv(FILE)
+def fetch(update=False):
+    old = pd.read_csv(FILE) if FILE.exists() else None
+    if old is not None and not update:
+        return old
     rows, start = [], dt.date(2021, 1, 1)
-    while start < dt.date.today():
+    if old is not None:
+        start = pd.to_datetime(old["at"], format="%d-%b-%Y %H:%M:%S", errors="coerce").max().date() - dt.timedelta(days=3)
+    while start <= dt.date.today():
         end = start + dt.timedelta(days=6)
         for attempt in range(4):
             try:
@@ -35,12 +38,16 @@ def fetch():
             except Exception:
                 time.sleep(4 * (attempt + 1))
         else:
+            if old is not None:
+                raise RuntimeError(f"NSE filings for the week of {start} could not be read")
             print(f"  week of {start} failed", flush=True)
         start = end + dt.timedelta(days=1)
         if start.month % 3 == 1 and start.day <= 7:
             print(f"  fetched to {start}: {len(rows):,}", flush=True)
         time.sleep(0.3)
     x = pd.DataFrame(rows, columns=["symbol", "at", "desc", "text"])
+    if old is not None:
+        x = pd.concat([old, x]).fillna("").drop_duplicates(["symbol", "at", "desc"])
     x.to_csv(FILE, index=False)
     return x
 

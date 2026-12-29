@@ -161,6 +161,7 @@ const summary = (b) => `<div class="grid g4">${stat("Account value", rs(b.worth)
 
 const BOTS = { stocks: ["Momentum stock picker", "Holds the steadiest strong risers, changes them monthly."], mix: ["Stocks, gold and cash mix", "Part momentum stocks, part gold, the rest cash."], lowloss: ["Low-loss mix", "Mostly cash and gold, to keep drops small."], highwin: ["Small-gain seller", "Sells at +5%. Wins often, but the losses are bigger."] };
 BOTS.split = ["Four-day split picker", "The momentum picker in four equal parts, each trading on a different week, so one lucky or unlucky day matters less."];
+BOTS.model = ["Weekly GPU model", "20 stocks the model expects to beat the typical stock over a month. A new list every weekend, scored after it was recorded."];
 const VERDICT = { pass: ["Passed", "g"], fail: ["Failed", "r"], testing: ["Testing", "a"] };
 /** News calls are judged by day, since calls made on one day tend to be right or wrong together. */
 function newsScore() {

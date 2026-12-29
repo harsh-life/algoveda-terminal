@@ -1,0 +1,12 @@
+{
+  "id": "levitatelabs/algoveda-gpu-picks",
+  "title": "algoveda-gpu-picks",
+  "code_file": "train.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": false,
+  "dataset_sources": ["levitatelabs/algoveda-picks-panel"],
+  "machine_shape": "NvidiaTeslaT4"
+}
