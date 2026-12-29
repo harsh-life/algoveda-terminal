@@ -26,7 +26,7 @@ from .data import BENCH, load_prices
 from .features import LABELS, build_panel
 
 warnings.filterwarnings("ignore")
-HOLD, TOP, COST, TRADED, START = 21, 20, 0.006, 1e8, 1_000_000
+HOLD, TOP, COST, TRADED, START = 21, 20, 0.006, 1e8, 100_000
 USER, DATASET, KERNEL = "levitatelabs", "algoveda-picks-panel", "algoveda-gpu-picks"
 UPLOAD, OUTPUT = Path("data_history/kaggle_picks"), Path("data_history/kaggle_picks_out")
 LOG, SESSION = Path("state/model_picks.json"), Path("state/model_session.json")

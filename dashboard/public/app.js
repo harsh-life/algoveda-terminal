@@ -488,7 +488,7 @@ function viewPaper() {
   <h2>Strategy tests</h2>
   <p class="hint">The bot trades these by its rules. They move forward with the 7 pm run, or press Update practice portfolio above.</p>
   <div class="card">${tests ? `<table><tr><th>Name</th><th>Rules</th><th>Started</th><th>Worth</th><th>Change</th><th></th></tr>${tests}</table>` : '<p class="mute">No tests yet.</p>'}</div>
-  <div class="card" style="margin-top:10px"><form id="pt-start" class="row"><input name="name" placeholder="Name, for example mytest" pattern="[a-z0-9_\-]{1,20}" required><select name="profile">${PT.profiles.map((p) => `<option value="${esc(p.name)}" ${p.name === "stocks" ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select><input name="amount" type="number" min="10000" value="1000000" required><button class="primary">Start a test</button></form>
+  <div class="card" style="margin-top:10px"><form id="pt-start" class="row"><input name="name" placeholder="Name, for example mytest" pattern="[a-z0-9_\-]{1,20}" required><select name="profile">${PT.profiles.map((p) => `<option value="${esc(p.name)}" ${p.name === "stocks" ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select><input name="amount" type="number" min="10000" value="100000" required><button class="primary">Start a test</button></form>
   <table class="score" style="margin-top:8px">${PT.profiles.map((p) => `<tr><td class="sym">${esc(p.name)}</td><td class="wrap">${esc(p.about)}</td></tr>`).join("")}</table></div>`;
 }
 async function loadPaper() {

@@ -7,7 +7,7 @@ import type { Bar } from "../types.js";
 import { dataDir } from "./market.js";
 
 export const COST_PER_SIDE = 0.0015; // about 0.3% for buying and selling together
-const START = 1_000_000;
+const START = 100_000;
 
 export interface Order { id: number; symbol: string; side: "buy" | "sell"; qty: number; placed: string }
 export interface Done extends Order { date: string; price: number | null; note?: string }
