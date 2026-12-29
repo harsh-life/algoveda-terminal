@@ -9,6 +9,7 @@ import { dataDir } from "../src/terminal/market.ts";
 import { liveNews } from "../src/terminal/live_news.ts";
 import { leaders } from "../src/terminal/leaders.ts";
 import { overview } from "../src/terminal/overview.ts";
+import { events } from "../src/terminal/events.ts";
 import { manualView, placeOrder, cancelOrder, resetManual } from "../src/terminal/manual.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -172,6 +173,9 @@ function handle(req, res) {
   if (url.pathname === "/api/paper") {
     try { return send(200, JSON.stringify({ manual: manualView(), profiles: profiles(), symbols: symbolList() })); } catch (e) { return send(200, JSON.stringify({ error: e.message })); }
   }
+  if (url.pathname === "/api/events") {
+    try { return send(200, JSON.stringify(events())); } catch (e) { return send(200, JSON.stringify({ error: e.message })); }
+  }
   if (url.pathname === "/api/leaders") {
     try { return send(200, JSON.stringify(leaders())); } catch (e) { return send(200, JSON.stringify({ error: e.message })); }
   }
@@ -204,6 +208,8 @@ http.createServer((req, res) => {
     res.end(JSON.stringify({ error: e.message }));
   }
 }).listen(PORT, "127.0.0.1", () => {
+  // headlines are gathered every minute while the dashboard runs, whichever page is open
+  setInterval(() => { try { liveNews(); } catch (e) { console.error(`news: ${e.message}`); } }, 60_000);
   console.log(`Algoveda is running at http://localhost:${PORT}  (close this window to stop it)`);
   console.log(`Price data folder: ${DATA}`);
 }).on("error", (e) => {

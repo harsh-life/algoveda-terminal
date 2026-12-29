@@ -334,7 +334,20 @@ function viewData() {
 }
 
 /* ---------- live news ---------- */
-let NEWS = null, newsFilter = "all";
+let NEWS = null, newsFilter = "all", EV = null;
+const headline = (s) => `<li><span class="mute" style="width:78px;flex:none">${ago(s.at)}</span><span><a href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a> <span class="mute">${esc(s.source)}</span></span></li>`;
+function viewEvents() {
+  if (!EV || EV.error) return "";
+  const b = EV.brief;
+  const cards = (b?.items ?? []).map((i) => `<div class="card"><b>${esc(i.event)}</b><p>${esc(i.happened)}</p><p><b>Could mean:</b> ${esc(i.effect)}</p><p><span class="pos">May help:</span> ${esc(i.helped)}<br><span class="neg">May hurt:</span> ${esc(i.hurt)}</p><p><b>Experts:</b> ${esc(i.experts)}</p><div class="mute" style="font-size:11.5px">${i.sources.map((s) => `<a href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>`).join("<br>")}</div></div>`).join("");
+  const themes = EV.themes.map((t) => `<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(t.name)}</b><span class="mute">${t.count} in 24 hours</span></div><p class="hint">Usual reading: ${esc(t.effect)}</p><ul class="story">${t.latest.map(headline).join("")}</ul>${t.experts.length ? `<h3 class="sub-h">What experts are saying</h3><ul class="story">${t.experts.map(headline).join("")}</ul>` : ""}</div>`).join("");
+  return `
+  <h2>Briefing</h2>
+  <p class="hint">${b ? `Written by Gemini from headlines ${ago(b.at)}, renewed every 30 minutes. It can be wrong: open the sources. The effects are judgements, not tested forecasts.` : EV.problem ? esc(EV.problem) : "Being written, this takes a minute."}</p>
+  <div class="grid g2">${cards}</div>
+  <h2>Events by kind</h2>
+  <div class="grid g2">${themes}</div>`;
+}
 const mood = (t) => (t > 0.15 ? ["g", "good"] : t < -0.15 ? ["r", "bad"] : ["a", "neutral"]);
 const ago = (at) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000)); return m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
 
@@ -350,9 +363,10 @@ function viewNews() {
   <div class="grid g4">
     ${stat(I.today, "Mood, last 24 hours", `<span class="${cls(m.tone)}">${m.tone > 0.05 ? "Positive" : m.tone < -0.05 ? "Negative" : "Mixed"}</span>`, `Score ${m.tone.toFixed(2)} on a scale of -1 to +1`)}
     ${stat(I.data, "Headlines, last 24 hours", String(m.count), `${m.good} good, ${m.bad} bad, the rest neutral`)}
-    ${stat(I.refresh, "Last updated", NEWS.updated ? ago(NEWS.updated) : "never", NEWS.refreshing ? "Fetching new headlines now" : "New headlines are fetched every 5 minutes")}
+    ${stat(I.refresh, "Last updated", NEWS.updated ? ago(NEWS.updated) : "never", NEWS.refreshing ? "Fetching new headlines now" : "New headlines are fetched every minute")}
   </div>
   <div class="note-box">The mood is a count of good and bad words in each headline. It misses sarcasm and "not", and it has not been shown to predict prices.</div>
+  ${viewEvents()}
   ${rows ? `<h2>Companies in the news today</h2><div class="card"><table><tr><th>Company</th><th>Headlines</th><th>Tone</th></tr>${rows}</table></div>` : ""}
   ${(NEWS.filings ?? []).filter((f) => f.kind.startsWith("Warning") && (NEWS.held ?? []).includes(f.symbol)).map((f) => `<div class="note-box" style="border-left-color:var(--loss);background:var(--lossbg)"><b>${esc(f.symbol)}, in your practice portfolio: ${esc(f.kind)}.</b> ${esc(f.text)}</div>`).join("")}
   <h2>Company filings that can move a price</h2>
@@ -365,6 +379,7 @@ function viewNews() {
 
 async function loadNews() {
   try { NEWS = await (await fetch("/api/news")).json(); } catch { NEWS = { error: "The dashboard server did not answer." }; }
+  try { EV = await (await fetch("/api/events")).json(); } catch { EV = null; }
   if (location.hash === "#news") render();
   // while the server is still fetching, ask again soon
   if (location.hash === "#news" && NEWS.refreshing) setTimeout(loadNews, 8000);

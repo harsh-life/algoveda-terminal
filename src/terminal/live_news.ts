@@ -5,7 +5,7 @@ import { matching, refreshNews, stories, type Story } from "./news.js";
 import { tone } from "../research/signals.js";
 import { liveFilings } from "./filings.js";
 
-const STALE_MS = 5 * 60_000;
+const STALE_MS = 55_000; // about once a minute
 let running = false;
 let tried = 0;
 // which companies each headline names; worked out once per headline, since there are thousands of companies

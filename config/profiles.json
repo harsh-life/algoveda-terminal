@@ -17,6 +17,12 @@
     "params": { "topN": "5", "holdRank": "10", "wLowVol": "0.33", "regime": "true" },
     "flags": { "max-positions": "5", "max-position-pct": "0.22", "sizing": "fixed", "port-vol": "0.15", "min-turnover": "1e8", "slippage": "30", "cash-yield": "6" }
   },
+  "highwin": {
+    "description": "Wins often: buys the top momentum stocks, sells each at +5% or after 6 months, no stop. Wins about 85% of trades, yet in testing lost 4% a year in 2020-22 (drop 41%) and made 5% a year in 2023-26 (drop 31%), below the index. For study, not for money.",
+    "strategy": "nse_momentum",
+    "params": { "topN": "5", "holdRank": "5", "wLowVol": "0.33", "regime": "true", "rebalance": "weekly", "target": "5", "maxHold": "126" },
+    "flags": { "max-positions": "10", "max-position-pct": "0.1", "sizing": "fixed", "min-turnover": "1e8", "slippage": "30", "cash-yield": "6" }
+  },
   "steady": {
     "description": "Momentum rotation that opens nothing new while Nifty is below its 200 day average. Held up best across data sets and cost levels (see README).",
     "strategy": "momentum_rotation",

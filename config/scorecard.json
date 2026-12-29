@@ -2,6 +2,12 @@
   "asOf": "2026-12-29",
   "rows": [
     {
+      "what": "Sell every winner at +5%, no stop",
+      "result": "Won 84-87% of trades. Yet it lost 4% a year in 2020-22 and made 5% a year in 2023-26, below the index, with drops of 31-41%.",
+      "verdict": "Wins often, earns little",
+      "tone": "r"
+    },
+    {
       "what": "Only the most confident calls (about 1 in 1,000)",
       "result": "Right about 71-74% over 5 days, but they bunched into 15 days, mostly in 2024. In 2026 they were right 38% and lost money.",
       "verdict": "Not reliable",

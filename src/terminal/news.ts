@@ -67,17 +67,29 @@ async function refreshNames() {
   fs.writeFileSync(spelled, JSON.stringify(odd));
 }
 
+// some sites refuse a visitor who asks every minute
+const SLOW = /moneycontrol/i;
+const notBefore = new Map<string, number>();
+
 export async function refreshNews() {
   fs.mkdirSync(path.resolve("state"), { recursive: true });
   try { await refreshNames(); } catch (e) { console.warn(`company names not updated: ${e instanceof Error ? e.message : e}`); }
-  const feeds = JSON.parse(fs.readFileSync(path.resolve("src/pulse/config/rss_feeds.json"), "utf8")) as { source: string; url: string }[];
+  // Indian market feeds, then world news, so events abroad are seen too
+  const world = (readJson<{ world?: { source: string; url: string }[] }>("config/feeds_world.json")?.world) ?? [];
+  const feeds = [...JSON.parse(fs.readFileSync(path.resolve("src/pulse/config/rss_feeds.json"), "utf8")) as { source: string; url: string }[], ...world];
   const parser = new Parser({ timeout: 15000 });
   const byLink = new Map(stories().map((s) => [s.link, s]));
   const before = byLink.size;
   let failed = 0;
-  for (const feed of feeds) {
+  // all at once: one slow feed must not hold back the rest
+  const due = feeds.filter((f) => (notBefore.get(f.source) ?? 0) <= Date.now());
+  const answers = await Promise.allSettled(due.map((f) => parser.parseURL(f.url)));
+  for (const [n, feed] of due.entries()) {
+    if (SLOW.test(feed.source)) notBefore.set(feed.source, Date.now() + 5 * 60_000);
     try {
-      for (const item of (await parser.parseURL(feed.url)).items ?? []) {
+      const got = answers[n];
+      if (got.status === "rejected") throw got.reason;
+      for (const item of got.value.items ?? []) {
         const link = item.link?.trim();
         let title = decode(item.title?.trim() ?? "");
         // Google News ends each headline with the publisher's name
@@ -88,13 +100,14 @@ export async function refreshNews() {
       }
     } catch (e) {
       failed++;
+      notBefore.set(feed.source, Date.now() + 10 * 60_000); // leave a failing feed alone for a while
       console.warn(`${feed.source} failed: ${e instanceof Error ? e.message : e}`);
     }
   }
   const cutoff = new Date(Date.now() - KEEP_DAYS * 864e5).toISOString();
   const kept = [...byLink.values()].filter((s) => s.at >= cutoff).sort((a, b) => (a.at < b.at ? 1 : -1));
   fs.writeFileSync(path.resolve("state/news.json"), JSON.stringify(kept));
-  console.log(`news: ${kept.length} stored (${byLink.size - before} new), ${failed} of ${feeds.length} feeds failed. Company names known: ${Object.keys(companyNames()).length}`);
+  console.log(`news: ${kept.length} stored (${byLink.size - before} new), ${failed} of ${due.length} feeds failed. Company names known: ${Object.keys(companyNames()).length}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
