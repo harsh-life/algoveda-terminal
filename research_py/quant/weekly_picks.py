@@ -30,6 +30,7 @@ HOLD, TOP, COST, TRADED, START = 21, 20, 0.006, 1e8, 1_000_000
 USER, DATASET, KERNEL = "levitatelabs", "algoveda-picks-panel", "algoveda-gpu-picks"
 UPLOAD, OUTPUT = Path("data_history/kaggle_picks"), Path("data_history/kaggle_picks_out")
 LOG, SESSION = Path("state/model_picks.json"), Path("state/model_session.json")
+PENDING = Path("state/weekly_pending.json")
 
 
 def run(*cmd, check=True):
@@ -100,14 +101,34 @@ def rate(last):
     time.sleep(60)  # the new version takes a moment to replace the old one's "ready"
     wait("dataset", ["datasets", "status", f"{USER}/{DATASET}"], "ready", 30)
     run("kaggle", "kernels", "push", "-p", "research_py/gpu/picks")
+    # Kaggle can keep a run queued for hours: note it, so a later `collect` can pick the result up
+    PENDING.write_text(json.dumps({"date": str(last.date())}))
     time.sleep(60)
     wait("run", ["kernels", "status", f"{USER}/{KERNEL}"], "COMPLETE", 90)
+    return fetched(last)
+
+
+def fetched(last):
     run("kaggle", "kernels", "output", f"{USER}/{KERNEL}", "-p", str(OUTPUT), "-o")
     z = np.load(OUTPUT / "picks.npz")
     rated = str(np.datetime64(int(z["t"]), "D"))
     if rated != str(last.date()):
         raise SystemExit(f"stopped: Kaggle rated {rated}, not {last.date()} (it read an older dataset)")
     return pd.Series(z["p"], index=z["symbol"].astype(str))
+
+
+def collect():
+    """Records the list of a run that finished after the script had stopped waiting for it."""
+    if not PENDING.exists():
+        return
+    last = pd.Timestamp(json.loads(PENDING.read_text())["date"])
+    log = json.loads(LOG.read_text()) if LOG.exists() else []
+    if not (log and log[-1]["date"] >= str(last.date())):
+        status = run("kaggle", "kernels", "status", f"{USER}/{KERNEL}", check=False)
+        if "COMPLETE" not in status:
+            return print(f"the run for {last.date()} has not finished yet")
+        record(last, fetched(last))
+    PENDING.unlink()
 
 
 def record(last, scores):
@@ -179,7 +200,9 @@ def score():
 
 def main():
     Path("state").mkdir(exist_ok=True)
-    if sys.argv[1:] != ["score"]:
+    if sys.argv[1:] == ["collect"]:
+        collect()
+    elif sys.argv[1:] != ["score"]:
         refresh()
         last = export()
         log = json.loads(LOG.read_text()) if LOG.exists() else []
@@ -187,6 +210,7 @@ def main():
             print(f"a list for {log[-1]['date']} is already recorded")
         else:
             record(last, rate(last))
+            PENDING.unlink(missing_ok=True)
     score()
     run("npx", "tsx", "src/sync/snapshot.ts", check=False)
 

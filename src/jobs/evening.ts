@@ -85,6 +85,11 @@ if (fs.existsSync(".env") && /^GEMINI_API_KEY=./m.test(fs.readFileSync(".env", "
     steps.push({ name: "Model views", ok: false, detail: (err as Error).message.slice(0, 200) });
   }
 }
+// the weekly model run, if Kaggle finished it after the Saturday script stopped waiting
+if (fs.existsSync("state/weekly_pending.json")) {
+  const collected = await run(["-u", "-m", "quant.weekly_picks", "collect"], 20, process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8", ALGOVEDA_DATA: "data_bhav" });
+  steps.push({ name: "Weekly model", ok: collected.code === 0, detail: lastLine(collected.out) });
+}
 // every dataset, fund prices and the headline archive
 const library = await run(["src/sync/library.ts"], 60);
 steps.push({ name: "Data library", ok: library.code === 0, detail: lastLine(library.out) });
