@@ -220,3 +220,13 @@ th:has(.whyh){text-align:left}
   .desk{grid-template-columns:minmax(0,1fr)}
   .toast{top:4px}
 }
+
+/* warnings */
+.risk{font-size:12px;cursor:help}
+.risk.high{color:var(--loss)}
+.risk.watch{color:var(--amber)}
+.risks{list-style:none;margin:6px 0 0;padding:0;font:12.5px/1.6 var(--ui)}
+.risks li.high{color:var(--loss)}
+.risks li.watch{color:var(--amber)}
+@media (max-width:820px){nav a{font-size:11px;letter-spacing:-.1px}}
+

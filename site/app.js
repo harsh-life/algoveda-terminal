@@ -12,7 +12,10 @@ const safe = (url) => /^https?:\/\//i.test(url ?? "");
 const link = (url, text) => (safe(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : esc(text));
 const table = (heads, rows, empty = "Nothing here yet.") => (rows.length ? `<div class="tscroll"><table><tr>${heads.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.join("")}</table></div>` : `<p class="mute">${esc(empty)}</p>`);
 const stat = (label, value, note = "") => `<div class="card stat"><div class="label">${esc(label)}</div><div class="num">${value}</div><div class="note">${note}</div></div>`;
-const symLink = (s) => `<a href="#stock/${encodeURIComponent(s)}">${esc(s)}</a>`;
+const flagsOf = (s) => data.intel?.risk[s] ?? [];
+const badge = (s) => { const f = flagsOf(s); return f.length ? ` <span class="risk ${f[0][0]}" title="${esc(f.map((x) => x[1]).join(". "))}">&#9888;</span>` : ""; };
+const symLink = (s) => `<a href="#stock/${encodeURIComponent(s)}">${esc(s)}</a>${badge(s)}`;
+const riskList = (s) => flagsOf(s).map(([level, text]) => `<li class="${level}">&#9888; ${esc(text)}</li>`).join("");
 
 // kept only in this page's memory: closing or reloading the page signs you out
 let data = null, sentAt = null, newsAt = null, version = "", login = null, token = "", busy = false, toast = "";
@@ -129,14 +132,14 @@ function record() {
 const recordLine = () => { const r = record(); return r.done ? `Earlier calls checked against the next close: <b>${r.right} of ${r.done} right (${Math.round((r.right / r.done) * 100)}%)</b>. A coin gets 50%.` : "No call is old enough to check yet. The result will show here after a trading day."; };
 
 /** A line chart with a value under the pointer. points: [[label, value]]. */
-function chart(id, points, fmt = (v) => num(v)) {
+function chart(id, points, fmt = (v) => num(v), change = true) {
   if (!points || points.length < 2) return '<p class="mute">The chart appears once there are two days of figures.</p>';
   charts[id] = { points, fmt };
   const v = points.map((p) => Number(p[1])), lo = Math.min(...v), hi = Math.max(...v), span = hi - lo || 1;
   const x = (i) => (i / (v.length - 1)) * 600, y = (n) => 150 - ((n - lo) / span) * 140;
   const line = v.map((n, i) => `${x(i).toFixed(1)},${y(n).toFixed(1)}`).join(" ");
   const first = points[0], last = points[points.length - 1];
-  return `<div class="chart" data-chart="${esc(id)}"><div class="ctip-line">${esc(last[0])}: <b>${fmt(Number(last[1]))}</b> <span class="${cls(v[v.length - 1] - v[0])}">${pct((v[v.length - 1] / v[0] - 1) * 100)}</span> since ${esc(first[0])}</div>
+  return `<div class="chart" data-chart="${esc(id)}"><div class="ctip-line">${esc(last[0])}: <b>${fmt(Number(last[1]))}</b> ${change ? `<span class="${cls(v[v.length - 1] - v[0])}">${pct((v[v.length - 1] / v[0] - 1) * 100)}</span> since ${esc(first[0])}` : `· from ${esc(first[0])}`}</div>
     <div class="plot"><svg viewBox="0 0 600 160" preserveAspectRatio="none"><polygon points="0,160 ${line} 600,160" class="area"/><polyline points="${line}" class="line"/></svg><i class="cross" hidden></i></div>
     <div class="ends"><span>low ${fmt(lo)}</span><span>high ${fmt(hi)}</span></div></div>`;
 }
@@ -197,7 +200,7 @@ function quoteHtml() {
   if (!isFinite(p)) return `<p class="hint">${data.by.has(s) ? "Getting the price…" : "No stock with that symbol yet. Pick one from the list."}</p>`;
   const q = acct.quotes[s], h = book().holdings.find((x) => x.symbol === s), n = ticketQty(), value = n * ticketPrice(), loss = Number(ticket.stop), gain = Number(ticket.target);
   return `<div class="quote"><div><b>${esc(s)}</b> <span class="mute">${esc(nameOf(s))}</span></div><div class="big">${num(p)} <span class="${cls(dayMove(s))}">${pct(dayMove(s))}</span></div>
-    <div class="mute small">${q ? `${q.low ? `Day ${num(q.low)} to ${num(q.high)} · ` : ""}price from ${ago(q.market_at)}` : "last close"}${h ? ` · you hold ${h.qty}` : ""}</div></div>
+    <div class="mute small">${q ? `${q.low ? `Day ${num(q.low)} to ${num(q.high)} · ` : ""}price from ${ago(q.market_at)}` : "last close"}${h ? ` · you hold ${h.qty}` : ""}</div>${flagsOf(s).length ? `<ul class="risks">${riskList(s)}</ul>` : ""}</div>
     ${n > 0 ? `<div class="est">${n} shares, about <b>${rs(value)}</b>, charges about ${rs(value * 0.0012)}${ticket.side === "buy" && loss > 0 ? `<br>Stop-loss near ${num(ticketPrice() * (1 - loss / 100))}: most likely loss <span class="neg">${rs(-value * loss / 100)}</span>` : ""}${ticket.side === "buy" && gain > 0 ? `<br>Target near ${num(ticketPrice() * (1 + gain / 100))}: gain <span class="pos">${rs(value * gain / 100)}</span>` : ""}</div>` : ""}`;
 }
 function setSymbol(s) {
@@ -233,6 +236,7 @@ function screenRows() {
   let list = data.stocks;
   if (t) list = list.filter((r) => r[0].includes(t) || r[1].toUpperCase().includes(t));
   if (screen.sort === "watch") list = list.filter((r) => acct.watch.includes(r[0]));
+  if (screen.sort === "flag") list = list.filter((r) => flagsOf(r[0])[0]?.[0] === "high");
   return [...list].sort((a, b) => ((a[col] ?? -1e9 * dir) - (b[col] ?? -1e9 * dir)) * dir).slice(0, 40);
 }
 const screenTable = () => table(["Stock", "Price", "Day", "Month", "6 months", "Year", "From high", ""], screenRows().map((r) => `<tr><td class="sym">${symLink(r[0])}<br><small class="mute">${esc(r[1].slice(0, 28))}</small></td><td>${num(priceOf(r[0]))}</td>${[3, 4, 5, 6, 7].map((i) => `<td class="${cls(r[i])}">${pct(r[i], 1)}</td>`).join("")}<td>${buttons(r[0])}</td></tr>`), screen.sort === "watch" ? "Press Watch on a stock to add it here." : "No stock matches.");
@@ -268,6 +272,8 @@ function stockPage(s) {
   const filings = data.filings.filter((f) => f.symbol === s);
   const c = live[s];
   return `<div class="card"><div class="row between"><div><h3>${esc(s)}</h3><div class="mute">${esc(r[1])}</div></div><div class="big">${num(priceOf(s))} <span class="${cls(dayMove(s))}">${pct(dayMove(s))}</span></div></div>${buttons(s)}</div>
+    <h2>Risk checks</h2><div class="card">${flagsOf(s).length ? `<ul class="risks">${riskList(s)}</ul>` : `<p class="mute">${data.intel ? "No surveillance, pledge, rating or serious filing flag found. That is not a guarantee it is safe." : "Risk data has not arrived yet."}</p>`}</div>
+    ${data.intel?.funds.stocks[s] ? `<h2>Mutual funds</h2><div class="card">${((f) => `${f[0]} of ${data.intel.funds.funds} share funds tracked held it on ${esc(data.intel.funds.month)}${f[1] == null ? "" : `; shares held ${f[1] > 0 ? "up" : f[1] < 0 ? "down" : "unchanged"}${f[1] ? ` ${Math.abs(f[1])}%` : ""} from the month before`}${f[2] ? `, about <span class="${cls(f[2])}">Rs ${num(Math.abs(f[2]), 0)} crore ${f[2] > 0 ? "bought" : "sold"}</span>` : ""}.`)(data.intel.funds.stocks[s])}</div>` : ""}
     <div class="grid g4">${[["1 month", r[4]], ["6 months", r[5]], ["1 year", r[6]], ["From 52 week high", r[7]]].map(([k, v]) => stat(k, `<span class="${cls(v)}">${pct(v, 1)}</span>`)).join("")}</div>
     <h2>Price, 6 months</h2><div class="card">${c ? chart("s:" + s, c) : '<p class="mute">Loading the chart…</p>'}</div>
     ${l >= 0 ? `<div class="note-box">Number ${l + 1} of ${data.leaders.ranked} on the momentum ranking the stock picker buys from.</div>` : ""}
@@ -285,7 +291,7 @@ const PAGES = {
     const b = book(), o = data.overview, m = o.market;
     const movers = (dir) => [...data.stocks].filter((r) => r[3] != null).sort((x, y) => (y[3] - x[3]) * dir).slice(0, 5).map((r) => `<tr><td class="sym">${symLink(r[0])}</td><td>${num(r[2])}</td><td class="${cls(r[3])}">${pct(r[3], 1)}</td><td><button type="button" class="buy" data-buy="${esc(r[0])}">Buy</button></td></tr>`);
     const mine = new Set(b.holdings.map((h) => h.symbol));
-    return `${data.filings.filter((f) => mine.has(f.symbol) && f.kind.startsWith("Warning")).map((f) => `<div class="note-box bad"><b>${esc(f.symbol)}: ${esc(f.kind)}.</b> ${esc(f.text)}</div>`).join("")}
+    return `${[...mine].filter((s) => flagsOf(s)[0]?.[0] === "high").map((s) => `<div class="note-box bad"><b>${esc(s)}:</b> ${esc(flagsOf(s).map((f) => f[1]).join(". "))}</div>`).join("")}${data.filings.filter((f) => mine.has(f.symbol) && f.kind.startsWith("Warning")).map((f) => `<div class="note-box bad"><b>${esc(f.symbol)}: ${esc(f.kind)}.</b> ${esc(f.text)}</div>`).join("")}
       ${summary(b)}
       <div class="grid g2"><div><h2>Account value over time</h2><div class="card">${chart("equity", acct.history.map((h) => [h.day, h.equity]), rs)}</div></div>
       <div><h2>Market</h2><div class="grid g4">${m ? stat("Nifty 50", num(m.close, 0), `<span class="${cls(m.day)}">${pct(m.day)}</span> on ${esc(m.asOf)}`) + stat("Trend", m.vsAvg < 0 ? "Weak" : "Strong", `${num(Math.abs(m.vsAvg), 1)}% ${m.vsAvg < 0 ? "below" : "above"} 200 day average`) : ""}${stat("News mood", o.mood.tone > 0.05 ? "Positive" : o.mood.tone < -0.05 ? "Negative" : "Mixed", `${esc(o.mood.count)} headlines today`)}</div></div></div>
@@ -305,7 +311,7 @@ const PAGES = {
       <p class="hint">Practice money. Orders fill at the live Yahoo price (which can lag a little), slightly worse than shown, with about 0.12% charges each way. Works with your computer off.</p>`;
   }],
   stocks: ["Stocks", () => `<div class="card form"><input id="search" placeholder="Search ${data.stocks.length} stocks by symbol or company" value="${esc(screen.text)}" autocomplete="off">
-      <div class="tabs">${[...Object.entries(SORTS).map(([k, v]) => [k, v[0]]), ["watch", "Watchlist"]].map(([k, t]) => `<button type="button" class="${screen.sort === k ? "on" : ""}" data-sort="${k}">${t}</button>`).join("")}</div></div>
+      <div class="tabs">${[...Object.entries(SORTS).map(([k, v]) => [k, v[0]]), ["watch", "Watchlist"], ["flag", "Serious warnings"]].map(([k, t]) => `<button type="button" class="${screen.sort === k ? "on" : ""}" data-sort="${k}">${t}</button>`).join("")}</div></div>
     <div class="card" id="found">${screenTable()}</div>`],
   news: ["News", () => {
     const e = data.events;
@@ -314,6 +320,25 @@ const PAGES = {
       ${e.brief ? `<h2>Briefing</h2><div class="grid g2">${e.brief.items.map((i) => `<div class="card"><b>${esc(i.event)}</b><p>${esc(i.happened)}</p><p><b>Could mean:</b> ${esc(i.effect)}</p><p><span class="pos">May help:</span> ${esc(i.helped)}<br><span class="neg">May hurt:</span> ${esc(i.hurt)}</p><p><b>Experts:</b> ${esc(i.experts)}</p>${i.sources.map((s) => `<p class="src">${link(s.link, s.title)}</p>`).join("")}</div>`).join("")}</div>` : ""}
       <h2>Company filings</h2><div class="card scroll"><ul class="story">${data.filings.map((f) => `<li><span class="mute when">${ago(f.at)}</span><span><b>${data.by.has(f.symbol) ? symLink(f.symbol) : esc(f.symbol)}</b> ${esc(f.kind)}: ${link(f.link, f.text)}</span></li>`).join("")}</ul></div>
       <h2>Headlines by kind</h2><div class="grid g2">${e.themes.map((t) => `<div class="card"><b>${esc(t.name)}</b> <span class="mute">${esc(t.count)}</span><ul class="story">${[...t.experts, ...t.latest].map(headline).join("")}</ul></div>`).join("")}</div>`;
+  }],
+  market: ["Market", () => {
+    const x = data.intel;
+    if (!x) return '<p class="mute">Money flow figures have not arrived yet.</p>';
+    const crore = (v) => `Rs ${num(v, 0)} cr`;
+    const sum = (rows, n) => rows.slice(-n).reduce((a, r) => a + r[1], 0);
+    const flow = (name, rows) => stat(`${name}, last 5 days`, `<span class="${cls(sum(rows, 5))}">${crore(sum(rows, 5))}</span>`, `20 days: ${crore(sum(rows, 20))}. To ${esc(rows.at(-1)?.[0])}`);
+    const running = (rows) => rows.reduce((out, r) => [...out, [r[0], (out.at(-1)?.[1] ?? 0) + r[1]]], []);
+    const panel = (title, body, hint = "") => `<div><h2>${title}</h2>${hint ? `<p class="hint">${hint}</p>` : ""}<div class="card">${body}</div></div>`;
+    const moves = (rows) => table(["Stock", "Rs crore", "Shares held"], rows.map((r) => `<tr><td class="sym">${data.by.has(r.symbol) ? symLink(r.symbol) : esc(r.symbol)}</td><td class="${cls(r.crore)}">${num(r.crore, 0)}</td><td>${r.change == null ? "new" : pct(r.change, 0)}</td></tr>`));
+    const ranked = (rows, unit) => table(["Sector", unit], rows.map((r) => `<tr><td>${esc(r[0])}</td><td class="${cls(r[1])}">${num(r[1], unit === "%" ? 1 : 0)}</td></tr>`));
+    return `<div class="grid g4">${flow("Foreign funds", x.fpi)}${flow("Indian institutions", x.dii)}${stat("Foreign index futures", num(x.futures.at(-1)?.[1], 2), "contracts bet on a rise for each on a fall")}${stat("Monthly SIP", crore(x.sip.at(-1)?.[1]), esc(x.sip.at(-1)?.[0]))}</div>
+      <div class="grid g2">${panel("Foreign funds in shares, running total", chart("m:fpi", running(x.fpi), crore, false))}${panel("Indian institutions, running total", chart("m:dii", running(x.dii), crore, false))}
+      ${panel("Foreign index futures, long for each short", chart("m:fut", x.futures, (v) => num(v, 2), false))}${panel("Money into share funds by month", chart("m:eq", x.equityFlow, crore, false))}
+      ${panel(`Foreign money by sector`, ranked(x.sectors.rows, "Rs crore"), `Fortnight to ${esc(x.sectors.date)}.`)}${panel("Bank lending, growth in a year", ranked(x.credit.rows, "%"), `To ${esc(x.credit.date)}.`)}
+      ${panel("Funds bought most", moves(x.funds.bought), `${x.funds.funds} share funds, month to ${esc(x.funds.month)}. Published weeks late.`)}${panel("Funds sold most", moves(x.funds.sold))}</div>
+      <h2>Credit rating cuts</h2><div class="card scroll">${table(["Date", "Company", "Now rated", "By"], x.downgrades.map((r) => `<tr><td>${esc(r[0])}</td><td class="sym">${data.by.has(r[1]) ? symLink(r[1]) : esc(r[1])}</td><td>${esc(r[2])}</td><td class="why">${esc(r[3])}</td></tr>`))}</div>
+      <h2>Largest share mutual funds</h2><div class="card scroll">${table(["Fund", "Kind", "Size, Rs crore", "Risk"], x.schemes.map((s) => `<tr><td class="why">${esc(s[0])}</td><td>${esc(s[1])}</td><td>${num(s[2], 0)}</td><td>${esc(s[3])}</td></tr>`))}</div>
+      <p class="hint">From NSE, NSDL, AMFI and RBI publications, gathered by TigZig. Read once a day. None of it has been shown to predict prices.</p>`;
   }],
   bots: ["Strategies", () => {
     const o = data.overview;
@@ -329,7 +354,7 @@ const PAGES = {
   }],
 };
 
-const TABS = ["home", "trade", "stocks", "news", "bots"];
+const TABS = ["home", "trade", "stocks", "news", "market", "bots"];
 function route() {
   const [page, ...rest] = location.hash.slice(1).split("/");
   return { page: page === "stock" || TABS.includes(page) ? page : "home", id: rest.join("/") };
@@ -422,7 +447,8 @@ document.addEventListener("submit", (e) => {
   if (e.target.id === "order") {
     const n = ticketQty(), s = ticket.symbol;
     if (!(n >= 1)) { toast = ticket.by === "rupees" ? "That amount buys no share." : "Enter a number of shares."; return render(); }
-    if (!confirm(`${ticket.side === "buy" ? "Buy" : "Sell"} ${n} ${s} (${ticket.kind}), about ${rs(n * ticketPrice())}? Practice money.`)) return;
+    const warn = ticket.side === "buy" && flagsOf(s).length ? `\n\nWarnings:\n- ${flagsOf(s).map((f) => f[1]).join("\n- ")}` : "";
+    if (!confirm(`${ticket.side === "buy" ? "Buy" : "Sell"} ${n} ${s} (${ticket.kind}), about ${rs(n * ticketPrice())}? Practice money.${warn}`)) return;
     document.activeElement?.blur();
     act("paper_place", { p_symbol: s, p_side: ticket.side, p_qty: n, p_kind: ticket.kind, p_trigger: Number(ticket.trigger) || null, p_stop: Number(ticket.stop) || null, p_target: Number(ticket.target) || null }).then(() => { ticket.qty = ""; render(true); });
   } else if (e.target.id === "reset") {
@@ -434,7 +460,8 @@ async function copyBot(name, amount) {
   const s = data.overview.sessions.find((x) => x.name === name);
   const total = s.equity, plan = s.positions.map((p) => ({ symbol: p.symbol, qty: Math.floor((amount * (p.qty * p.price)) / total / p.price) })).filter((p) => p.qty >= 1);
   if (!plan.length) { toast = s.positions.length ? "That amount is too small to buy any of its shares." : "It holds nothing at the moment."; return render(true); }
-  if (!confirm(`Buy ${plan.map((p) => `${p.qty} ${p.symbol}`).join(", ")}? Practice money.`)) return;
+  const flagged = plan.filter((p) => flagsOf(p.symbol).length).map((p) => `${p.symbol}: ${flagsOf(p.symbol)[0][1]}`);
+  if (!confirm(`Buy ${plan.map((p) => `${p.qty} ${p.symbol}`).join(", ")}? Practice money.${flagged.length ? `\n\nWarnings:\n${flagged.join("\n")}` : ""}`)) return;
   document.activeElement?.blur();
   const results = [];
   for (const p of plan) results.push(await rpc("paper_place", { p_symbol: p.symbol, p_side: "buy", p_qty: p.qty }).then((m) => m, (e) => `${p.symbol}: ${e.message}`));

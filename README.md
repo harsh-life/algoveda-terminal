@@ -323,3 +323,7 @@ Current lead: a GPU ensemble ranking stocks by their chance of beating the typic
 ### Weekly forward test
 
 Every Saturday (`scripts/weekly_picks.cmd`, set up by `npm run schedule`) `quant.weekly_picks` refreshes NSE prices, delivery figures and filings, runs the model on a Kaggle GPU (private dataset and notebook), records its top 20 in `state/model_picks.json` and scores earlier lists: bought at the first open after recording, held 21 trading days, 0.6% costs. The computer has to be on, or the run happens when it next is. It appears on the website as "Weekly GPU model".
+
+### Company warnings and money flows
+
+`src/sources/tigzig.ts` reads TigZig's free public files (built from NSE, NSDL, AMFI and RBI publications) once a day: surveillance lists, promoter pledges, serious filings and rating cuts as warnings on each stock; foreign and domestic flows, futures positions, sector money, bank lending, mutual fund buying and large funds on the website's Market page. No licence is stated beyond "as is", so keep it to your own use. None of it has been tested as a price signal.

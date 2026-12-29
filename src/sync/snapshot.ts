@@ -12,6 +12,7 @@ import { readImpacts, type Impact } from "../terminal/impact.js";
 import { leaders } from "../terminal/leaders.js";
 import { liveNews } from "../terminal/live_news.js";
 import { overview } from "../terminal/overview.js";
+import { intel } from "../sources/tigzig.js";
 import { stockTable } from "../terminal/stock_table.js";
 
 const database = () => createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -78,6 +79,7 @@ export async function pushSnapshot() {
     overview: overview(), leaders: leaders(), events: events(),
     filings: news.filings.slice(0, 60),
     stocks: stockTable(),
+    intel: await intel(),
   };
   const db = database();
   const { impacts, seen } = await updateImpacts(db, new Set(snapshot.stocks.map((r) => String(r[0]))));
