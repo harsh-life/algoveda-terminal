@@ -75,7 +75,7 @@ export async function quakes(): Promise<Quake[]> {
 
 /** The website endpoint behind NSE's FII and DII page. Not part of the MCP service, so it may change. */
 export const fiiDii = () =>
-  getJson<{ category: string; date: string; buyValue: string; sellValue: string; netValue: string }[]>("nse-website", "https://www.nseindia.com/api/fiidiiTradeReact", 900);
+  getJson<{ category: string; date: string; buyValue: string; sellValue: string; netValue: string }[]>("nse-website", "https://www.nseindia.in/api/fiidiiTradeReact", 900);
 
 export const fxHistory = (days: number) =>
   getJson<{ rates: Record<string, Record<string, number>> }>("frankfurter", `https://api.frankfurter.dev/v1/${new Date(Date.now() - days * 864e5).toISOString().slice(0, 10)}..?base=USD&symbols=INR,EUR,GBP,JPY,CNY,CHF,SGD,AUD`, 3600);

@@ -2,8 +2,8 @@
 // NSE data: for reading on this computer; not to be republished, and never sent to a model.
 export interface Filing { symbol: string; company: string; kind: string; text: string; link: string; at: string }
 
-const URL_ = "https://www.nseindia.com/api/corporate-announcements?index=equities";
-const HEADERS = { "User-Agent": "Mozilla/5.0", Accept: "application/json", Referer: "https://www.nseindia.com/" };
+const URL_ = "https://www.nseindia.in/api/corporate-announcements?index=equities";
+const HEADERS = { "User-Agent": "Mozilla/5.0", Accept: "application/json", Referer: "https://www.nseindia.in/" };
 const STALE_MS = 2 * 60_000;
 // without dates NSE returns only the last few, so ask for yesterday and today (India time)
 const day = (back: number) => new Date(Date.now() + 19_800_000 - back * 864e5).toISOString().slice(0, 10).split("-").reverse().join("-");

@@ -80,7 +80,7 @@ export async function fetchDividends(log: (s: string) => void = console.log, fro
     for (const [a, b] of [["01-01", "06-30"], ["07-01", "12-31"]]) {
       const start = `${year}-${a}`;
       if (start > today()) continue;
-      const rows = JSON.parse(await retry(() => text(`https://www.nseindia.com/api/corporates-corporateActions?index=equities&from_date=${dmy(start)}&to_date=${dmy(`${year}-${b}`)}`))) as { symbol: string; series: string; subject: string; exDate: string }[];
+      const rows = JSON.parse(await retry(() => text(`https://www.nseindia.in/api/corporates-corporateActions?index=equities&from_date=${dmy(start)}&to_date=${dmy(`${year}-${b}`)}`))) as { symbol: string; series: string; subject: string; exDate: string }[];
       for (const r of rows) {
         const amount = dividendAmount(r.subject ?? "");
         const ex = new Date(`${r.exDate} UTC`);

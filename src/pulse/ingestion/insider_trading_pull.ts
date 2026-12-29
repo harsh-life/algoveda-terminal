@@ -26,21 +26,22 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// NSE's site sits behind Akamai bot-management - the homepage itself often
-// 403s from non-residential IPs, but (empirically) the corporates-pit API
-// still returns real data as long as it's called with a realistic
-// User-Agent/Accept/Referer, with or without a session cookie. Best-effort
-// grab a cookie if the homepage happens to succeed; proceed without one if not.
-async function getSessionCookie(): Promise<string> {
-  try {
-    const res = await httpsGet("https://www.nseindia.com/", { "User-Agent": USER_AGENT, Accept: "text/html" }, 10000);
-    const setCookie = res.headers["set-cookie"];
-    if (!setCookie) return "";
-    const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
-    return cookies.map((c) => c.split(";")[0]).join("; ");
-  } catch {
-    return "";
+// Since May 2026 insider filings are XBRL files. The old /api/corporates-pit list still answers, but with
+// nothing recent; /api/corporates-pit-gg lists the new files. NSE also moved from nseindia.com to nseindia.in.
+// Neither is a documented API, so it can change again.
+const HOST = "https://www.nseindia.in";
+const headers = (accept: string) => ({ "User-Agent": USER_AGENT, Accept: accept, Referer: `${HOST}/companies-listing/corporate-filings-insider-trading` });
+
+/** Follows NSE's own redirects, and no others. */
+async function fetchText(url: string, accept: string, hops = 3): Promise<string> {
+  const res = await httpsGet(url, headers(accept), 30_000);
+  const to = res.headers.location;
+  if (res.status >= 300 && res.status < 400 && typeof to === "string" && hops > 0) {
+    const next = new URL(to, url);
+    if (/(^|\.)nseindia\.(com|in)$/.test(next.hostname)) return fetchText(next.href, accept, hops - 1);
   }
+  if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+  return res.body;
 }
 
 function formatNseDate(d: Date): string {
@@ -50,23 +51,10 @@ function formatNseDate(d: Date): string {
   return `${dd}-${mm}-${yyyy}`;
 }
 
-// NSE returns dates like "02-May-2026" or "02-May-2026 16:46" - parse to ISO.
-function parseNseDate(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  const datePart = raw.split(" ")[0];
-  const months: Record<string, string> = {
-    Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06",
-    Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12",
-  };
-  const [dd, mon, yyyy] = datePart.split("-");
-  if (!dd || !mon || !yyyy || !months[mon]) return null;
-  return `${yyyy}-${months[mon]}-${dd.padStart(2, "0")}`;
-}
-
 type PitRecord = {
   symbol: string;
   company: string;
-  acqName: string;
+  acqName: string | null;
   personCategory: string | null;
   tdpTransactionType: string | null;
   securitiesTypePost: string | null;
@@ -76,45 +64,61 @@ type PitRecord = {
   acqMode: string | null;
   intimDt: string | null;
   acqfromDt: string | null;
-  did: string | number;
+  did: string;
 };
 
-async function fetchPitFilings(attempts = 3): Promise<PitRecord[]> {
+export interface FiledEntry { appId: string; symbol: string; companyName: string; xmlFileName: string }
+
+/** One filing can hold several trades; each has its own "context" in the file. Dates there are already ISO. */
+export function parseFiling(xml: string, f: FiledEntry): PitRecord[] {
+  const byContext = new Map<string, Record<string, string>>();
+  for (const m of xml.matchAll(/<[\w-]+:(\w+) contextRef="([^"]+)"[^>]*>([^<]*)</g)) {
+    const [, tag, context, value] = m;
+    (byContext.get(context) ?? byContext.set(context, {}).get(context)!)[tag] = value.trim().replace(/&amp;/g, "&");
+  }
+  return [...byContext].flatMap(([context, v]) => {
+    const type = v.SecuritiesAcquiredOrDisposedTransactionType;
+    if (!type) return [];
+    const after = Number(v.SecuritiesHeldPostAcquistionOrDisposalPercentageOfShareholding);
+    return [{
+      symbol: f.symbol, company: f.companyName,
+      acqName: v.NameOfThePerson ?? null,
+      personCategory: v.CategoryOfPerson ?? null,
+      tdpTransactionType: type,
+      securitiesTypePost: v.TypeOfInstrument ?? null,
+      secAcq: v.SecuritiesAcquiredOrDisposedNumberOfSecurity ?? null,
+      secVal: v.SecuritiesAcquiredOrDisposedValueOfSecurity ?? null,
+      // the file gives a fraction
+      afterAcqSharesPer: Number.isFinite(after) ? String(Math.round(after * 1e6) / 1e4) : null,
+      acqMode: v.ModeOfAcquisitionOrDisposal ?? null,
+      intimDt: v.DateOfIntimationToCompany ?? null,
+      acqfromDt: v.DateOfAllotmentAdviceOrAcquisitionOfSharesOrSaleOfSharesSpecifyFromDate ?? null,
+      did: `${f.appId}-${context}`,
+    }];
+  });
+}
+
+async function listFilings(attempts = 3): Promise<FiledEntry[]> {
   const to = new Date();
   const from = new Date(to.getTime() - LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
-  const url = `https://www.nseindia.com/api/corporates-pit?index=equities&from_date=${formatNseDate(from)}&to_date=${formatNseDate(to)}`;
-
-  let lastErr: unknown;
-  for (let attempt = 1; attempt <= attempts; attempt++) {
+  const url = `${HOST}/api/corporates-pit-gg?index=equities&from_date=${formatNseDate(from)}&to_date=${formatNseDate(to)}`;
+  for (let attempt = 1; ; attempt++) {
     try {
-      const cookie = await getSessionCookie();
-      const res = await httpsGet(url, {
-        "User-Agent": USER_AGENT,
-        Accept: "application/json",
-        Referer: "https://www.nseindia.com/companies-listing/corporate-filings-insider-trading",
-        ...(cookie ? { Cookie: cookie } : {}),
-      });
-      if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
-      const json = JSON.parse(res.body);
-      return (json.data ?? []) as PitRecord[];
+      return (JSON.parse(await fetchText(url, "application/json")).data ?? []) as FiledEntry[];
     } catch (err) {
-      lastErr = err;
-      if (attempt < attempts) {
-        const delay = attempt * 4000;
-        console.warn(`[insider_trading_pull] attempt ${attempt}/${attempts} failed (${err instanceof Error ? err.message : err}), retrying in ${delay}ms`);
-        await sleep(delay);
-      }
+      if (attempt >= attempts) throw err;
+      console.warn(`[insider_trading_pull] attempt ${attempt}/${attempts} failed (${err instanceof Error ? err.message : err})`);
+      await sleep(attempt * 4000);
     }
   }
-  throw lastErr;
 }
 
 export async function pullInsiderTrading(): Promise<{ inserted: number; skipped: number }> {
   const supabase = getSupabaseClient();
 
-  let records: PitRecord[];
+  let filings: FiledEntry[];
   try {
-    records = await fetchPitFilings();
+    filings = await listFilings();
   } catch (err) {
     console.warn("[insider_trading_pull] NSE fetch failed, skipping this run:", err instanceof Error ? err.message : err);
     return { inserted: 0, skipped: 0 };
@@ -122,6 +126,19 @@ export async function pullInsiderTrading(): Promise<{ inserted: number; skipped:
 
   const { data: universe } = await supabase.from("nse_universe").select("ticker");
   const validTickers = new Set((universe ?? []).map((u) => u.ticker as string));
+
+  // a filing already stored is not downloaded again
+  const { data: stored } = await supabase.from("insider_trades").select("nse_did").order("ingested_at", { ascending: false }).limit(1000);
+  const seen = new Set((stored ?? []).map((r) => String(r.nse_did).split("-")[0]));
+  const wanted = filings.filter((f) => validTickers.has(f.symbol) && !seen.has(f.appId) && /^https:\/\/nsearchives\.nseindia\.(com|in)\/[^?]+\.xml$/.test(f.xmlFileName));
+  const records: PitRecord[] = [];
+  let unread = 0;
+  for (const f of wanted) {
+    try { records.push(...parseFiling(await fetchText(f.xmlFileName, "application/xml"), f)); }
+    catch { unread++; }
+    await sleep(200); // one at a time, gently
+  }
+  console.log(`[insider_trading_pull] ${filings.length} filings listed, ${wanted.length} new ones for tracked companies, ${unread} could not be read`);
 
   let inserted = 0;
   let skipped = 0;
@@ -143,8 +160,8 @@ export async function pullInsiderTrading(): Promise<{ inserted: number; skipped:
       value: r.secVal ? Number(r.secVal) : null,
       shares_after_pct: r.afterAcqSharesPer ? Number(r.afterAcqSharesPer) : null,
       acquisition_mode: r.acqMode ?? null,
-      intimation_date: parseNseDate(r.intimDt),
-      transaction_date: parseNseDate(r.acqfromDt) ?? parseNseDate(r.intimDt),
+      intimation_date: r.intimDt,
+      transaction_date: r.acqfromDt ?? r.intimDt,
       nse_did: String(r.did),
     });
 
@@ -156,7 +173,7 @@ export async function pullInsiderTrading(): Promise<{ inserted: number; skipped:
     }
   }
 
-  console.log(`[insider_trading_pull] done - ${records.length} filings seen, ${inserted} inserted, ${skipped} duplicates skipped`);
+  console.log(`[insider_trading_pull] done - ${records.length} trades read, ${inserted} inserted, ${skipped} duplicates skipped`);
   return { inserted, skipped };
 }
 
