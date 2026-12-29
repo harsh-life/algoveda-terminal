@@ -37,7 +37,7 @@ def _panel(a):
     if n < 20:
         raise SystemExit(f"Need at least 20 liquid symbols with 400+ bars (found {n}). Check ALGOVEDA_DATA.")
     print(f"Universe: {n} liquid symbols. Building features ...")
-    return prices, build_panel(prices)
+    return prices, build_panel(prices, a.min_turnover)
 
 
 def cmd_train(a, panel):
@@ -91,7 +91,9 @@ def cmd_today(a, prices, panel):
     y = rank_target(panel[a.target])
     lab = y.notna()
     tr = panel.loc[lab.values]
-    sc = panel.loc[didx == last]
+    sc = panel.loc[(didx == last) & (panel["trade_ok"] > 0)]  # the same filter the track record used
+    if sc.empty:
+        raise SystemExit(f"No tradable stocks on {pd.Timestamp(last).date()}.")
     preds = []
     for name, mdl in make_models(0, a.fast).items():
         preds.append(pd.Series(fit_predict(mdl, tr[cols], y[lab], sc[cols]), index=sc.index).rank(pct=True))

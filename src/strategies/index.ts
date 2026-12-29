@@ -1,9 +1,11 @@
 import type { Bar, Decision, Params, StrategyDef, Universe } from "../types.js";
 import { adx, atr, bollinger, ema, macd, priorHigh, priorLow, roc, rsi, sma, supertrend, closes, realisedVol } from "../indicators.js";
-import { atrLevels, calendarDaysHeld, isoWeekKey, num, perSymbol } from "./common.js";
+import { atrLevels, calendarDaysHeld, num, perSymbol, rebalanceDays } from "./common.js";
 import { mlScores } from "./ml_scores.js";
 import { buildAdaptive } from "./adaptive.js";
 import { factorRank } from "./factor_rank.js";
+import { nseMomentum } from "./nse_momentum.js";
+import { shield } from "./shield.js";
 
 const bool = (p: Params, k: string) => p[k] === true || p[k] === "true" || p[k] === 1;
 
@@ -224,20 +226,11 @@ const momentumRotation: StrategyDef = {
       const c = closes(b);
       return { c, t: sma(c, num(p, "trendN")), vol: realisedVol(c, 60), a: atr(b, num(p, "atrN")) };
     });
+    const isRebalance = rebalanceDays(universe, p.rebalance);
     return {
       warmup: Math.max(num(p, "lookback"), num(p, "trendN")),
       onBar(ctx) {
-        // stateless rebalance detection: first trading day of a new month/week vs the previous bar
-        let isRebalance = false;
-        for (const sym of ctx.symbols) {
-          const i = ctx.idx(sym);
-          if (i >= 1) {
-            const s = ctx.series(sym);
-            isRebalance = p.rebalance === "weekly" ? isoWeekKey(s[i].t) !== isoWeekKey(s[i - 1].t) : s[i].t.slice(0, 7) !== s[i - 1].t.slice(0, 7);
-            break;
-          }
-        }
-        if (!isRebalance) return [];
+        if (!isRebalance(ctx.date)) return [];
 
         const ranked: { sym: string; score: number; c: number; a: number }[] = [];
         for (const sym of ctx.symbols) {
@@ -326,7 +319,7 @@ const buyHold: StrategyDef = {
 };
 
 export const STRATEGIES: Record<string, StrategyDef> = Object.fromEntries(
-  [smaCross, rsiReversion, donchian, supertrendStrat, bollingerReversion, macdAdx, momentumRotation, trendEnsemble, factorRank, mlScores, buyHold].map((s) => [s.name, s]),
+  [smaCross, rsiReversion, donchian, supertrendStrat, bollingerReversion, macdAdx, momentumRotation, trendEnsemble, factorRank, nseMomentum, shield, mlScores, buyHold].map((s) => [s.name, s]),
 );
 
 STRATEGIES.adaptive = buildAdaptive((n) => getStrategy(n));

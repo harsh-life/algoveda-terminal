@@ -94,3 +94,34 @@ export function maxPain(rows: { kind: string; strike: number; oi: number }[]): n
   }
   return best;
 }
+
+export interface Participant { who: string; futLong: number; futShort: number; callLong: number; putLong: number; callShort: number; putShort: number }
+
+export function parseParticipantOi(csv: string): Participant[] {
+  // the first line is a title, the second holds the column names
+  return csvRows(csv.trim().split(/\r?\n/).slice(1).join("\n")).filter((r) => /^(Client|DII|FII|Pro)$/.test(r["Client Type"])).map((r) => ({
+    who: r["Client Type"], futLong: Number(r["Future Index Long"]), futShort: Number(r["Future Index Short"]),
+    callLong: Number(r["Option Index Call Long"]), putLong: Number(r["Option Index Put Long"]),
+    callShort: Number(r["Option Index Call Short"]), putShort: Number(r["Option Index Put Short"]),
+  }));
+}
+
+/** Open interest by kind of trader for the last `count` trading days, newest first. */
+export async function participantOi(count: number): Promise<{ date: string; rows: Participant[] }[]> {
+  return cached("nse-reports", `participants ${count}`, 1800, async () => {
+    const out: { date: string; rows: Participant[] }[] = [];
+    const now = Date.now() + 19_800_000; // Indian time
+    for (let back = 0; back < count * 2 + 10 && out.length < count; back++) {
+      const date = new Date(now - back * 864e5).toISOString().slice(0, 10);
+      const [y, m, d] = date.split("-");
+      try {
+        const rows = parseParticipantOi(await (await request(`${ARCHIVE}/content/nsccl/fao_participant_oi_${d}${m}${y}.csv`)).text());
+        if (rows.length) out.push({ date, rows });
+      } catch (e) {
+        if ((e as Error).message !== "HTTP 404") throw e;
+      }
+    }
+    if (!out.length) throw new Error("no participant file found");
+    return out;
+  });
+}

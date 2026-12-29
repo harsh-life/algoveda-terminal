@@ -3,6 +3,8 @@
  * so the weights keep moving as new results arrive. A forgetting factor below 1 makes old samples count less,
  * which lets it adapt when the market changes character.
  */
+const MAX_VAR = 1e4;
+
 export class RLS {
   w: Float64Array;
   P: Float64Array; // d x d, row-major
@@ -35,11 +37,21 @@ export class RLS {
     for (let i = 0; i < d; i++) denom += x[i] * Px[i];
     const err = y - this.predict(x);
     for (let i = 0; i < d; i++) this.w[i] += (Px[i] / denom) * err;
+    // P must stay symmetric and positive, or the weights run away. Each pair is computed once and mirrored.
     for (let i = 0; i < d; i++) {
-      for (let j = 0; j < d; j++) this.P[i * d + j] = (this.P[i * d + j] - (Px[i] * Px[j]) / denom) / lambda;
+      for (let j = i; j < d; j++) this.P[i * d + j] = this.P[j * d + i] = (this.P[i * d + j] - (Px[i] * Px[j]) / denom) / lambda;
     }
-    // keep P well behaved if the data goes quiet for a long stretch
-    for (let i = 0; i < d; i++) if (this.P[i * d + i] > 1e4) this.P[i * d + i] = 1e4;
+    // Forgetting inflates P along inputs that have gone quiet. Shrink that row AND column together:
+    // cutting the diagonal alone leaves a matrix that is no longer a covariance.
+    for (let i = 0; i < d; i++) {
+      const v = this.P[i * d + i];
+      if (v <= MAX_VAR) continue;
+      const k = Math.sqrt(MAX_VAR / v);
+      for (let j = 0; j < d; j++) {
+        this.P[i * d + j] *= k;
+        this.P[j * d + i] *= k;
+      }
+    }
     for (let i = 0; i < d * d; i++) if (!Number.isFinite(this.P[i])) { this.P.fill(0); for (let k = 0; k < d; k++) this.P[k * d + k] = 50; break; }
     for (let i = 0; i < d; i++) if (!Number.isFinite(this.w[i])) this.w[i] = 0;
     this.n++;

@@ -15,7 +15,11 @@ const I = {
   empty: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="9" width="34" height="30" rx="4"/><path d="M13 29l7-7 5 5 10-11"/><path d="M13 35h22" opacity=".4"/></svg>',
 };
 const TABS = [
+  ["home", "Overview", I.today],
+  ["paper", "Paper testing", I.wallet],
   ["terminal", "Terminal", I.results],
+  ["news", "Live news", I.data],
+  ["leaders", "Momentum leaders", I.results],
   ["today", "Tonight", I.today],
   ["results", "Track record", I.results],
   ["learning", "What it learned", I.learn],
@@ -197,7 +201,7 @@ document.addEventListener("mouseover", (e) => {
     ${fe ? stat(I.today, "Days that reached +1%", num(fe.daysOver1Pct, 0) + "%", `Days that reached +2%: ${num(fe.daysOver2Pct, 0)}%`) : ""}
     ${fe ? stat(I.warn, "Worst day so far", `<span class="neg">${pct(fe.worstPct, 1)}</span>`, `Deepest drop from a peak ${num(fe.maxDrawdownPct, 0)}%`) : ""}
   </div>
-  ${F.today?.call ? `<div class="note-box" style="border-left-color:${F.today.call === "trade" ? "var(--gain)" : "var(--loss)"};background:${F.today.call === "trade" ? "var(--gainbg)" : "var(--lossbg)"}"><b>${F.today.call === "trade" ? "Tonight looks worth trading." : "Tonight, stay in cash."}</b> The top five are expected to open about ${pct(F.today.exp5, 2)} higher, and the bot only trades when that is at least ${pct(F.today.gatePct, 1)}. The whole market is expected to open ${pct(F.today.expectedMarketGap, 2)}.</div>` : ""}
+  ${F.today?.call ? `<div class="note-box" style="border-left-color:${F.today.call === "trade" ? "var(--gain)" : "var(--loss)"};background:${F.today.call === "trade" ? "var(--gainbg)" : "var(--lossbg)"}"><b>${F.today.call === "trade" ? "Tonight looks worth trading." : "Tonight, stay in cash."}</b> The top five are expected to open about ${pct(F.today.exp5, 2)} higher, and the bot only trades when that is at least ${pct(F.today.gatePct, 1)}. The whole market is expected to open ${pct(F.today.expectedMarketGap, 2)}. <b>Do not trade on this with real money:</b> at real prices and after costs, overnight trading left almost nothing.</div>` : ""}
   <h2>Stocks most likely to open higher</h2>
   <p class="hint">Only stocks you could really trade: enough volume, price above Rs 20, and not locked at a price limit. The range is where the opening move landed 80% of the time in similar past cases.</p>
   <div class="card">${rows ? `<table><tr><th>Stock</th><th>Last close</th><th>Expected opening move</th><th>Right so far</th><th>Rough open</th></tr>${rows}</table>` : '<div class="empty">No forecast yet.</div>'}</div>
@@ -250,7 +254,7 @@ function viewResults() {
     ${stat(I.warn, "Biggest drop from a peak", `<span class="neg">${num(main.maxDrawdownPct, 0)}%</span>`, `Worst single day ${pct(main.worstPct, 1)}`)}
     ${stat(I.results, "How well it ranks stocks", num(F.rankIc, 3), `Rank score. 0 is a coin toss. Seen over ${F.days} days`)}
   </div>` : ""}
-  <div class="note-box"><b>Read this before trusting any number.</b> The picks were also tested on a full NSE record that includes stocks later delisted, and the result held (about +0.3% a day). Three weaknesses remain. The official closing price is an average of the last half hour, so buying exactly at it is not possible. Stocks that were suspended before delisting show no final loss. And these figures are before fees, taxes and slippage, which together can take a large part of a gain this small.</div>
+  <div class="note-box"><b>Read this before trusting any number.</b> The picks were also tested on a full NSE record that includes stocks later delisted, and the result held (about +0.3% a day). But a later test of an overnight strategy at real 5 minute prices kept only about 0.06% a night after costs, so do not count on this. Three weaknesses remain. The official closing price is an average of the last half hour, so buying exactly at it is not possible. Stocks that were suspended before delisting show no final loss. And these figures are before fees, taxes and slippage, which together can take a large part of a gain this small.</div>
   ${curve.length ? `<h2>If you had followed the opening picks every day</h2><p class="hint">Starts at 100. Each evening buy the top 5 near the close and sell at the next open. Only days the model had not learned from. <b>This adds every day's gain back in with no fees, taxes or slippage, so the end number looks huge. Do not read it as a forecast: real costs would cut it by a large share.</b></p><div class="card">${lineChart(curve, { base: 100, val: (v) => "Index " + v.toFixed(2), legend: ["Top 5 picks", "Average stock"] })}</div>` : ""}
   ${extra}
   ${F?.gate ? `<h2>Staying out on weak days</h2><p class="hint">The bot trades only when the expected gain is above a bar. Overnight news from the US, Europe and Asia helps it spot weak mornings (its guess for the whole market's opening matched the real one with a correlation of ${num(F.marketCorr, 2)}).</p>
@@ -329,7 +333,166 @@ function viewData() {
   <div class="note-box">Downloading all prices takes a while and is the only step that needs the internet. Learning, forecasting and the practice portfolio all run offline from these files.</div>`;
 }
 
+/* ---------- live news ---------- */
+let NEWS = null, newsFilter = "all";
+const mood = (t) => (t > 0.15 ? ["g", "good"] : t < -0.15 ? ["r", "bad"] : ["a", "neutral"]);
+const ago = (at) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000)); return m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
+
+function viewNews() {
+  if (!NEWS) return '<div class="card empty">Loading headlines...</div>';
+  if (NEWS.error) return empty(esc(NEWS.error));
+  const m = NEWS.market;
+  const shown = NEWS.stories.filter((s) => newsFilter === "all" || (newsFilter === "good" ? s.tone > 0.15 : newsFilter === "bad" ? s.tone < -0.15 : s.symbols.includes(newsFilter)));
+  const chips = ["all", "good", "bad"].map((f) => `<button data-news="${f}" class="${newsFilter === f ? "primary" : ""}">${f === "all" ? "All" : f === "good" ? "Good news" : "Bad news"}</button>`).join("");
+  const rows = NEWS.companies.map((c) => `<tr><td class="sym"><button data-news="${esc(c.symbol)}">${esc(c.symbol)}</button></td><td>${c.count}</td><td class="${cls(c.tone)}">${c.tone > 0 ? "+" : ""}${c.tone.toFixed(2)}</td></tr>`).join("");
+  const list = shown.slice(0, 120).map((s) => { const [c, word] = mood(s.tone); return `<li><span class="mute" style="width:78px;flex:none">${ago(s.at)}</span><span class="pill ${c}" style="width:64px;flex:none;text-align:center">${word}</span><span><a href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a><div class="mute" style="font-size:11.5px">${esc(s.source)}${s.symbols.length ? " · " + esc(s.symbols.join(", ")) : ""}</div></span></li>`; }).join("");
+  return `
+  <div class="grid g4">
+    ${stat(I.today, "Mood, last 24 hours", `<span class="${cls(m.tone)}">${m.tone > 0.05 ? "Positive" : m.tone < -0.05 ? "Negative" : "Mixed"}</span>`, `Score ${m.tone.toFixed(2)} on a scale of -1 to +1`)}
+    ${stat(I.data, "Headlines, last 24 hours", String(m.count), `${m.good} good, ${m.bad} bad, the rest neutral`)}
+    ${stat(I.refresh, "Last updated", NEWS.updated ? ago(NEWS.updated) : "never", NEWS.refreshing ? "Fetching new headlines now" : "New headlines are fetched every 5 minutes")}
+  </div>
+  <div class="note-box">The mood is a count of good and bad words in each headline. It misses sarcasm and "not", and it has not been shown to predict prices.</div>
+  ${rows ? `<h2>Companies in the news today</h2><div class="card"><table><tr><th>Company</th><th>Headlines</th><th>Tone</th></tr>${rows}</table></div>` : ""}
+  ${(NEWS.filings ?? []).filter((f) => f.kind.startsWith("Warning") && (NEWS.held ?? []).includes(f.symbol)).map((f) => `<div class="note-box" style="border-left-color:var(--loss);background:var(--lossbg)"><b>${esc(f.symbol)}, in your practice portfolio: ${esc(f.kind)}.</b> ${esc(f.text)}</div>`).join("")}
+  <h2>Company filings that can move a price</h2>
+  <p class="hint">Straight from NSE, checked every minute or two while this page is open. A filing is a reason to look, not a buy signal.</p>
+  <div class="card">${(NEWS.filings ?? []).length ? `<ul class="story" style="max-height:420px;overflow:auto">${NEWS.filings.slice(0, 60).map((f) => `<li><span class="mute" style="width:78px;flex:none">${ago(f.at)}</span><span class="pill ${f.kind === "Order win" ? "g" : f.kind.startsWith("Warning") ? "r" : "a"}" style="width:110px;flex:none;text-align:center">${esc(f.kind)}</span><span><b>${esc(f.symbol)}</b> ${f.link ? `<a href="${esc(f.link)}" target="_blank" rel="noopener noreferrer">${esc(f.text)}</a>` : esc(f.text)}</span></li>`).join("")}</ul>` : `<div class="empty">${NEWS.filingsProblem ? esc(NEWS.filingsProblem) : "Waiting for NSE..."}</div>`}</div>
+  <h2>Headlines</h2>
+  <div class="row" style="margin-bottom:8px">${chips}${["all", "good", "bad"].includes(newsFilter) ? "" : `<button class="primary" data-news="all">${esc(newsFilter)} (clear)</button>`}</div>
+  <div class="card">${list ? `<ul class="story">${list}</ul>` : '<div class="empty">No headline matches.</div>'}</div>`;
+}
+
+async function loadNews() {
+  try { NEWS = await (await fetch("/api/news")).json(); } catch { NEWS = { error: "The dashboard server did not answer." }; }
+  if (location.hash === "#news") render();
+  // while the server is still fetching, ask again soon
+  if (location.hash === "#news" && NEWS.refreshing) setTimeout(loadNews, 8000);
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-news]");
+  if (b) { newsFilter = b.dataset.news; render(); }
+});
+window.addEventListener("hashchange", () => { if (location.hash === "#news") loadNews(); });
+setInterval(() => { if (location.hash === "#news") loadNews(); }, 60000);
+
+/* ---------- momentum leaders ---------- */
+let LEAD = null;
+function viewLeaders() {
+  if (!LEAD) return '<div class="card empty">Ranking every stock, a few seconds...</div>';
+  if (LEAD.error) return empty(esc(LEAD.error));
+  const rows = LEAD.rows.map((r, i) => `<tr><td class="sym">${i + 1}. ${esc(r.symbol)}</td><td>${num(r.close)}</td><td class="${cls(r.ret6)}">${pct(r.ret6, 0)}</td><td class="${cls(r.ret12)}">${pct(r.ret12, 0)}</td><td>${num(r.swing, 0)}%</td><td>${pct(r.offHigh, 1)}</td><td>${num(r.turnover, 0)}</td></tr>`).join("");
+  return `
+  <div class="note-box">These stocks have <b>already</b> risen steadily. This is the ranking the <b>stocks</b> paper session buys from (top 5). It is not a forecast, and strong stocks can fall sharply.${LEAD.falling ? " <b>Nifty is below its 200 day average, so the strategy stays in cash now.</b>" : ""}</div>
+  <p class="hint">${LEAD.ranked} liquid stocks with a year of prices, up to ${esc(LEAD.asOf)}.</p>
+  <div class="card"><table><tr><th>Stock</th><th>Close</th><th>6 months</th><th>12 months</th><th>Yearly swing</th><th>From 52 week high</th><th>Rs crore a day</th></tr>${rows}</table></div>`;
+}
+async function loadLeaders() {
+  try { LEAD = await (await fetch("/api/leaders")).json(); } catch { LEAD = { error: "The dashboard server did not answer." }; }
+  if (location.hash === "#leaders") render();
+}
+window.addEventListener("hashchange", () => { if (location.hash === "#leaders") loadLeaders(); });
+
+/* ---------- overview ---------- */
+let HOME = null;
+const rupees = (v) => (v == null ? "n/a" : (v < 0 ? "-" : "") + "Rs " + Math.abs(Math.round(v)).toLocaleString("en-IN"));
+function viewHome() {
+  if (!HOME) return '<div class="card empty">Loading...</div>';
+  if (HOME.error) return empty(esc(HOME.error));
+  const m = HOME.market, ev = HOME.evening, main = HOME.sessions.filter((s) => s.name === "stocks" || s.name === "mix");
+  const down = m && m.vsAvg < 0;
+  const sessionStats = main.map((s) => stat(I.wallet, `Practice: ${s.name}`, rupees(s.equity), `<span class="${cls(s.ret)}">${pct(s.ret)}</span> since ${esc(s.startedOn)}, Nifty ${pct(s.nifty)}. Deepest drop ${num(s.worst, 1)}%`)).join("");
+  const session = (s) => {
+    const held = s.positions.map((p) => `<tr><td class="sym">${esc(p.symbol)}</td><td>${p.qty}</td><td>${num(p.bought)}</td><td>${num(p.price)}</td><td class="${cls(p.gain)}">${rupees(p.gain)}</td><td class="${cls(p.gainPct)}">${pct(p.gainPct, 1)}</td></tr>`).join("");
+    const orders = s.pending.map((o) => `<tr><td class="sym">${esc(o.symbol)}</td><td><span class="pill ${o.side === "buy" ? "g" : "r"}">${esc(o.side)}</span></td><td>${o.qty}</td><td>${num(o.price)}</td><td>${rupees(o.value)}</td><td>${o.value == null ? "n/a" : num((o.value / s.equity) * 100, 0) + "%"}</td></tr>`).join("");
+    return `<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(s.name)}</b><span class="mute">${m && s.lastDate < m.asOf ? '<span class="pill a">Not updated</span> ' : ""}prices to ${esc(s.lastDate)}, ${s.trades} finished trades, cash ${rupees(s.cash)}</span></div>
+      ${held ? `<table><tr><th>Holding</th><th>Shares</th><th>Bought at</th><th>Last close</th><th>Gain</th><th>%</th></tr>${held}</table>` : '<p class="mute">Nothing held yet.</p>'}
+      ${orders ? `<h3 class="sub-h">Waiting for the next open after ${esc(s.pending[0].decidedOn)}</h3><table><tr><th>Stock</th><th>Order</th><th>Shares</th><th>Last close</th><th>About</th><th>Of the money</th></tr>${orders}</table>` : ""}</div>`;
+  };
+  const score = (HOME.scorecard?.rows ?? []).map((r) => `<tr><td>${esc(r.what)}</td><td class="wrap">${esc(r.result)}</td><td><span class="pill ${r.tone === "g" ? "g" : r.tone === "r" ? "r" : "a"}">${esc(r.verdict)}</span></td></tr>`).join("");
+  return `
+  ${HOME.warnings.map((w) => `<div class="note-box bad"><b>${esc(w.symbol)}, in a practice portfolio: ${esc(w.kind)}.</b> ${esc(w.text)}</div>`).join("")}
+  ${ev?.failed?.length ? `<div class="note-box bad">The last evening run had failed steps: ${esc(ev.failed.join(", "))}.</div>` : ""}
+  <div class="grid g4">
+    ${m ? stat(I.results, "Nifty 50", m.close.toLocaleString("en-IN", { maximumFractionDigits: 0 }), `<span class="${cls(m.day)}">${pct(m.day)}</span> on ${esc(m.asOf)}`) : ""}
+    ${m ? stat(down ? I.warn : I.today, "Market filter", `<span class="${down ? "neg" : "pos"}">${down ? "Cash" : "Invest"}</span>`, `Nifty is ${num(Math.abs(m.vsAvg), 1)}% ${down ? "below" : "above"} its 200 day average`) : ""}
+    ${sessionStats}
+    ${stat(I.data, "News mood, 24 hours", `<span class="${cls(HOME.mood.tone)}">${HOME.mood.tone > 0.05 ? "Positive" : HOME.mood.tone < -0.05 ? "Negative" : "Mixed"}</span>`, `${HOME.mood.count} headlines. Not a price signal`)}
+    ${stat(I.calendar, "Last evening run", ev ? ago(ev.at) : "never", "Scheduled daily at 7 pm")}
+  </div>
+  <h2>Practice portfolios</h2>
+  <p class="hint">Pretend money. Prices are the latest daily close, not live.</p>
+  <div class="grid g2">${HOME.sessions.map(session).join("") || '<div class="card empty">No practice portfolio yet.</div>'}</div>
+  <h2>How well can it predict?</h2>
+  <p class="hint">What testing showed, as of ${esc(HOME.scorecard?.asOf ?? "n/a")}. History results are not a promise, and many ideas were tried on the same years, so expect less.</p>
+  <div class="card tscroll"><table class="score"><tr><th>Idea</th><th class="wrap">What happened</th><th>Verdict</th></tr>${score}</table></div>`;
+}
+async function loadHome() {
+  try { HOME = await (await fetch("/api/overview")).json(); } catch { HOME = { error: "The dashboard server did not answer." }; }
+  if (isHome()) render();
+}
+const isHome = () => !location.hash || location.hash === "#home";
+window.addEventListener("hashchange", () => { if (isHome()) loadHome(); });
+setInterval(() => { if (isHome()) loadHome(); }, 60000);
+
+/* ---------- paper testing ---------- */
+let PT = null, ptNote = "";
+function viewPaper() {
+  if (!PT) return '<div class="card empty">Loading...</div>';
+  if (PT.error) return empty(esc(PT.error));
+  const m = PT.manual, ret = (m.equity / m.start - 1) * 100;
+  const held = m.holdings.map((h) => `<tr><td class="sym">${esc(h.symbol)}</td><td>${h.qty}</td><td>${num(h.paid)}</td><td>${num(h.price)}</td><td>${rupees(h.value)}</td><td class="${cls(h.gain)}">${rupees(h.gain)}</td></tr>`).join("");
+  const open = m.open.map((o) => `<tr><td class="sym">${esc(o.symbol)}</td><td>${esc(o.side)}</td><td>${o.qty}</td><td>${num(o.price)}</td><td>${esc(o.placed)}</td><td><button type="button" data-cancel="${o.id}">Cancel</button></td></tr>`).join("");
+  const done = m.done.map((d) => `<tr><td>${esc(d.date)}</td><td class="sym">${esc(d.symbol)}</td><td>${esc(d.side)}</td><td>${d.qty}</td><td>${d.price == null ? esc(d.note ?? "") : num(d.price)}</td></tr>`).join("");
+  const tests = (S?.paper ?? []).filter((p) => p.name !== "demo").map((p) => `<tr><td class="sym">${esc(p.name)}</td><td>${esc(p.strategy)}</td><td>${esc(p.startedOn)}</td><td>${inr(p.equity)}</td><td class="${cls(p.equity / p.start - 1)}">${pct((p.equity / p.start - 1) * 100)}</td><td><button type="button" data-remove="${esc(p.name)}">Remove</button></td></tr>`).join("");
+  return `
+  ${ptNote ? `<div class="note-box bad">${esc(ptNote)}</div>` : ""}
+  <h2>Your own trades</h2>
+  <p class="hint">Pretend money. An order fills at the opening price of the next trading day, with 0.15% cost on each side. It fills after that day's prices are downloaded.</p>
+  <div class="grid g4">${stat(I.wallet, "Worth now", rupees(m.equity), `<span class="${cls(ret)}">${pct(ret)}</span> on ${rupees(m.start)}`)}${stat(I.cash, "Cash", rupees(m.cash), "Not invested")}</div>
+  <div class="card" style="margin-top:10px"><form id="pt-order" class="row"><input name="symbol" list="pt-symbols" placeholder="Stock symbol" required autocomplete="off"><select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select><input name="qty" type="number" min="1" step="1" placeholder="Shares" required><button class="primary">Place order</button></form><datalist id="pt-symbols">${PT.symbols.map((s) => `<option value="${esc(s.symbol ?? s)}">`).join("")}</datalist></div>
+  <div class="grid g2" style="margin-top:10px">
+    <div class="card"><b>Holding</b>${held ? `<table><tr><th>Stock</th><th>Shares</th><th>Paid</th><th>Last close</th><th>Value</th><th>Gain</th></tr>${held}</table>` : '<p class="mute">Nothing held.</p>'}</div>
+    <div class="card"><b>Waiting</b>${open ? `<table><tr><th>Stock</th><th>Order</th><th>Shares</th><th>Last close</th><th>Placed</th><th></th></tr>${open}</table>` : '<p class="mute">No orders waiting.</p>'}</div>
+  </div>
+  ${done ? `<div class="card" style="margin-top:10px"><b>Past orders</b><table><tr><th>Filled</th><th>Stock</th><th>Order</th><th>Shares</th><th>Price</th></tr>${done}</table></div>` : ""}
+  <div class="row" style="margin-top:8px"><form id="pt-reset" class="row"><input name="amount" type="number" min="10000" value="${m.start}"><button>Start this account again</button></form></div>
+  <h2>Strategy tests</h2>
+  <p class="hint">The bot trades these by its rules. They move forward with the 7 pm run, or press Update practice portfolio above.</p>
+  <div class="card">${tests ? `<table><tr><th>Name</th><th>Rules</th><th>Started</th><th>Worth</th><th>Change</th><th></th></tr>${tests}</table>` : '<p class="mute">No tests yet.</p>'}</div>
+  <div class="card" style="margin-top:10px"><form id="pt-start" class="row"><input name="name" placeholder="Name, for example mytest" pattern="[a-z0-9_\-]{1,20}" required><select name="profile">${PT.profiles.map((p) => `<option value="${esc(p.name)}" ${p.name === "stocks" ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select><input name="amount" type="number" min="10000" value="1000000" required><button class="primary">Start a test</button></form>
+  <table class="score" style="margin-top:8px">${PT.profiles.map((p) => `<tr><td class="sym">${esc(p.name)}</td><td class="wrap">${esc(p.about)}</td></tr>`).join("")}</table></div>`;
+}
+async function loadPaper() {
+  try { PT = await (await fetch("/api/paper")).json(); } catch { PT = { error: "The dashboard server did not answer." }; }
+  if (location.hash === "#paper") render();
+}
+async function paperPost(body) {
+  const r = await (await fetch("/api/paper", { method: "POST", body: JSON.stringify(body) })).json();
+  ptNote = r.error ?? "";
+  if (r.id) return watchJob(r.id);
+  await load();
+  await loadPaper();
+}
+document.addEventListener("submit", (e) => {
+  const action = { "pt-order": "order", "pt-reset": "reset", "pt-start": "start" }[e.target.id];
+  if (!action) return;
+  e.preventDefault();
+  if (action === "reset" && !confirm("Start your practice account again? The old one is kept in the state folder.")) return;
+  paperPost({ action, ...Object.fromEntries(new FormData(e.target)) });
+});
+document.addEventListener("click", (e) => {
+  const cancel = e.target.closest("[data-cancel]"), remove = e.target.closest("[data-remove]");
+  if (cancel) paperPost({ action: "cancel", id: cancel.dataset.cancel });
+  if (remove && confirm(`Remove the test "${remove.dataset.remove}"? Its file is kept in state/removed.`)) paperPost({ action: "remove", name: remove.dataset.remove });
+});
+window.addEventListener("hashchange", () => { if (location.hash === "#paper") loadPaper(); });
+
 const VIEWS = {
+  paper: ["Paper testing", "Try trades and strategies with pretend money", viewPaper, ["paper"]],
+  home: ["Overview", "Your practice money, today's orders and what testing has shown", viewHome, ["daily", "paper"]],
+  leaders: ["Momentum leaders", "The strongest steady risers among liquid stocks", viewLeaders, ["refresh"]],
+  news: ["Live news", "Headlines as they arrive, with their tone", viewNews, []],
   terminal: ["Terminal", "Type a stock, then a function. HELP lists them all", null, ["daily", "refresh", "news", "forecast"]],
   today: ["Tonight", "Stocks to look at before tomorrow's open", viewToday, ["daily", "forecast", "picks"]],
   results: ["Track record", "What the picks really earned on days the bot had not trained on", viewResults, []],
@@ -340,7 +503,7 @@ const VIEWS = {
 const JOB_LABEL = { news: [I.data, "Get headlines"], daily: [I.calendar, "Run the evening routine"], forecast: [I.brain, "Replay and forecast"], refresh: [I.refresh, "Download fresh prices"], learn: [I.brain, "Learn and rebuild"], picks: [I.today, "Rebuild tonight's list"], paper: [I.wallet, "Update practice portfolio"] };
 
 function render() {
-  const key = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "terminal";
+  const key = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "home";
   const v = VIEWS[key];
   document.body.classList.toggle("term", key === "terminal");
   $("#title").textContent = v[0];
@@ -362,14 +525,21 @@ async function runJob(name) {
   const bar = $("#jobbar");
   const r = await (await fetch("/api/job", { method: "POST", body: JSON.stringify({ name }) })).json();
   if (r.error) { bar.hidden = false; bar.textContent = r.error; return; }
+  watchJob(r.id);
+}
+
+function watchJob(id) {
+  const bar = $("#jobbar");
   busy = true; render();
   bar.hidden = false;
   const poll = async () => {
-    const j = await (await fetch(`/api/job?id=${r.id}`)).json();
+    const j = await (await fetch(`/api/job?id=${id}`)).json();
     bar.innerHTML = `<b>${esc(j.label)}</b> ${j.status === "running" ? "(still working, this can take a few minutes)" : j.status === "done" ? "Finished." : "Something went wrong, see below."}<pre>${esc(j.log.slice(-1800))}</pre>`;
     if (j.status === "running") return setTimeout(poll, 1500);
     busy = false;
     await load();
+    if (isHome()) await loadHome();
+    if (location.hash === "#paper") await loadPaper();
   };
   poll();
 }
@@ -379,6 +549,6 @@ document.addEventListener("click", (e) => {
   if (b && !busy) runJob(b.dataset.job);
 });
 window.addEventListener("hashchange", render);
-function start() { load(); render(); }
+function start() { load(); render(); if (isHome()) loadHome(); if (location.hash === "#paper") loadPaper(); if (location.hash === "#news") loadNews(); if (location.hash === "#leaders") loadLeaders(); }
 $("#brand").innerHTML = `${I.mark.replace("<svg", '<svg width="30" height="30"')}<span>Algoveda</span>`;
-setInterval(() => { if (!busy) load(); }, 60000);
+setInterval(() => { if (!busy && !document.activeElement?.closest("form")) load(); }, 60000);

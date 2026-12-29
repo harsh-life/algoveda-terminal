@@ -3758,6 +3758,3286 @@
    "local": "ZAGGLE",
    "yahoo": "ZAGGLE.NS",
    "sector": "Information Technology"
+  },
+  {
+   "local": "63MOONS",
+   "yahoo": "63MOONS.NS"
+  },
+  {
+   "local": "AARTIDRUGS",
+   "yahoo": "AARTIDRUGS.NS"
+  },
+  {
+   "local": "AEROPLANE",
+   "yahoo": "AEROPLANE.NS"
+  },
+  {
+   "local": "AGARWALEYE",
+   "yahoo": "AGARWALEYE.NS"
+  },
+  {
+   "local": "AGIIL",
+   "yahoo": "AGIIL.NS"
+  },
+  {
+   "local": "AHCL",
+   "yahoo": "AHCL.NS"
+  },
+  {
+   "local": "ALIVUS",
+   "yahoo": "ALIVUS.NS"
+  },
+  {
+   "local": "ANTELOPUS",
+   "yahoo": "ANTELOPUS.NS"
+  },
+  {
+   "local": "APLLTD",
+   "yahoo": "APLLTD.NS"
+  },
+  {
+   "local": "ARCIL",
+   "yahoo": "ARCIL.NS"
+  },
+  {
+   "local": "ARFIN",
+   "yahoo": "ARFIN.NS"
+  },
+  {
+   "local": "ARIS",
+   "yahoo": "ARIS.NS"
+  },
+  {
+   "local": "AUGMONT",
+   "yahoo": "AUGMONT.NS"
+  },
+  {
+   "local": "AVANTEL",
+   "yahoo": "AVANTEL.NS"
+  },
+  {
+   "local": "BAJAJHIND",
+   "yahoo": "BAJAJHIND.NS"
+  },
+  {
+   "local": "BIRLACABLE",
+   "yahoo": "BIRLACABLE.NS"
+  },
+  {
+   "local": "BLEL",
+   "yahoo": "BLEL.NS"
+  },
+  {
+   "local": "CCAVENUE",
+   "yahoo": "CCAVENUE.NS"
+  },
+  {
+   "local": "CMLL",
+   "yahoo": "CMLL.NS"
+  },
+  {
+   "local": "CONFIPET",
+   "yahoo": "CONFIPET.NS"
+  },
+  {
+   "local": "CYIENTDLM",
+   "yahoo": "CYIENTDLM.NS"
+  },
+  {
+   "local": "DALMIASUG",
+   "yahoo": "DALMIASUG.NS"
+  },
+  {
+   "local": "DEEDEV",
+   "yahoo": "DEEDEV.NS"
+  },
+  {
+   "local": "DEEPA",
+   "yahoo": "DEEPA.NS"
+  },
+  {
+   "local": "DEEPINDS",
+   "yahoo": "DEEPINDS.NS"
+  },
+  {
+   "local": "DELTACORP",
+   "yahoo": "DELTACORP.NS"
+  },
+  {
+   "local": "DHAMPURSUG",
+   "yahoo": "DHAMPURSUG.NS"
+  },
+  {
+   "local": "DHANBANK",
+   "yahoo": "DHANBANK.NS"
+  },
+  {
+   "local": "DHOOTTRANS",
+   "yahoo": "DHOOTTRANS.NS"
+  },
+  {
+   "local": "EMUDHRA",
+   "yahoo": "EMUDHRA.NS"
+  },
+  {
+   "local": "ESDS",
+   "yahoo": "ESDS.NS"
+  },
+  {
+   "local": "FCL",
+   "yahoo": "FCL.NS"
+  },
+  {
+   "local": "FEDDERSHOL",
+   "yahoo": "FEDDERSHOL.NS"
+  },
+  {
+   "local": "FILATEX",
+   "yahoo": "FILATEX.NS"
+  },
+  {
+   "local": "FINEORG",
+   "yahoo": "FINEORG.NS"
+  },
+  {
+   "local": "GANDHAR",
+   "yahoo": "GANDHAR.NS"
+  },
+  {
+   "local": "GCSL",
+   "yahoo": "GCSL.NS"
+  },
+  {
+   "local": "GLASSWALL",
+   "yahoo": "GLASSWALL.NS"
+  },
+  {
+   "local": "GMMPFAUDLR",
+   "yahoo": "GMMPFAUDLR.NS"
+  },
+  {
+   "local": "GNA",
+   "yahoo": "GNA.NS"
+  },
+  {
+   "local": "GOODLUCK",
+   "yahoo": "GOODLUCK.NS"
+  },
+  {
+   "local": "GRMOVER",
+   "yahoo": "GRMOVER.NS"
+  },
+  {
+   "local": "GSPCROP",
+   "yahoo": "GSPCROP.NS"
+  },
+  {
+   "local": "GUJENERGY",
+   "yahoo": "GUJENERGY.NS"
+  },
+  {
+   "local": "HDFCSML250",
+   "yahoo": "HDFCSML250.NS"
+  },
+  {
+   "local": "HORIZONIND",
+   "yahoo": "HORIZONIND.NS"
+  },
+  {
+   "local": "HUBTOWN",
+   "yahoo": "HUBTOWN.NS"
+  },
+  {
+   "local": "IBULLSLTD",
+   "yahoo": "IBULLSLTD.NS"
+  },
+  {
+   "local": "IDEAFORGE",
+   "yahoo": "IDEAFORGE.NS"
+  },
+  {
+   "local": "INDOMIM",
+   "yahoo": "INDOMIM.NS"
+  },
+  {
+   "local": "INDSWFTLAB",
+   "yahoo": "INDSWFTLAB.NS"
+  },
+  {
+   "local": "INOXGREEN",
+   "yahoo": "INOXGREEN.NS"
+  },
+  {
+   "local": "IOLCP",
+   "yahoo": "IOLCP.NS"
+  },
+  {
+   "local": "JGCHEM",
+   "yahoo": "JGCHEM.NS"
+  },
+  {
+   "local": "JTLIND",
+   "yahoo": "JTLIND.NS"
+  },
+  {
+   "local": "KANOHAR",
+   "yahoo": "KANOHAR.NS"
+  },
+  {
+   "local": "KARAMTARA",
+   "yahoo": "KARAMTARA.NS"
+  },
+  {
+   "local": "KDDL",
+   "yahoo": "KDDL.NS"
+  },
+  {
+   "local": "KERNEX",
+   "yahoo": "KERNEX.NS"
+  },
+  {
+   "local": "KIRIINDUS",
+   "yahoo": "KIRIINDUS.NS"
+  },
+  {
+   "local": "KOPRAN",
+   "yahoo": "KOPRAN.NS"
+  },
+  {
+   "local": "KPL",
+   "yahoo": "KPL.NS"
+  },
+  {
+   "local": "KRISHANA",
+   "yahoo": "KRISHANA.NS"
+  },
+  {
+   "local": "KRISHNADEF",
+   "yahoo": "KRISHNADEF.NS"
+  },
+  {
+   "local": "KROSS",
+   "yahoo": "KROSS.NS"
+  },
+  {
+   "local": "KSHINTL",
+   "yahoo": "KSHINTL.NS"
+  },
+  {
+   "local": "LALITHAA",
+   "yahoo": "LALITHAA.NS"
+  },
+  {
+   "local": "LCL",
+   "yahoo": "LCL.NS"
+  },
+  {
+   "local": "LEAPIND",
+   "yahoo": "LEAPIND.NS"
+  },
+  {
+   "local": "LUMINO",
+   "yahoo": "LUMINO.NS"
+  },
+  {
+   "local": "MACPOWER",
+   "yahoo": "MACPOWER.NS"
+  },
+  {
+   "local": "MAHSEAMLES",
+   "yahoo": "MAHSEAMLES.NS"
+  },
+  {
+   "local": "MANINDS",
+   "yahoo": "MANINDS.NS"
+  },
+  {
+   "local": "MANIPALHOS",
+   "yahoo": "MANIPALHOS.NS"
+  },
+  {
+   "local": "MARINE",
+   "yahoo": "MARINE.NS"
+  },
+  {
+   "local": "MARSONS",
+   "yahoo": "MARSONS.NS"
+  },
+  {
+   "local": "MILKYMIST",
+   "yahoo": "MILKYMIST.NS"
+  },
+  {
+   "local": "MOBIKWIK",
+   "yahoo": "MOBIKWIK.NS"
+  },
+  {
+   "local": "MODEFENCE",
+   "yahoo": "MODEFENCE.NS"
+  },
+  {
+   "local": "MOLBIO",
+   "yahoo": "MOLBIO.NS"
+  },
+  {
+   "local": "MOMSBELIEF",
+   "yahoo": "MOMSBELIEF.NS"
+  },
+  {
+   "local": "MOREPENLAB",
+   "yahoo": "MOREPENLAB.NS"
+  },
+  {
+   "local": "MOSCHIP",
+   "yahoo": "MOSCHIP.NS"
+  },
+  {
+   "local": "MOTISONS",
+   "yahoo": "MOTISONS.NS"
+  },
+  {
+   "local": "MPIMANIPAL",
+   "yahoo": "MPIMANIPAL.NS"
+  },
+  {
+   "local": "MUFIN",
+   "yahoo": "MUFIN.NS"
+  },
+  {
+   "local": "MVELECTRO",
+   "yahoo": "MVELECTRO.NS"
+  },
+  {
+   "local": "NRBBEARING",
+   "yahoo": "NRBBEARING.NS"
+  },
+  {
+   "local": "ONEPOINT",
+   "yahoo": "ONEPOINT.NS"
+  },
+  {
+   "local": "OPTIEMUS",
+   "yahoo": "OPTIEMUS.NS"
+  },
+  {
+   "local": "PACEDIGITK",
+   "yahoo": "PACEDIGITK.NS"
+  },
+  {
+   "local": "PARACABLES",
+   "yahoo": "PARACABLES.NS"
+  },
+  {
+   "local": "PARAGMILK",
+   "yahoo": "PARAGMILK.NS"
+  },
+  {
+   "local": "POCL",
+   "yahoo": "POCL.NS"
+  },
+  {
+   "local": "PROTEAN",
+   "yahoo": "PROTEAN.NS"
+  },
+  {
+   "local": "QUADFUTURE",
+   "yahoo": "QUADFUTURE.NS"
+  },
+  {
+   "local": "RATNAVEER",
+   "yahoo": "RATNAVEER.NS"
+  },
+  {
+   "local": "RAYMOND",
+   "yahoo": "RAYMOND.NS"
+  },
+  {
+   "local": "RAYMONDREL",
+   "yahoo": "RAYMONDREL.NS"
+  },
+  {
+   "local": "RENTOMOJO",
+   "yahoo": "RENTOMOJO.NS"
+  },
+  {
+   "local": "ROLEXRINGS",
+   "yahoo": "ROLEXRINGS.NS"
+  },
+  {
+   "local": "ROSSTECH",
+   "yahoo": "ROSSTECH.NS"
+  },
+  {
+   "local": "RPEL",
+   "yahoo": "RPEL.NS"
+  },
+  {
+   "local": "RPTECH",
+   "yahoo": "RPTECH.NS"
+  },
+  {
+   "local": "SAMBHV",
+   "yahoo": "SAMBHV.NS"
+  },
+  {
+   "local": "SANGHVIMOV",
+   "yahoo": "SANGHVIMOV.NS"
+  },
+  {
+   "local": "SBC",
+   "yahoo": "SBC.NS"
+  },
+  {
+   "local": "SBCL",
+   "yahoo": "SBCL.NS"
+  },
+  {
+   "local": "SBIFUNDS",
+   "yahoo": "SBIFUNDS.NS"
+  },
+  {
+   "local": "SETL",
+   "yahoo": "SETL.NS"
+  },
+  {
+   "local": "SGFIN",
+   "yahoo": "SGFIN.NS"
+  },
+  {
+   "local": "SHANKESH",
+   "yahoo": "SHANKESH.NS"
+  },
+  {
+   "local": "SHIPROCKET",
+   "yahoo": "SHIPROCKET.NS"
+  },
+  {
+   "local": "SHRINGARMS",
+   "yahoo": "SHRINGARMS.NS"
+  },
+  {
+   "local": "SKYWAYS",
+   "yahoo": "SKYWAYS.NS"
+  },
+  {
+   "local": "SMCGLOBAL",
+   "yahoo": "SMCGLOBAL.NS"
+  },
+  {
+   "local": "SMSPHARMA",
+   "yahoo": "SMSPHARMA.NS"
+  },
+  {
+   "local": "SOLARA",
+   "yahoo": "SOLARA.NS"
+  },
+  {
+   "local": "SSWL",
+   "yahoo": "SSWL.NS"
+  },
+  {
+   "local": "STEAMHOUSE",
+   "yahoo": "STEAMHOUSE.NS"
+  },
+  {
+   "local": "STLNETWORK",
+   "yahoo": "STLNETWORK.NS"
+  },
+  {
+   "local": "STYLEBAAZA",
+   "yahoo": "STYLEBAAZA.NS"
+  },
+  {
+   "local": "SUBEXLTD",
+   "yahoo": "SUBEXLTD.NS"
+  },
+  {
+   "local": "SUNSHINE",
+   "yahoo": "SUNSHINE.NS"
+  },
+  {
+   "local": "SYMBIOTEC",
+   "yahoo": "SYMBIOTEC.NS"
+  },
+  {
+   "local": "SYNCOMF",
+   "yahoo": "SYNCOMF.NS"
+  },
+  {
+   "local": "TATSILV",
+   "yahoo": "TATSILV.NS"
+  },
+  {
+   "local": "TECHNOCRAF",
+   "yahoo": "TECHNOCRAF.NS"
+  },
+  {
+   "local": "TEMPSENS",
+   "yahoo": "TEMPSENS.NS"
+  },
+  {
+   "local": "TFCILTD",
+   "yahoo": "TFCILTD.NS"
+  },
+  {
+   "local": "TRIVENI",
+   "yahoo": "TRIVENI.NS"
+  },
+  {
+   "local": "UNIVCABLES",
+   "yahoo": "UNIVCABLES.NS"
+  },
+  {
+   "local": "UTTAMSUGAR",
+   "yahoo": "UTTAMSUGAR.NS"
+  },
+  {
+   "local": "VARROC",
+   "yahoo": "VARROC.NS"
+  },
+  {
+   "local": "VENUSPIPES",
+   "yahoo": "VENUSPIPES.NS"
+  },
+  {
+   "local": "VINCOFE",
+   "yahoo": "VINCOFE.NS"
+  },
+  {
+   "local": "VINDHYATEL",
+   "yahoo": "VINDHYATEL.NS"
+  },
+  {
+   "local": "WALCHANNAG",
+   "yahoo": "WALCHANNAG.NS"
+  },
+  {
+   "local": "WHEELS",
+   "yahoo": "WHEELS.NS"
+  },
+  {
+   "local": "WSTCSTPAPR",
+   "yahoo": "WSTCSTPAPR.NS"
+  },
+  {
+   "local": "YATRA",
+   "yahoo": "YATRA.NS"
+  },
+  {
+   "local": "20MICRONS",
+   "yahoo": "20MICRONS.NS"
+  },
+  {
+   "local": "3BBLACKBIO",
+   "yahoo": "3BBLACKBIO.NS"
+  },
+  {
+   "local": "3MINDIA",
+   "yahoo": "3MINDIA.NS"
+  },
+  {
+   "local": "AAATECH",
+   "yahoo": "AAATECH.NS"
+  },
+  {
+   "local": "AAREYDRUGS",
+   "yahoo": "AAREYDRUGS.NS"
+  },
+  {
+   "local": "ACCELYA",
+   "yahoo": "ACCELYA.NS"
+  },
+  {
+   "local": "ACEVECTOR",
+   "yahoo": "ACEVECTOR.NS"
+  },
+  {
+   "local": "ADFFOODS",
+   "yahoo": "ADFFOODS.NS"
+  },
+  {
+   "local": "ADOR",
+   "yahoo": "ADOR.NS"
+  },
+  {
+   "local": "ADROITIND",
+   "yahoo": "ADROITIND.NS"
+  },
+  {
+   "local": "ADSL",
+   "yahoo": "ADSL.NS"
+  },
+  {
+   "local": "ADVAIT",
+   "yahoo": "ADVAIT.NS"
+  },
+  {
+   "local": "ADVANCE",
+   "yahoo": "ADVANCE.NS"
+  },
+  {
+   "local": "ADVENTHTL",
+   "yahoo": "ADVENTHTL.NS"
+  },
+  {
+   "local": "AEROENTER",
+   "yahoo": "AEROENTER.NS"
+  },
+  {
+   "local": "AGI",
+   "yahoo": "AGI.NS"
+  },
+  {
+   "local": "AGL",
+   "yahoo": "AGL.NS"
+  },
+  {
+   "local": "AHLUCONT",
+   "yahoo": "AHLUCONT.NS"
+  },
+  {
+   "local": "AJAXENGG",
+   "yahoo": "AJAXENGG.NS"
+  },
+  {
+   "local": "AJMERA",
+   "yahoo": "AJMERA.NS"
+  },
+  {
+   "local": "ALEMBICLTD",
+   "yahoo": "ALEMBICLTD.NS"
+  },
+  {
+   "local": "ALGOQUANT",
+   "yahoo": "ALGOQUANT.NS"
+  },
+  {
+   "local": "ALICON",
+   "yahoo": "ALICON.NS"
+  },
+  {
+   "local": "ALLCARGO",
+   "yahoo": "ALLCARGO.NS"
+  },
+  {
+   "local": "ALOKINDS",
+   "yahoo": "ALOKINDS.NS"
+  },
+  {
+   "local": "AMANTA",
+   "yahoo": "AMANTA.NS"
+  },
+  {
+   "local": "AMRUTANJAN",
+   "yahoo": "AMRUTANJAN.NS"
+  },
+  {
+   "local": "ANDHRAPAP",
+   "yahoo": "ANDHRAPAP.NS"
+  },
+  {
+   "local": "ANDHRSUGAR",
+   "yahoo": "ANDHRSUGAR.NS"
+  },
+  {
+   "local": "ANUP",
+   "yahoo": "ANUP.NS"
+  },
+  {
+   "local": "AONESTEELS",
+   "yahoo": "AONESTEELS.NS"
+  },
+  {
+   "local": "APCOTEXIND",
+   "yahoo": "APCOTEXIND.NS"
+  },
+  {
+   "local": "APEX",
+   "yahoo": "APEX.NS"
+  },
+  {
+   "local": "APOLLOPIPE",
+   "yahoo": "APOLLOPIPE.NS"
+  },
+  {
+   "local": "ARDEE",
+   "yahoo": "ARDEE.NS"
+  },
+  {
+   "local": "ARHAM",
+   "yahoo": "ARHAM.NS"
+  },
+  {
+   "local": "ARIHANTCAP",
+   "yahoo": "ARIHANTCAP.NS"
+  },
+  {
+   "local": "ARKADE",
+   "yahoo": "ARKADE.NS"
+  },
+  {
+   "local": "ARMANFIN",
+   "yahoo": "ARMANFIN.NS"
+  },
+  {
+   "local": "ARMEE",
+   "yahoo": "ARMEE.NS"
+  },
+  {
+   "local": "ARROWGREEN",
+   "yahoo": "ARROWGREEN.NS"
+  },
+  {
+   "local": "ARSSBL",
+   "yahoo": "ARSSBL.NS"
+  },
+  {
+   "local": "ARTEMISMED",
+   "yahoo": "ARTEMISMED.NS"
+  },
+  {
+   "local": "ARVSMART",
+   "yahoo": "ARVSMART.NS"
+  },
+  {
+   "local": "ASALCBR",
+   "yahoo": "ASALCBR.NS"
+  },
+  {
+   "local": "ASHIANA",
+   "yahoo": "ASHIANA.NS"
+  },
+  {
+   "local": "ASHIKAG",
+   "yahoo": "ASHIKAG.NS"
+  },
+  {
+   "local": "ASIANENE",
+   "yahoo": "ASIANENE.NS"
+  },
+  {
+   "local": "ASIANTILES",
+   "yahoo": "ASIANTILES.NS"
+  },
+  {
+   "local": "ASKAUTOLTD",
+   "yahoo": "ASKAUTOLTD.NS"
+  },
+  {
+   "local": "ASTEC",
+   "yahoo": "ASTEC.NS"
+  },
+  {
+   "local": "ASTRAZEN",
+   "yahoo": "ASTRAZEN.NS"
+  },
+  {
+   "local": "ATALREAL",
+   "yahoo": "ATALREAL.NS"
+  },
+  {
+   "local": "ATOMBERG",
+   "yahoo": "ATOMBERG.NS"
+  },
+  {
+   "local": "ATULAUTO",
+   "yahoo": "ATULAUTO.NS"
+  },
+  {
+   "local": "AURUM",
+   "yahoo": "AURUM.NS"
+  },
+  {
+   "local": "AUTOAXLES",
+   "yahoo": "AUTOAXLES.NS"
+  },
+  {
+   "local": "AVADHSUGAR",
+   "yahoo": "AVADHSUGAR.NS"
+  },
+  {
+   "local": "AVTNPL",
+   "yahoo": "AVTNPL.NS"
+  },
+  {
+   "local": "AWFIS",
+   "yahoo": "AWFIS.NS"
+  },
+  {
+   "local": "AWHCL",
+   "yahoo": "AWHCL.NS"
+  },
+  {
+   "local": "AYE",
+   "yahoo": "AYE.NS"
+  },
+  {
+   "local": "AYMSYNTEX",
+   "yahoo": "AYMSYNTEX.NS"
+  },
+  {
+   "local": "BAHETI",
+   "yahoo": "BAHETI.NS"
+  },
+  {
+   "local": "BAJAJELEC",
+   "yahoo": "BAJAJELEC.NS"
+  },
+  {
+   "local": "BAJAJHCARE",
+   "yahoo": "BAJAJHCARE.NS"
+  },
+  {
+   "local": "BAJAJNIV",
+   "yahoo": "BAJAJNIV.NS"
+  },
+  {
+   "local": "BAJEL",
+   "yahoo": "BAJEL.NS"
+  },
+  {
+   "local": "BALMLAWRIE",
+   "yahoo": "BALMLAWRIE.NS"
+  },
+  {
+   "local": "BANSALWIRE",
+   "yahoo": "BANSALWIRE.NS"
+  },
+  {
+   "local": "BASF",
+   "yahoo": "BASF.NS"
+  },
+  {
+   "local": "BAYERCROP",
+   "yahoo": "BAYERCROP.NS"
+  },
+  {
+   "local": "BBL",
+   "yahoo": "BBL.NS"
+  },
+  {
+   "local": "BBTC",
+   "yahoo": "BBTC.NS"
+  },
+  {
+   "local": "BCG",
+   "yahoo": "BCG.NS"
+  },
+  {
+   "local": "BCSSL",
+   "yahoo": "BCSSL.NS"
+  },
+  {
+   "local": "BEPL",
+   "yahoo": "BEPL.NS"
+  },
+  {
+   "local": "BETA",
+   "yahoo": "BETA.NS"
+  },
+  {
+   "local": "BFUTILITIE",
+   "yahoo": "BFUTILITIE.NS"
+  },
+  {
+   "local": "BGRENERGY",
+   "yahoo": "BGRENERGY.NS"
+  },
+  {
+   "local": "BHAGCHEM",
+   "yahoo": "BHAGCHEM.NS"
+  },
+  {
+   "local": "BHAGERIA",
+   "yahoo": "BHAGERIA.NS"
+  },
+  {
+   "local": "BHARATRAS",
+   "yahoo": "BHARATRAS.NS"
+  },
+  {
+   "local": "BHARATSE",
+   "yahoo": "BHARATSE.NS"
+  },
+  {
+   "local": "BHARATWIRE",
+   "yahoo": "BHARATWIRE.NS"
+  },
+  {
+   "local": "BIKAJI",
+   "yahoo": "BIKAJI.NS"
+  },
+  {
+   "local": "BLISSGVS",
+   "yahoo": "BLISSGVS.NS"
+  },
+  {
+   "local": "BLKASHYAP",
+   "yahoo": "BLKASHYAP.NS"
+  },
+  {
+   "local": "BLSE",
+   "yahoo": "BLSE.NS"
+  },
+  {
+   "local": "BLSPOLY",
+   "yahoo": "BLSPOLY.NS"
+  },
+  {
+   "local": "BLUECLOUDS",
+   "yahoo": "BLUECLOUDS.NS"
+  },
+  {
+   "local": "BLUEDART",
+   "yahoo": "BLUEDART.NS"
+  },
+  {
+   "local": "BLUSPRING",
+   "yahoo": "BLUSPRING.NS"
+  },
+  {
+   "local": "BODALCHEM",
+   "yahoo": "BODALCHEM.NS"
+  },
+  {
+   "local": "BOMDYEING",
+   "yahoo": "BOMDYEING.NS"
+  },
+  {
+   "local": "BONDADA",
+   "yahoo": "BONDADA.NS"
+  },
+  {
+   "local": "BONFIG",
+   "yahoo": "BONFIG.NS"
+  },
+  {
+   "local": "BOROLTD",
+   "yahoo": "BOROLTD.NS"
+  },
+  {
+   "local": "BOSCH_HCIL",
+   "yahoo": "BOSCH-HCIL.NS"
+  },
+  {
+   "local": "BPLPHARMA",
+   "yahoo": "BPLPHARMA.NS"
+  },
+  {
+   "local": "BUILDPRO",
+   "yahoo": "BUILDPRO.NS"
+  },
+  {
+   "local": "CAMLINFINE",
+   "yahoo": "CAMLINFINE.NS"
+  },
+  {
+   "local": "CANTABIL",
+   "yahoo": "CANTABIL.NS"
+  },
+  {
+   "local": "CAPACITE",
+   "yahoo": "CAPACITE.NS"
+  },
+  {
+   "local": "CARERATING",
+   "yahoo": "CARERATING.NS"
+  },
+  {
+   "local": "CARRARO",
+   "yahoo": "CARRARO.NS"
+  },
+  {
+   "local": "CARYSIL",
+   "yahoo": "CARYSIL.NS"
+  },
+  {
+   "local": "CEINSYS",
+   "yahoo": "CEINSYS.NS"
+  },
+  {
+   "local": "CENTENKA",
+   "yahoo": "CENTENKA.NS"
+  },
+  {
+   "local": "CENTRUM",
+   "yahoo": "CENTRUM.NS"
+  },
+  {
+   "local": "CENTURYPLY",
+   "yahoo": "CENTURYPLY.NS"
+  },
+  {
+   "local": "CHEMPLASTS",
+   "yahoo": "CHEMPLASTS.NS"
+  },
+  {
+   "local": "CLSEL",
+   "yahoo": "CLSEL.NS"
+  },
+  {
+   "local": "CNL",
+   "yahoo": "CNL.NS"
+  },
+  {
+   "local": "COCKERILL",
+   "yahoo": "COCKERILL.NS"
+  },
+  {
+   "local": "COFFEEDAY",
+   "yahoo": "COFFEEDAY.NS"
+  },
+  {
+   "local": "COMSYN",
+   "yahoo": "COMSYN.NS"
+  },
+  {
+   "local": "CONTROLPR",
+   "yahoo": "CONTROLPR.NS"
+  },
+  {
+   "local": "CORDELIA",
+   "yahoo": "CORDELIA.NS"
+  },
+  {
+   "local": "CORONA",
+   "yahoo": "CORONA.NS"
+  },
+  {
+   "local": "COSMOFIRST",
+   "yahoo": "COSMOFIRST.NS"
+  },
+  {
+   "local": "CRIZAC",
+   "yahoo": "CRIZAC.NS"
+  },
+  {
+   "local": "CRYSTALCP",
+   "yahoo": "CRYSTALCP.NS"
+  },
+  {
+   "local": "CSM",
+   "yahoo": "CSM.NS"
+  },
+  {
+   "local": "CUBEXTUB",
+   "yahoo": "CUBEXTUB.NS"
+  },
+  {
+   "local": "DAMCAPITAL",
+   "yahoo": "DAMCAPITAL.NS"
+  },
+  {
+   "local": "DBCORP",
+   "yahoo": "DBCORP.NS"
+  },
+  {
+   "local": "DBOL",
+   "yahoo": "DBOL.NS"
+  },
+  {
+   "local": "DCAL",
+   "yahoo": "DCAL.NS"
+  },
+  {
+   "local": "DCI",
+   "yahoo": "DCI.NS"
+  },
+  {
+   "local": "DCMSHRIRAM",
+   "yahoo": "DCMSHRIRAM.NS"
+  },
+  {
+   "local": "DCMSRIND",
+   "yahoo": "DCMSRIND.NS"
+  },
+  {
+   "local": "DCW",
+   "yahoo": "DCW.NS"
+  },
+  {
+   "local": "DCXINDIA",
+   "yahoo": "DCXINDIA.NS"
+  },
+  {
+   "local": "DDEVPLSTIK",
+   "yahoo": "DDEVPLSTIK.NS"
+  },
+  {
+   "local": "DECNGOLD",
+   "yahoo": "DECNGOLD.NS"
+  },
+  {
+   "local": "DENTA",
+   "yahoo": "DENTA.NS"
+  },
+  {
+   "local": "DHANUKA",
+   "yahoo": "DHANUKA.NS"
+  },
+  {
+   "local": "DIFFNKG",
+   "yahoo": "DIFFNKG.NS"
+  },
+  {
+   "local": "DIGITIDE",
+   "yahoo": "DIGITIDE.NS"
+  },
+  {
+   "local": "DIVGIITTS",
+   "yahoo": "DIVGIITTS.NS"
+  },
+  {
+   "local": "DLINKINDIA",
+   "yahoo": "DLINKINDIA.NS"
+  },
+  {
+   "local": "DMCC",
+   "yahoo": "DMCC.NS"
+  },
+  {
+   "local": "DODLA",
+   "yahoo": "DODLA.NS"
+  },
+  {
+   "local": "DOLLAR",
+   "yahoo": "DOLLAR.NS"
+  },
+  {
+   "local": "DOLPHIN",
+   "yahoo": "DOLPHIN.NS"
+  },
+  {
+   "local": "DPABHUSHAN",
+   "yahoo": "DPABHUSHAN.NS"
+  },
+  {
+   "local": "DREDGECORP",
+   "yahoo": "DREDGECORP.NS"
+  },
+  {
+   "local": "DSSL",
+   "yahoo": "DSSL.NS"
+  },
+  {
+   "local": "DWARKESH",
+   "yahoo": "DWARKESH.NS"
+  },
+  {
+   "local": "DYCL",
+   "yahoo": "DYCL.NS"
+  },
+  {
+   "local": "EASEMYTRIP",
+   "yahoo": "EASEMYTRIP.NS"
+  },
+  {
+   "local": "EDELALTS",
+   "yahoo": "EDELALTS.NS"
+  },
+  {
+   "local": "EFCIL",
+   "yahoo": "EFCIL.NS"
+  },
+  {
+   "local": "EIMCOELECO",
+   "yahoo": "EIMCOELECO.NS"
+  },
+  {
+   "local": "EKC",
+   "yahoo": "EKC.NS"
+  },
+  {
+   "local": "ELANTAS",
+   "yahoo": "ELANTAS.NS"
+  },
+  {
+   "local": "ELEVATE",
+   "yahoo": "ELEVATE.NS"
+  },
+  {
+   "local": "ELITECON",
+   "yahoo": "ELITECON.NS"
+  },
+  {
+   "local": "EMKAY",
+   "yahoo": "EMKAY.NS"
+  },
+  {
+   "local": "EMSLIMITED",
+   "yahoo": "EMSLIMITED.NS"
+  },
+  {
+   "local": "ENCUBE",
+   "yahoo": "ENCUBE.NS"
+  },
+  {
+   "local": "ENNATURE",
+   "yahoo": "ENNATURE.NS"
+  },
+  {
+   "local": "EPACK",
+   "yahoo": "EPACK.NS"
+  },
+  {
+   "local": "EPACKPEB",
+   "yahoo": "EPACKPEB.NS"
+  },
+  {
+   "local": "EPIGRAL",
+   "yahoo": "EPIGRAL.NS"
+  },
+  {
+   "local": "ESABINDIA",
+   "yahoo": "ESABINDIA.NS"
+  },
+  {
+   "local": "ESAFSFB",
+   "yahoo": "ESAFSFB.NS"
+  },
+  {
+   "local": "ETHOSLTD",
+   "yahoo": "ETHOSLTD.NS"
+  },
+  {
+   "local": "EUREKAFORB",
+   "yahoo": "EUREKAFORB.NS"
+  },
+  {
+   "local": "EUROPRATIK",
+   "yahoo": "EUROPRATIK.NS"
+  },
+  {
+   "local": "EVEREADY",
+   "yahoo": "EVEREADY.NS"
+  },
+  {
+   "local": "EVONILE",
+   "yahoo": "EVONILE.NS"
+  },
+  {
+   "local": "EXCELSOFT",
+   "yahoo": "EXCELSOFT.NS"
+  },
+  {
+   "local": "EXICOM",
+   "yahoo": "EXICOM.NS"
+  },
+  {
+   "local": "EXPLEOSOL",
+   "yahoo": "EXPLEOSOL.NS"
+  },
+  {
+   "local": "FAZE3Q",
+   "yahoo": "FAZE3Q.NS"
+  },
+  {
+   "local": "FDC",
+   "yahoo": "FDC.NS"
+  },
+  {
+   "local": "FERMENTA",
+   "yahoo": "FERMENTA.NS"
+  },
+  {
+   "local": "FIBE",
+   "yahoo": "FIBE.NS"
+  },
+  {
+   "local": "FINOPB",
+   "yahoo": "FINOPB.NS"
+  },
+  {
+   "local": "FISCHER",
+   "yahoo": "FISCHER.NS"
+  },
+  {
+   "local": "FLAIR",
+   "yahoo": "FLAIR.NS"
+  },
+  {
+   "local": "FMGOETZE",
+   "yahoo": "FMGOETZE.NS"
+  },
+  {
+   "local": "FOODLINK",
+   "yahoo": "FOODLINK.NS"
+  },
+  {
+   "local": "FOSECOIND",
+   "yahoo": "FOSECOIND.NS"
+  },
+  {
+   "local": "FREDUN",
+   "yahoo": "FREDUN.NS"
+  },
+  {
+   "local": "FRONTSP",
+   "yahoo": "FRONTSP.NS"
+  },
+  {
+   "local": "FUSION",
+   "yahoo": "FUSION.NS"
+  },
+  {
+   "local": "FUSIONCX",
+   "yahoo": "FUSIONCX.NS"
+  },
+  {
+   "local": "GAJA",
+   "yahoo": "GAJA.NS"
+  },
+  {
+   "local": "GALAPREC",
+   "yahoo": "GALAPREC.NS"
+  },
+  {
+   "local": "GALAXYSURF",
+   "yahoo": "GALAXYSURF.NS"
+  },
+  {
+   "local": "GANECOS",
+   "yahoo": "GANECOS.NS"
+  },
+  {
+   "local": "GANESHBE",
+   "yahoo": "GANESHBE.NS"
+  },
+  {
+   "local": "GANESHCP",
+   "yahoo": "GANESHCP.NS"
+  },
+  {
+   "local": "GANESHHOU",
+   "yahoo": "GANESHHOU.NS"
+  },
+  {
+   "local": "GARFIBRES",
+   "yahoo": "GARFIBRES.NS"
+  },
+  {
+   "local": "GARUDA",
+   "yahoo": "GARUDA.NS"
+  },
+  {
+   "local": "GATEWAY",
+   "yahoo": "GATEWAY.NS"
+  },
+  {
+   "local": "GAUDIUMIVF",
+   "yahoo": "GAUDIUMIVF.NS"
+  },
+  {
+   "local": "GAYAPROJ",
+   "yahoo": "GAYAPROJ.NS"
+  },
+  {
+   "local": "GENESYS",
+   "yahoo": "GENESYS.NS"
+  },
+  {
+   "local": "GEOJITFSL",
+   "yahoo": "GEOJITFSL.NS"
+  },
+  {
+   "local": "GERMAN",
+   "yahoo": "GERMAN.NS"
+  },
+  {
+   "local": "GHCL",
+   "yahoo": "GHCL.NS"
+  },
+  {
+   "local": "GHCLTEXTIL",
+   "yahoo": "GHCLTEXTIL.NS"
+  },
+  {
+   "local": "GIPCL",
+   "yahoo": "GIPCL.NS"
+  },
+  {
+   "local": "GKENERGY",
+   "yahoo": "GKENERGY.NS"
+  },
+  {
+   "local": "GKSL",
+   "yahoo": "GKSL.NS"
+  },
+  {
+   "local": "GLOBAL",
+   "yahoo": "GLOBAL.NS"
+  },
+  {
+   "local": "GLOBUSSPR",
+   "yahoo": "GLOBUSSPR.NS"
+  },
+  {
+   "local": "GMBREW",
+   "yahoo": "GMBREW.NS"
+  },
+  {
+   "local": "GNRL",
+   "yahoo": "GNRL.NS"
+  },
+  {
+   "local": "GOCLCORP",
+   "yahoo": "GOCLCORP.NS"
+  },
+  {
+   "local": "GOCOLORS",
+   "yahoo": "GOCOLORS.NS"
+  },
+  {
+   "local": "GODAVARIB",
+   "yahoo": "GODAVARIB.NS"
+  },
+  {
+   "local": "GODIGIT",
+   "yahoo": "GODIGIT.NS"
+  },
+  {
+   "local": "GOPAL",
+   "yahoo": "GOPAL.NS"
+  },
+  {
+   "local": "GPTINFRA",
+   "yahoo": "GPTINFRA.NS"
+  },
+  {
+   "local": "GRAUWEIL",
+   "yahoo": "GRAUWEIL.NS"
+  },
+  {
+   "local": "GREENLAM",
+   "yahoo": "GREENLAM.NS"
+  },
+  {
+   "local": "GREENPANEL",
+   "yahoo": "GREENPANEL.NS"
+  },
+  {
+   "local": "GREENPLY",
+   "yahoo": "GREENPLY.NS"
+  },
+  {
+   "local": "GREENPOWER",
+   "yahoo": "GREENPOWER.NS"
+  },
+  {
+   "local": "GRINFRA",
+   "yahoo": "GRINFRA.NS"
+  },
+  {
+   "local": "GSPLTRANS",
+   "yahoo": "GSPLTRANS.NS"
+  },
+  {
+   "local": "GTLINFRA",
+   "yahoo": "GTLINFRA.NS"
+  },
+  {
+   "local": "GUFICBIO",
+   "yahoo": "GUFICBIO.NS"
+  },
+  {
+   "local": "GUJTHEM",
+   "yahoo": "GUJTHEM.NS"
+  },
+  {
+   "local": "GUJVICTORY",
+   "yahoo": "GUJVICTORY.NS"
+  },
+  {
+   "local": "GULFOILLUB",
+   "yahoo": "GULFOILLUB.NS"
+  },
+  {
+   "local": "GULPOLY",
+   "yahoo": "GULPOLY.NS"
+  },
+  {
+   "local": "GVPIL",
+   "yahoo": "GVPIL.NS"
+  },
+  {
+   "local": "GYFTR",
+   "yahoo": "GYFTR.NS"
+  },
+  {
+   "local": "HALDYNGL",
+   "yahoo": "HALDYNGL.NS"
+  },
+  {
+   "local": "HARIOMPIPE",
+   "yahoo": "HARIOMPIPE.NS"
+  },
+  {
+   "local": "HARSHA",
+   "yahoo": "HARSHA.NS"
+  },
+  {
+   "local": "HATHWAY",
+   "yahoo": "HATHWAY.NS"
+  },
+  {
+   "local": "HATSUN",
+   "yahoo": "HATSUN.NS"
+  },
+  {
+   "local": "HDFIRE",
+   "yahoo": "HDFIRE.NS"
+  },
+  {
+   "local": "HEGRAPHITE",
+   "yahoo": "HEGRAPHITE.NS"
+  },
+  {
+   "local": "HEIDELBERG",
+   "yahoo": "HEIDELBERG.NS"
+  },
+  {
+   "local": "HEMIPROP",
+   "yahoo": "HEMIPROP.NS"
+  },
+  {
+   "local": "HEROMOTORS",
+   "yahoo": "HEROMOTORS.NS"
+  },
+  {
+   "local": "HEXAGON",
+   "yahoo": "HEXAGON.NS"
+  },
+  {
+   "local": "HIKAL",
+   "yahoo": "HIKAL.NS"
+  },
+  {
+   "local": "HILINFRA",
+   "yahoo": "HILINFRA.NS"
+  },
+  {
+   "local": "HIMATSEIDE",
+   "yahoo": "HIMATSEIDE.NS"
+  },
+  {
+   "local": "HINDOILEXP",
+   "yahoo": "HINDOILEXP.NS"
+  },
+  {
+   "local": "HINDWAREAP",
+   "yahoo": "HINDWAREAP.NS"
+  },
+  {
+   "local": "HIRECT",
+   "yahoo": "HIRECT.NS"
+  },
+  {
+   "local": "HITECH",
+   "yahoo": "HITECH.NS"
+  },
+  {
+   "local": "HLEGLAS",
+   "yahoo": "HLEGLAS.NS"
+  },
+  {
+   "local": "HMAAGRO",
+   "yahoo": "HMAAGRO.NS"
+  },
+  {
+   "local": "HNDFDS",
+   "yahoo": "HNDFDS.NS"
+  },
+  {
+   "local": "HPL",
+   "yahoo": "HPL.NS"
+  },
+  {
+   "local": "HTEL",
+   "yahoo": "HTEL.NS"
+  },
+  {
+   "local": "HUHTAMAKI",
+   "yahoo": "HUHTAMAKI.NS"
+  },
+  {
+   "local": "ICICIPRULI",
+   "yahoo": "ICICIPRULI.NS"
+  },
+  {
+   "local": "ICRA",
+   "yahoo": "ICRA.NS"
+  },
+  {
+   "local": "IGARASHI",
+   "yahoo": "IGARASHI.NS"
+  },
+  {
+   "local": "IGLSPIRITS",
+   "yahoo": "IGLSPIRITS.NS"
+  },
+  {
+   "local": "IGPL",
+   "yahoo": "IGPL.NS"
+  },
+  {
+   "local": "IITL",
+   "yahoo": "IITL.NS"
+  },
+  {
+   "local": "IKIO",
+   "yahoo": "IKIO.NS"
+  },
+  {
+   "local": "IMAGICAA",
+   "yahoo": "IMAGICAA.NS"
+  },
+  {
+   "local": "INA",
+   "yahoo": "INA.NS"
+  },
+  {
+   "local": "INCRDFIN",
+   "yahoo": "INCRDFIN.NS"
+  },
+  {
+   "local": "INDIASHLTR",
+   "yahoo": "INDIASHLTR.NS"
+  },
+  {
+   "local": "INDNIPPON",
+   "yahoo": "INDNIPPON.NS"
+  },
+  {
+   "local": "INDOAMIN",
+   "yahoo": "INDOAMIN.NS"
+  },
+  {
+   "local": "INDOBORAX",
+   "yahoo": "INDOBORAX.NS"
+  },
+  {
+   "local": "INDOCO",
+   "yahoo": "INDOCO.NS"
+  },
+  {
+   "local": "INDORAMA",
+   "yahoo": "INDORAMA.NS"
+  },
+  {
+   "local": "INDOSTAR",
+   "yahoo": "INDOSTAR.NS"
+  },
+  {
+   "local": "INDOTECH",
+   "yahoo": "INDOTECH.NS"
+  },
+  {
+   "local": "INDOTHAI",
+   "yahoo": "INDOTHAI.NS"
+  },
+  {
+   "local": "INDRAMEDCO",
+   "yahoo": "INDRAMEDCO.NS"
+  },
+  {
+   "local": "INFOBEAN",
+   "yahoo": "INFOBEAN.NS"
+  },
+  {
+   "local": "INGERRAND",
+   "yahoo": "INGERRAND.NS"
+  },
+  {
+   "local": "INNOVACAP",
+   "yahoo": "INNOVACAP.NS"
+  },
+  {
+   "local": "INTEGRIS",
+   "yahoo": "INTEGRIS.NS"
+  },
+  {
+   "local": "INTERARCH",
+   "yahoo": "INTERARCH.NS"
+  },
+  {
+   "local": "IPL",
+   "yahoo": "IPL.NS"
+  },
+  {
+   "local": "IRISDOREME",
+   "yahoo": "IRISDOREME.NS"
+  },
+  {
+   "local": "ISGEC",
+   "yahoo": "ISGEC.NS"
+  },
+  {
+   "local": "ITDC",
+   "yahoo": "ITDC.NS"
+  },
+  {
+   "local": "IVALUE",
+   "yahoo": "IVALUE.NS"
+  },
+  {
+   "local": "IZMO",
+   "yahoo": "IZMO.NS"
+  },
+  {
+   "local": "JAGRAN",
+   "yahoo": "JAGRAN.NS"
+  },
+  {
+   "local": "JAGSNPHARM",
+   "yahoo": "JAGSNPHARM.NS"
+  },
+  {
+   "local": "JAICORPLTD",
+   "yahoo": "JAICORPLTD.NS"
+  },
+  {
+   "local": "JARO",
+   "yahoo": "JARO.NS"
+  },
+  {
+   "local": "JASH",
+   "yahoo": "JASH.NS"
+  },
+  {
+   "local": "JAYBARMARU",
+   "yahoo": "JAYBARMARU.NS"
+  },
+  {
+   "local": "JAYKAY",
+   "yahoo": "JAYKAY.NS"
+  },
+  {
+   "local": "JINDALPOLY",
+   "yahoo": "JINDALPOLY.NS"
+  },
+  {
+   "local": "JINDRILL",
+   "yahoo": "JINDRILL.NS"
+  },
+  {
+   "local": "JINDWORLD",
+   "yahoo": "JINDWORLD.NS"
+  },
+  {
+   "local": "JISLJALEQS",
+   "yahoo": "JISLJALEQS.NS"
+  },
+  {
+   "local": "JKIL",
+   "yahoo": "JKIL.NS"
+  },
+  {
+   "local": "JKLAKSHMI",
+   "yahoo": "JKLAKSHMI.NS"
+  },
+  {
+   "local": "JKSHAH",
+   "yahoo": "JKSHAH.NS"
+  },
+  {
+   "local": "JLHL",
+   "yahoo": "JLHL.NS"
+  },
+  {
+   "local": "JNKINDIA",
+   "yahoo": "JNKINDIA.NS"
+  },
+  {
+   "local": "JNPR",
+   "yahoo": "JNPR.NS"
+  },
+  {
+   "local": "JPL",
+   "yahoo": "JPL.NS"
+  },
+  {
+   "local": "JSIPL",
+   "yahoo": "JSIPL.NS"
+  },
+  {
+   "local": "JSWDULUX",
+   "yahoo": "JSWDULUX.NS"
+  },
+  {
+   "local": "JSWHL",
+   "yahoo": "JSWHL.NS"
+  },
+  {
+   "local": "JUNIPER",
+   "yahoo": "JUNIPER.NS"
+  },
+  {
+   "local": "JYOTISTRUC",
+   "yahoo": "JYOTISTRUC.NS"
+  },
+  {
+   "local": "KABRAEXTRU",
+   "yahoo": "KABRAEXTRU.NS"
+  },
+  {
+   "local": "KALAMANDIR",
+   "yahoo": "KALAMANDIR.NS"
+  },
+  {
+   "local": "KAMDHENU",
+   "yahoo": "KAMDHENU.NS"
+  },
+  {
+   "local": "KAPSTON",
+   "yahoo": "KAPSTON.NS"
+  },
+  {
+   "local": "KCP",
+   "yahoo": "KCP.NS"
+  },
+  {
+   "local": "KECL",
+   "yahoo": "KECL.NS"
+  },
+  {
+   "local": "KELLTONTEC",
+   "yahoo": "KELLTONTEC.NS"
+  },
+  {
+   "local": "KENNAMET",
+   "yahoo": "KENNAMET.NS"
+  },
+  {
+   "local": "KESORAMIND",
+   "yahoo": "KESORAMIND.NS"
+  },
+  {
+   "local": "KHAZANCHI",
+   "yahoo": "KHAZANCHI.NS"
+  },
+  {
+   "local": "KINGFA",
+   "yahoo": "KINGFA.NS"
+  },
+  {
+   "local": "KIOCL",
+   "yahoo": "KIOCL.NS"
+  },
+  {
+   "local": "KIRLFER",
+   "yahoo": "KIRLFER.NS"
+  },
+  {
+   "local": "KIRLOSIND",
+   "yahoo": "KIRLOSIND.NS"
+  },
+  {
+   "local": "KKCL",
+   "yahoo": "KKCL.NS"
+  },
+  {
+   "local": "KLBRENG_B",
+   "yahoo": "KLBRENG-B.NS"
+  },
+  {
+   "local": "KMCSHIL",
+   "yahoo": "KMCSHIL.NS"
+  },
+  {
+   "local": "KNACK",
+   "yahoo": "KNACK.NS"
+  },
+  {
+   "local": "KOLTEPATIL",
+   "yahoo": "KOLTEPATIL.NS"
+  },
+  {
+   "local": "KOVAI",
+   "yahoo": "KOVAI.NS"
+  },
+  {
+   "local": "KPEL",
+   "yahoo": "KPEL.NS"
+  },
+  {
+   "local": "KRSNAA",
+   "yahoo": "KRSNAA.NS"
+  },
+  {
+   "local": "KSL",
+   "yahoo": "KSL.NS"
+  },
+  {
+   "local": "KUSUMGAR",
+   "yahoo": "KUSUMGAR.NS"
+  },
+  {
+   "local": "LALBABA",
+   "yahoo": "LALBABA.NS"
+  },
+  {
+   "local": "LANDMARK",
+   "yahoo": "LANDMARK.NS"
+  },
+  {
+   "local": "LAOPALA",
+   "yahoo": "LAOPALA.NS"
+  },
+  {
+   "local": "LASERPOWER",
+   "yahoo": "LASERPOWER.NS"
+  },
+  {
+   "local": "LAXMIDENTL",
+   "yahoo": "LAXMIDENTL.NS"
+  },
+  {
+   "local": "LCCPROJECT",
+   "yahoo": "LCCPROJECT.NS"
+  },
+  {
+   "local": "LGBBROSLTD",
+   "yahoo": "LGBBROSLTD.NS"
+  },
+  {
+   "local": "LINCOLN",
+   "yahoo": "LINCOLN.NS"
+  },
+  {
+   "local": "LMW",
+   "yahoo": "LMW.NS"
+  },
+  {
+   "local": "LOKESHMACH",
+   "yahoo": "LOKESHMACH.NS"
+  },
+  {
+   "local": "LUXIND",
+   "yahoo": "LUXIND.NS"
+  },
+  {
+   "local": "MAGADSUGAR",
+   "yahoo": "MAGADSUGAR.NS"
+  },
+  {
+   "local": "MAHACOAL",
+   "yahoo": "MAHACOAL.NS"
+  },
+  {
+   "local": "MAHLIFE",
+   "yahoo": "MAHLIFE.NS"
+  },
+  {
+   "local": "MAHLOG",
+   "yahoo": "MAHLOG.NS"
+  },
+  {
+   "local": "MAHSCOOTER",
+   "yahoo": "MAHSCOOTER.NS"
+  },
+  {
+   "local": "MAITHANALL",
+   "yahoo": "MAITHANALL.NS"
+  },
+  {
+   "local": "MAMATA",
+   "yahoo": "MAMATA.NS"
+  },
+  {
+   "local": "MANAKCOAT",
+   "yahoo": "MANAKCOAT.NS"
+  },
+  {
+   "local": "MANALIPETC",
+   "yahoo": "MANALIPETC.NS"
+  },
+  {
+   "local": "MANBA",
+   "yahoo": "MANBA.NS"
+  },
+  {
+   "local": "MANCREDIT",
+   "yahoo": "MANCREDIT.NS"
+  },
+  {
+   "local": "MANGLMCEM",
+   "yahoo": "MANGLMCEM.NS"
+  },
+  {
+   "local": "MANIKA",
+   "yahoo": "MANIKA.NS"
+  },
+  {
+   "local": "MANINFRA",
+   "yahoo": "MANINFRA.NS"
+  },
+  {
+   "local": "MANOMAY",
+   "yahoo": "MANOMAY.NS"
+  },
+  {
+   "local": "MARATHON",
+   "yahoo": "MARATHON.NS"
+  },
+  {
+   "local": "MARKOLINES",
+   "yahoo": "MARKOLINES.NS"
+  },
+  {
+   "local": "MASFIN",
+   "yahoo": "MASFIN.NS"
+  },
+  {
+   "local": "MASTERTR",
+   "yahoo": "MASTERTR.NS"
+  },
+  {
+   "local": "MATANGI",
+   "yahoo": "MATANGI.NS"
+  },
+  {
+   "local": "MAWANASUG",
+   "yahoo": "MAWANASUG.NS"
+  },
+  {
+   "local": "MAXESTATES",
+   "yahoo": "MAXESTATES.NS"
+  },
+  {
+   "local": "MAYURUNIQ",
+   "yahoo": "MAYURUNIQ.NS"
+  },
+  {
+   "local": "MBEL",
+   "yahoo": "MBEL.NS"
+  },
+  {
+   "local": "MCLEODRUSS",
+   "yahoo": "MCLEODRUSS.NS"
+  },
+  {
+   "local": "MCLOUD",
+   "yahoo": "MCLOUD.NS"
+  },
+  {
+   "local": "MEDIASSIST",
+   "yahoo": "MEDIASSIST.NS"
+  },
+  {
+   "local": "MEHTAHITEC",
+   "yahoo": "MEHTAHITEC.NS"
+  },
+  {
+   "local": "MENONBE",
+   "yahoo": "MENONBE.NS"
+  },
+  {
+   "local": "METROBRAND",
+   "yahoo": "METROBRAND.NS"
+  },
+  {
+   "local": "MHRIL",
+   "yahoo": "MHRIL.NS"
+  },
+  {
+   "local": "MICEL",
+   "yahoo": "MICEL.NS"
+  },
+  {
+   "local": "MIDWESTLTD",
+   "yahoo": "MIDWESTLTD.NS"
+  },
+  {
+   "local": "MIIL",
+   "yahoo": "MIIL.NS"
+  },
+  {
+   "local": "MILEGEARS",
+   "yahoo": "MILEGEARS.NS"
+  },
+  {
+   "local": "MKJEWELS",
+   "yahoo": "MKJEWELS.NS"
+  },
+  {
+   "local": "MMFL",
+   "yahoo": "MMFL.NS"
+  },
+  {
+   "local": "MMP",
+   "yahoo": "MMP.NS"
+  },
+  {
+   "local": "MODIS",
+   "yahoo": "MODIS.NS"
+  },
+  {
+   "local": "MODISONLTD",
+   "yahoo": "MODISONLTD.NS"
+  },
+  {
+   "local": "MOL",
+   "yahoo": "MOL.NS"
+  },
+  {
+   "local": "MOLDTKPAC",
+   "yahoo": "MOLDTKPAC.NS"
+  },
+  {
+   "local": "MONARCH",
+   "yahoo": "MONARCH.NS"
+  },
+  {
+   "local": "MONEYVIEW",
+   "yahoo": "MONEYVIEW.NS"
+  },
+  {
+   "local": "MONOMARK",
+   "yahoo": "MONOMARK.NS"
+  },
+  {
+   "local": "MPSLTD",
+   "yahoo": "MPSLTD.NS"
+  },
+  {
+   "local": "MSPL",
+   "yahoo": "MSPL.NS"
+  },
+  {
+   "local": "MTNL",
+   "yahoo": "MTNL.NS"
+  },
+  {
+   "local": "MUKANDLTD",
+   "yahoo": "MUKANDLTD.NS"
+  },
+  {
+   "local": "MUNJALAU",
+   "yahoo": "MUNJALAU.NS"
+  },
+  {
+   "local": "MUTHOOTMF",
+   "yahoo": "MUTHOOTMF.NS"
+  },
+  {
+   "local": "MVGJL",
+   "yahoo": "MVGJL.NS"
+  },
+  {
+   "local": "MWL",
+   "yahoo": "MWL.NS"
+  },
+  {
+   "local": "NACLIND",
+   "yahoo": "NACLIND.NS"
+  },
+  {
+   "local": "NATCO_RE",
+   "yahoo": "NATCO-RE.NS"
+  },
+  {
+   "local": "NAVKARCORP",
+   "yahoo": "NAVKARCORP.NS"
+  },
+  {
+   "local": "NAVNETEDUL",
+   "yahoo": "NAVNETEDUL.NS"
+  },
+  {
+   "local": "NELCAST",
+   "yahoo": "NELCAST.NS"
+  },
+  {
+   "local": "NELCO",
+   "yahoo": "NELCO.NS"
+  },
+  {
+   "local": "NESCO",
+   "yahoo": "NESCO.NS"
+  },
+  {
+   "local": "NGLFINE",
+   "yahoo": "NGLFINE.NS"
+  },
+  {
+   "local": "NIBE",
+   "yahoo": "NIBE.NS"
+  },
+  {
+   "local": "NIITLTD",
+   "yahoo": "NIITLTD.NS"
+  },
+  {
+   "local": "NIITMTS",
+   "yahoo": "NIITMTS.NS"
+  },
+  {
+   "local": "NILKAMAL",
+   "yahoo": "NILKAMAL.NS"
+  },
+  {
+   "local": "NITCO",
+   "yahoo": "NITCO.NS"
+  },
+  {
+   "local": "NITINSPIN",
+   "yahoo": "NITINSPIN.NS"
+  },
+  {
+   "local": "NITYAS",
+   "yahoo": "NITYAS.NS"
+  },
+  {
+   "local": "NOCIL",
+   "yahoo": "NOCIL.NS"
+  },
+  {
+   "local": "NOVARTIND",
+   "yahoo": "NOVARTIND.NS"
+  },
+  {
+   "local": "NPST",
+   "yahoo": "NPST.NS"
+  },
+  {
+   "local": "NRAIL",
+   "yahoo": "NRAIL.NS"
+  },
+  {
+   "local": "NRL",
+   "yahoo": "NRL.NS"
+  },
+  {
+   "local": "OAL",
+   "yahoo": "OAL.NS"
+  },
+  {
+   "local": "OCCLLTD",
+   "yahoo": "OCCLLTD.NS"
+  },
+  {
+   "local": "OLAELEC_RE",
+   "yahoo": "OLAELEC-RE.NS"
+  },
+  {
+   "local": "OLIL",
+   "yahoo": "OLIL.NS"
+  },
+  {
+   "local": "OMAXAUTO",
+   "yahoo": "OMAXAUTO.NS"
+  },
+  {
+   "local": "OMAXE",
+   "yahoo": "OMAXE.NS"
+  },
+  {
+   "local": "OMPOWER",
+   "yahoo": "OMPOWER.NS"
+  },
+  {
+   "local": "ONIXSOLAR",
+   "yahoo": "ONIXSOLAR.NS"
+  },
+  {
+   "local": "ONWARDTEC",
+   "yahoo": "ONWARDTEC.NS"
+  },
+  {
+   "local": "ORCHPHARMA",
+   "yahoo": "ORCHPHARMA.NS"
+  },
+  {
+   "local": "ORICONENT",
+   "yahoo": "ORICONENT.NS"
+  },
+  {
+   "local": "ORIENTCABL",
+   "yahoo": "ORIENTCABL.NS"
+  },
+  {
+   "local": "ORIENTCEM",
+   "yahoo": "ORIENTCEM.NS"
+  },
+  {
+   "local": "ORIENTELEC",
+   "yahoo": "ORIENTELEC.NS"
+  },
+  {
+   "local": "ORIENTHOT",
+   "yahoo": "ORIENTHOT.NS"
+  },
+  {
+   "local": "ORIENTTECH",
+   "yahoo": "ORIENTTECH.NS"
+  },
+  {
+   "local": "ORISSAMINE",
+   "yahoo": "ORISSAMINE.NS"
+  },
+  {
+   "local": "ORKLAINDIA",
+   "yahoo": "ORKLAINDIA.NS"
+  },
+  {
+   "local": "PANACEABIO",
+   "yahoo": "PANACEABIO.NS"
+  },
+  {
+   "local": "PANAMAPET",
+   "yahoo": "PANAMAPET.NS"
+  },
+  {
+   "local": "PANORAMA",
+   "yahoo": "PANORAMA.NS"
+  },
+  {
+   "local": "PARASHLTH",
+   "yahoo": "PARASHLTH.NS"
+  },
+  {
+   "local": "PARKHOTELS",
+   "yahoo": "PARKHOTELS.NS"
+  },
+  {
+   "local": "PASHUPATI",
+   "yahoo": "PASHUPATI.NS"
+  },
+  {
+   "local": "PASUPTAC",
+   "yahoo": "PASUPTAC.NS"
+  },
+  {
+   "local": "PATELENG",
+   "yahoo": "PATELENG.NS"
+  },
+  {
+   "local": "PATELRMART",
+   "yahoo": "PATELRMART.NS"
+  },
+  {
+   "local": "PAUSHAKLTD",
+   "yahoo": "PAUSHAKLTD.NS"
+  },
+  {
+   "local": "PDMJEPAPER",
+   "yahoo": "PDMJEPAPER.NS"
+  },
+  {
+   "local": "PENIND",
+   "yahoo": "PENIND.NS"
+  },
+  {
+   "local": "PERMAGN",
+   "yahoo": "PERMAGN.NS"
+  },
+  {
+   "local": "PERNIASPOP",
+   "yahoo": "PERNIASPOP.NS"
+  },
+  {
+   "local": "PFS",
+   "yahoo": "PFS.NS"
+  },
+  {
+   "local": "PGHH",
+   "yahoo": "PGHH.NS"
+  },
+  {
+   "local": "PITTIENG",
+   "yahoo": "PITTIENG.NS"
+  },
+  {
+   "local": "PIXTRANS",
+   "yahoo": "PIXTRANS.NS"
+  },
+  {
+   "local": "PNBGILTS",
+   "yahoo": "PNBGILTS.NS"
+  },
+  {
+   "local": "PNGSREVA",
+   "yahoo": "PNGSREVA.NS"
+  },
+  {
+   "local": "POKARNA",
+   "yahoo": "POKARNA.NS"
+  },
+  {
+   "local": "POLYPLEX",
+   "yahoo": "POLYPLEX.NS"
+  },
+  {
+   "local": "PONNIERODE",
+   "yahoo": "PONNIERODE.NS"
+  },
+  {
+   "local": "PRABHA",
+   "yahoo": "PRABHA.NS"
+  },
+  {
+   "local": "PRAKASH",
+   "yahoo": "PRAKASH.NS"
+  },
+  {
+   "local": "PRANAV",
+   "yahoo": "PRANAV.NS"
+  },
+  {
+   "local": "PRASOLCHEM",
+   "yahoo": "PRASOLCHEM.NS"
+  },
+  {
+   "local": "PRECAM",
+   "yahoo": "PRECAM.NS"
+  },
+  {
+   "local": "PREMEXPLN",
+   "yahoo": "PREMEXPLN.NS"
+  },
+  {
+   "local": "PREMIERPOL",
+   "yahoo": "PREMIERPOL.NS"
+  },
+  {
+   "local": "PRINCEPIPE",
+   "yahoo": "PRINCEPIPE.NS"
+  },
+  {
+   "local": "PRIORITY",
+   "yahoo": "PRIORITY.NS"
+  },
+  {
+   "local": "PRISMOYO",
+   "yahoo": "PRISMOYO.NS"
+  },
+  {
+   "local": "PROSTARM",
+   "yahoo": "PROSTARM.NS"
+  },
+  {
+   "local": "PRSMJOHNSN",
+   "yahoo": "PRSMJOHNSN.NS"
+  },
+  {
+   "local": "PRUDENT",
+   "yahoo": "PRUDENT.NS"
+  },
+  {
+   "local": "PSB",
+   "yahoo": "PSB.NS"
+  },
+  {
+   "local": "PSPPROJECT",
+   "yahoo": "PSPPROJECT.NS"
+  },
+  {
+   "local": "PVP",
+   "yahoo": "PVP.NS"
+  },
+  {
+   "local": "QUICKHEAL",
+   "yahoo": "QUICKHEAL.NS"
+  },
+  {
+   "local": "RACLGEAR",
+   "yahoo": "RACLGEAR.NS"
+  },
+  {
+   "local": "RAJOOENG",
+   "yahoo": "RAJOOENG.NS"
+  },
+  {
+   "local": "RAJRATAN",
+   "yahoo": "RAJRATAN.NS"
+  },
+  {
+   "local": "RAMBHAJO",
+   "yahoo": "RAMBHAJO.NS"
+  },
+  {
+   "local": "RAMCOIND",
+   "yahoo": "RAMCOIND.NS"
+  },
+  {
+   "local": "RAMCOSYS",
+   "yahoo": "RAMCOSYS.NS"
+  },
+  {
+   "local": "RAMKY",
+   "yahoo": "RAMKY.NS"
+  },
+  {
+   "local": "RAMRAT",
+   "yahoo": "RAMRAT.NS"
+  },
+  {
+   "local": "RANEHOLDIN",
+   "yahoo": "RANEHOLDIN.NS"
+  },
+  {
+   "local": "RBZJEWEL",
+   "yahoo": "RBZJEWEL.NS"
+  },
+  {
+   "local": "REDTAPE",
+   "yahoo": "REDTAPE.NS"
+  },
+  {
+   "local": "REGAAL",
+   "yahoo": "REGAAL.NS"
+  },
+  {
+   "local": "RELTD",
+   "yahoo": "RELTD.NS"
+  },
+  {
+   "local": "REMSONSIND",
+   "yahoo": "REMSONSIND.NS"
+  },
+  {
+   "local": "REPCOHOME",
+   "yahoo": "REPCOHOME.NS"
+  },
+  {
+   "local": "RGL",
+   "yahoo": "RGL.NS"
+  },
+  {
+   "local": "RHETAN",
+   "yahoo": "RHETAN.NS"
+  },
+  {
+   "local": "RICOAUTO",
+   "yahoo": "RICOAUTO.NS"
+  },
+  {
+   "local": "RIIL",
+   "yahoo": "RIIL.NS"
+  },
+  {
+   "local": "RIR",
+   "yahoo": "RIR.NS"
+  },
+  {
+   "local": "RISHABH",
+   "yahoo": "RISHABH.NS"
+  },
+  {
+   "local": "RML",
+   "yahoo": "RML.NS"
+  },
+  {
+   "local": "ROSSARI",
+   "yahoo": "ROSSARI.NS"
+  },
+  {
+   "local": "ROTO",
+   "yahoo": "ROTO.NS"
+  },
+  {
+   "local": "RPGLIFE",
+   "yahoo": "RPGLIFE.NS"
+  },
+  {
+   "local": "RPSGVENT",
+   "yahoo": "RPSGVENT.NS"
+  },
+  {
+   "local": "RSL",
+   "yahoo": "RSL.NS"
+  },
+  {
+   "local": "RSYSTEMS",
+   "yahoo": "RSYSTEMS.NS"
+  },
+  {
+   "local": "RTNINDIA",
+   "yahoo": "RTNINDIA.NS"
+  },
+  {
+   "local": "RUNWALENTR",
+   "yahoo": "RUNWALENTR.NS"
+  },
+  {
+   "local": "RUPA",
+   "yahoo": "RUPA.NS"
+  },
+  {
+   "local": "RUSTOMJEE",
+   "yahoo": "RUSTOMJEE.NS"
+  },
+  {
+   "local": "SAATVIKGL",
+   "yahoo": "SAATVIKGL.NS"
+  },
+  {
+   "local": "SAIPARENT",
+   "yahoo": "SAIPARENT.NS"
+  },
+  {
+   "local": "SAKAR",
+   "yahoo": "SAKAR.NS"
+  },
+  {
+   "local": "SAKSOFT",
+   "yahoo": "SAKSOFT.NS"
+  },
+  {
+   "local": "SALASAR",
+   "yahoo": "SALASAR.NS"
+  },
+  {
+   "local": "SALSTEEL",
+   "yahoo": "SALSTEEL.NS"
+  },
+  {
+   "local": "SALZERELEC",
+   "yahoo": "SALZERELEC.NS"
+  },
+  {
+   "local": "SANATHAN",
+   "yahoo": "SANATHAN.NS"
+  },
+  {
+   "local": "SANDHAR",
+   "yahoo": "SANDHAR.NS"
+  },
+  {
+   "local": "SANGAMIND",
+   "yahoo": "SANGAMIND.NS"
+  },
+  {
+   "local": "SANOFI",
+   "yahoo": "SANOFI.NS"
+  },
+  {
+   "local": "SANOFICONR",
+   "yahoo": "SANOFICONR.NS"
+  },
+  {
+   "local": "SANSTAR",
+   "yahoo": "SANSTAR.NS"
+  },
+  {
+   "local": "SASKEN",
+   "yahoo": "SASKEN.NS"
+  },
+  {
+   "local": "SATIN",
+   "yahoo": "SATIN.NS"
+  },
+  {
+   "local": "SCODATUBES",
+   "yahoo": "SCODATUBES.NS"
+  },
+  {
+   "local": "SDBL",
+   "yahoo": "SDBL.NS"
+  },
+  {
+   "local": "SEAMECLTD",
+   "yahoo": "SEAMECLTD.NS"
+  },
+  {
+   "local": "SEIL",
+   "yahoo": "SEIL.NS"
+  },
+  {
+   "local": "SEJALLTD",
+   "yahoo": "SEJALLTD.NS"
+  },
+  {
+   "local": "SEPC",
+   "yahoo": "SEPC.NS"
+  },
+  {
+   "local": "SERVOTECH",
+   "yahoo": "SERVOTECH.NS"
+  },
+  {
+   "local": "SFCTECH",
+   "yahoo": "SFCTECH.NS"
+  },
+  {
+   "local": "SHALBY",
+   "yahoo": "SHALBY.NS"
+  },
+  {
+   "local": "SHALPAINTS",
+   "yahoo": "SHALPAINTS.NS"
+  },
+  {
+   "local": "SHANTIGEAR",
+   "yahoo": "SHANTIGEAR.NS"
+  },
+  {
+   "local": "SHANTIGOLD",
+   "yahoo": "SHANTIGOLD.NS"
+  },
+  {
+   "local": "SHARDAMOTR",
+   "yahoo": "SHARDAMOTR.NS"
+  },
+  {
+   "local": "SHINDL",
+   "yahoo": "SHINDL.NS"
+  },
+  {
+   "local": "SHIVALIK",
+   "yahoo": "SHIVALIK.NS"
+  },
+  {
+   "local": "SHK",
+   "yahoo": "SHK.NS"
+  },
+  {
+   "local": "SHOPERSTOP",
+   "yahoo": "SHOPERSTOP.NS"
+  },
+  {
+   "local": "SHREEPUSHK",
+   "yahoo": "SHREEPUSHK.NS"
+  },
+  {
+   "local": "SHRIRAMPPS",
+   "yahoo": "SHRIRAMPPS.NS"
+  },
+  {
+   "local": "SHUKRAMED",
+   "yahoo": "SHUKRAMED.NS"
+  },
+  {
+   "local": "SHUKRAPHAR",
+   "yahoo": "SHUKRAPHAR.NS"
+  },
+  {
+   "local": "SIGACHI",
+   "yahoo": "SIGACHI.NS"
+  },
+  {
+   "local": "SIKA",
+   "yahoo": "SIKA.NS"
+  },
+  {
+   "local": "SILVERTUC",
+   "yahoo": "SILVERTUC.NS"
+  },
+  {
+   "local": "SIMPLEXINF",
+   "yahoo": "SIMPLEXINF.NS"
+  },
+  {
+   "local": "SIRCA",
+   "yahoo": "SIRCA.NS"
+  },
+  {
+   "local": "SIS",
+   "yahoo": "SIS.NS"
+  },
+  {
+   "local": "SIYSIL",
+   "yahoo": "SIYSIL.NS"
+  },
+  {
+   "local": "SKFINDIA",
+   "yahoo": "SKFINDIA.NS"
+  },
+  {
+   "local": "SKFINDUS",
+   "yahoo": "SKFINDUS.NS"
+  },
+  {
+   "local": "SKMEGGPROD",
+   "yahoo": "SKMEGGPROD.NS"
+  },
+  {
+   "local": "SMARTWORKS",
+   "yahoo": "SMARTWORKS.NS"
+  },
+  {
+   "local": "SMLMAH_RE",
+   "yahoo": "SMLMAH-RE.NS"
+  },
+  {
+   "local": "SMT",
+   "yahoo": "SMT.NS"
+  },
+  {
+   "local": "SOLARWORLD",
+   "yahoo": "SOLARWORLD.NS"
+  },
+  {
+   "local": "SOLEX",
+   "yahoo": "SOLEX.NS"
+  },
+  {
+   "local": "SOMANYCERA",
+   "yahoo": "SOMANYCERA.NS"
+  },
+  {
+   "local": "SONA",
+   "yahoo": "SONA.NS"
+  },
+  {
+   "local": "SOTL",
+   "yahoo": "SOTL.NS"
+  },
+  {
+   "local": "SOUTHWEST",
+   "yahoo": "SOUTHWEST.NS"
+  },
+  {
+   "local": "SPAL",
+   "yahoo": "SPAL.NS"
+  },
+  {
+   "local": "SPANDANA",
+   "yahoo": "SPANDANA.NS"
+  },
+  {
+   "local": "SPECTRUM",
+   "yahoo": "SPECTRUM.NS"
+  },
+  {
+   "local": "SPIC",
+   "yahoo": "SPIC.NS"
+  },
+  {
+   "local": "SPMLINFRA",
+   "yahoo": "SPMLINFRA.NS"
+  },
+  {
+   "local": "SPORTKING",
+   "yahoo": "SPORTKING.NS"
+  },
+  {
+   "local": "SRIT",
+   "yahoo": "SRIT.NS"
+  },
+  {
+   "local": "SRM",
+   "yahoo": "SRM.NS"
+  },
+  {
+   "local": "SSRETAIL",
+   "yahoo": "SSRETAIL.NS"
+  },
+  {
+   "local": "STALLION",
+   "yahoo": "STALLION.NS"
+  },
+  {
+   "local": "STARCEMENT",
+   "yahoo": "STARCEMENT.NS"
+  },
+  {
+   "local": "STEELCAS",
+   "yahoo": "STEELCAS.NS"
+  },
+  {
+   "local": "STEELXIND",
+   "yahoo": "STEELXIND.NS"
+  },
+  {
+   "local": "STOVEKRAFT",
+   "yahoo": "STOVEKRAFT.NS"
+  },
+  {
+   "local": "STUDDS",
+   "yahoo": "STUDDS.NS"
+  },
+  {
+   "local": "STYL",
+   "yahoo": "STYL.NS"
+  },
+  {
+   "local": "STYRENIX",
+   "yahoo": "STYRENIX.NS"
+  },
+  {
+   "local": "SULA",
+   "yahoo": "SULA.NS"
+  },
+  {
+   "local": "SUPRAJIT",
+   "yahoo": "SUPRAJIT.NS"
+  },
+  {
+   "local": "SURAKSHA",
+   "yahoo": "SURAKSHA.NS"
+  },
+  {
+   "local": "SURYODAY",
+   "yahoo": "SURYODAY.NS"
+  },
+  {
+   "local": "SUYOG",
+   "yahoo": "SUYOG.NS"
+  },
+  {
+   "local": "SWANDEF",
+   "yahoo": "SWANDEF.NS"
+  },
+  {
+   "local": "SWARA",
+   "yahoo": "SWARA.NS"
+  },
+  {
+   "local": "SWARAJ",
+   "yahoo": "SWARAJ.NS"
+  },
+  {
+   "local": "SWARAJENG",
+   "yahoo": "SWARAJENG.NS"
+  },
+  {
+   "local": "SWASTIKAIN",
+   "yahoo": "SWASTIKAIN.NS"
+  },
+  {
+   "local": "SYMPHONY",
+   "yahoo": "SYMPHONY.NS"
+  },
+  {
+   "local": "TAALTECH",
+   "yahoo": "TAALTECH.NS"
+  },
+  {
+   "local": "TAJGVK",
+   "yahoo": "TAJGVK.NS"
+  },
+  {
+   "local": "TALBROAUTO",
+   "yahoo": "TALBROAUTO.NS"
+  },
+  {
+   "local": "TANFACIND",
+   "yahoo": "TANFACIND.NS"
+  },
+  {
+   "local": "TARSONS",
+   "yahoo": "TARSONS.NS"
+  },
+  {
+   "local": "TASTYBITE",
+   "yahoo": "TASTYBITE.NS"
+  },
+  {
+   "local": "TATVA",
+   "yahoo": "TATVA.NS"
+  },
+  {
+   "local": "TBZ",
+   "yahoo": "TBZ.NS"
+  },
+  {
+   "local": "TCC",
+   "yahoo": "TCC.NS"
+  },
+  {
+   "local": "TCI",
+   "yahoo": "TCI.NS"
+  },
+  {
+   "local": "TCIEXP",
+   "yahoo": "TCIEXP.NS"
+  },
+  {
+   "local": "TCPLPACK",
+   "yahoo": "TCPLPACK.NS"
+  },
+  {
+   "local": "TEAMLEASE",
+   "yahoo": "TEAMLEASE.NS"
+  },
+  {
+   "local": "TEMBO",
+   "yahoo": "TEMBO.NS"
+  },
+  {
+   "local": "TEXINFRA",
+   "yahoo": "TEXINFRA.NS"
+  },
+  {
+   "local": "TGVSL",
+   "yahoo": "TGVSL.NS"
+  },
+  {
+   "local": "THOMASCOTT",
+   "yahoo": "THOMASCOTT.NS"
+  },
+  {
+   "local": "TIIL",
+   "yahoo": "TIIL.NS"
+  },
+  {
+   "local": "TIL",
+   "yahoo": "TIL.NS"
+  },
+  {
+   "local": "TINNARUBR",
+   "yahoo": "TINNARUBR.NS"
+  },
+  {
+   "local": "TIRUMALCHM",
+   "yahoo": "TIRUMALCHM.NS"
+  },
+  {
+   "local": "TIRUPATIFL",
+   "yahoo": "TIRUPATIFL.NS"
+  },
+  {
+   "local": "TMCINDIA",
+   "yahoo": "TMCINDIA.NS"
+  },
+  {
+   "local": "TNPETRO",
+   "yahoo": "TNPETRO.NS"
+  },
+  {
+   "local": "TNPL",
+   "yahoo": "TNPL.NS"
+  },
+  {
+   "local": "TONBO",
+   "yahoo": "TONBO.NS"
+  },
+  {
+   "local": "TRAVELFOOD",
+   "yahoo": "TRAVELFOOD.NS"
+  },
+  {
+   "local": "TRAVELPLUS",
+   "yahoo": "TRAVELPLUS.NS"
+  },
+  {
+   "local": "TRIVENIPT",
+   "yahoo": "TRIVENIPT.NS"
+  },
+  {
+   "local": "TRUALT",
+   "yahoo": "TRUALT.NS"
+  },
+  {
+   "local": "TSFINV",
+   "yahoo": "TSFINV.NS"
+  },
+  {
+   "local": "TTKHLTCARE",
+   "yahoo": "TTKHLTCARE.NS"
+  },
+  {
+   "local": "TURTLEMINT",
+   "yahoo": "TURTLEMINT.NS"
+  },
+  {
+   "local": "TVSELECT",
+   "yahoo": "TVSELECT.NS"
+  },
+  {
+   "local": "TVSHLTD",
+   "yahoo": "TVSHLTD.NS"
+  },
+  {
+   "local": "TVSSRICHAK",
+   "yahoo": "TVSSRICHAK.NS"
+  },
+  {
+   "local": "UDS",
+   "yahoo": "UDS.NS"
+  },
+  {
+   "local": "UFBL",
+   "yahoo": "UFBL.NS"
+  },
+  {
+   "local": "UFLEX",
+   "yahoo": "UFLEX.NS"
+  },
+  {
+   "local": "UGROCAP",
+   "yahoo": "UGROCAP.NS"
+  },
+  {
+   "local": "ULTRAMAR",
+   "yahoo": "ULTRAMAR.NS"
+  },
+  {
+   "local": "UNICHEMLAB",
+   "yahoo": "UNICHEMLAB.NS"
+  },
+  {
+   "local": "UNIECOM",
+   "yahoo": "UNIECOM.NS"
+  },
+  {
+   "local": "UNIPARTS",
+   "yahoo": "UNIPARTS.NS"
+  },
+  {
+   "local": "UNITECH",
+   "yahoo": "UNITECH.NS"
+  },
+  {
+   "local": "UNITEDPOLY",
+   "yahoo": "UNITEDPOLY.NS"
+  },
+  {
+   "local": "UTKARSHBNK",
+   "yahoo": "UTKARSHBNK.NS"
+  },
+  {
+   "local": "VADILALIND",
+   "yahoo": "VADILALIND.NS"
+  },
+  {
+   "local": "VALIANTORG",
+   "yahoo": "VALIANTORG.NS"
+  },
+  {
+   "local": "VARMORA",
+   "yahoo": "VARMORA.NS"
+  },
+  {
+   "local": "VASCONEQ",
+   "yahoo": "VASCONEQ.NS"
+  },
+  {
+   "local": "VEEFIN",
+   "yahoo": "VEEFIN.NS"
+  },
+  {
+   "local": "VEEGALAND",
+   "yahoo": "VEEGALAND.NS"
+  },
+  {
+   "local": "VENKEYS",
+   "yahoo": "VENKEYS.NS"
+  },
+  {
+   "local": "VENUSREM",
+   "yahoo": "VENUSREM.NS"
+  },
+  {
+   "local": "VERITASFIN",
+   "yahoo": "VERITASFIN.NS"
+  },
+  {
+   "local": "VIDYAWIRES",
+   "yahoo": "VIDYAWIRES.NS"
+  },
+  {
+   "local": "VIKRAN",
+   "yahoo": "VIKRAN.NS"
+  },
+  {
+   "local": "VIMTALABS",
+   "yahoo": "VIMTALABS.NS"
+  },
+  {
+   "local": "VINATIORGA",
+   "yahoo": "VINATIORGA.NS"
+  },
+  {
+   "local": "VISHNU",
+   "yahoo": "VISHNU.NS"
+  },
+  {
+   "local": "VIVIANA",
+   "yahoo": "VIVIANA.NS"
+  },
+  {
+   "local": "VOEPL",
+   "yahoo": "VOEPL.NS"
+  },
+  {
+   "local": "VRLLOG",
+   "yahoo": "VRLLOG.NS"
+  },
+  {
+   "local": "VSSL",
+   "yahoo": "VSSL.NS"
+  },
+  {
+   "local": "VSTIND",
+   "yahoo": "VSTIND.NS"
+  },
+  {
+   "local": "VSTTILLERS",
+   "yahoo": "VSTTILLERS.NS"
+  },
+  {
+   "local": "WAAREEINDO",
+   "yahoo": "WAAREEINDO.NS"
+  },
+  {
+   "local": "WANBURY",
+   "yahoo": "WANBURY.NS"
+  },
+  {
+   "local": "WCIL",
+   "yahoo": "WCIL.NS"
+  },
+  {
+   "local": "WEL",
+   "yahoo": "WEL.NS"
+  },
+  {
+   "local": "WELSPLSOL",
+   "yahoo": "WELSPLSOL.NS"
+  },
+  {
+   "local": "WENDT",
+   "yahoo": "WENDT.NS"
+  },
+  {
+   "local": "WINDLAS",
+   "yahoo": "WINDLAS.NS"
+  },
+  {
+   "local": "WINDMACHIN",
+   "yahoo": "WINDMACHIN.NS"
+  },
+  {
+   "local": "WONDERLA",
+   "yahoo": "WONDERLA.NS"
+  },
+  {
+   "local": "WPIL",
+   "yahoo": "WPIL.NS"
+  },
+  {
+   "local": "XPROINDIA",
+   "yahoo": "XPROINDIA.NS"
+  },
+  {
+   "local": "XTRANET",
+   "yahoo": "XTRANET.NS"
+  },
+  {
+   "local": "YASHO",
+   "yahoo": "YASHO.NS"
+  },
+  {
+   "local": "YUKEN",
+   "yahoo": "YUKEN.NS"
+  },
+  {
+   "local": "ZETWERK",
+   "yahoo": "ZETWERK.NS"
+  },
+  {
+   "local": "ZIMLAB",
+   "yahoo": "ZIMLAB.NS"
+  },
+  {
+   "local": "ZOTA",
+   "yahoo": "ZOTA.NS"
+  },
+  {
+   "local": "ZUARI",
+   "yahoo": "ZUARI.NS"
   }
  ]
 }

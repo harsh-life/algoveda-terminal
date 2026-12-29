@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { pathToFileURL } from "node:url";
 import { getSupabaseClient } from "../db/supabase_client.js";
+import { istDate, lastClosedDate } from "../db/pages.js";
 
 // Thresholds for what counts as the prediction actually playing out, rather
 // than the stock just drifting with ordinary noise. Kept deliberately modest
@@ -31,7 +32,7 @@ export function outcomeFor(signal: string, priceChangePct: number): "correct" | 
 // forgotten. Powers the public/business "track record" display.
 export async function evaluatePredictions(): Promise<{ evaluated: number }> {
   const supabase = getSupabaseClient();
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = istDate();
 
   const { data: due, error } = await supabase
     .from("predictions")
@@ -51,6 +52,7 @@ export async function evaluatePredictions(): Promise<{ evaluated: number }> {
       .select("date, close")
       .eq("ticker", p.ticker)
       .gte("date", p.target_date)
+      .lte("date", lastClosedDate()) // a price taken while the market is open is not an outcome
       .order("date", { ascending: true })
       .limit(1)
       .maybeSingle();

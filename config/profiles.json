@@ -1,7 +1,29 @@
 {
   "_note": "Chosen on 2016-2022 only, then confirmed once on 2023+ hold-out (see README results). Use with --profile NAME. Universe: pass --symbols or point ALGOVEDA_DATA at your fetched data.",
+  "shield": {
+    "description": "Low loss mix: 30% momentum stocks behind the index gate, 30% gold fund, 40% liquid fund. Keeps drops far smaller than shares alone (see README).",
+    "strategy": "shield",
+    "flags": { "max-positions": "4", "max-position-pct": "0.3", "port-vol": "0.12", "min-turnover": "1e8", "slippage": "30", "cash-yield": "6" }
+  },
+  "mix": {
+    "description": "30% in 3 momentum stocks (sold when Nifty is below its 200 day average), 40% gold fund, 30% liquid fund. Backtest 2023-26: 12% a year, worst drop 11%; 2020-22 drop was 31%.",
+    "strategy": "shield",
+    "params": { "regime": "true", "stopAtr": "0", "topN": "3", "holdRank": "6", "stockShare": "0.3", "goldShare": "0.4" },
+    "flags": { "max-positions": "4", "max-position-pct": "0.4", "min-turnover": "1e8", "slippage": "30", "cash-yield": "6" }
+  },
+  "stocks": {
+    "description": "Stocks only: 5 momentum stocks tilted to calmer ones, cash below Nifty's 200 day average, smaller buys when the portfolio is jumpy. Backtest 2023-26: 19% a year, worst drop 16%, worst month 13%; 2020-22 drop was 25%.",
+    "strategy": "nse_momentum",
+    "params": { "topN": "5", "holdRank": "10", "wLowVol": "0.33", "regime": "true" },
+    "flags": { "max-positions": "5", "max-position-pct": "0.22", "sizing": "fixed", "port-vol": "0.15", "min-turnover": "1e8", "slippage": "30", "cash-yield": "6" }
+  },
+  "steady": {
+    "description": "Momentum rotation that opens nothing new while Nifty is below its 200 day average. Held up best across data sets and cost levels (see README).",
+    "strategy": "momentum_rotation",
+    "flags": { "regime-sma": "200", "cash-yield": "6" }
+  },
   "balanced": {
-    "description": "Trend ensemble, 15 positions, graded drawdown de-risking. Best risk/return balance in testing.",
+    "description": "Trend ensemble, 15 positions, graded drawdown de-risking. Good on today's index members, weak once delisted stocks are included (see README).",
     "strategy": "trend_ensemble",
     "flags": { "max-positions": "15", "dd-derisk": "0.08,0.22,0.4", "cash-yield": "6" }
   },

@@ -1,0 +1,47 @@
+{
+  "asOf": "2026-12-29",
+  "rows": [
+    {
+      "what": "Will a stock go up or down over a week",
+      "result": "Right 51% of the time, on about 9 lakh past calls. A coin gets 50%. Its guess of the size of the next opening move was worse than guessing no move.",
+      "verdict": "Barely better than a coin",
+      "tone": "r"
+    },
+    {
+      "what": "Stocks momentum (top 5 strong, steady stocks)",
+      "result": "About 19% a year on 2023-26 history; index did about 11%. Worst drop 16%. On 2020-22 history the drop was 25%.",
+      "verdict": "In paper test",
+      "tone": "a"
+    },
+    {
+      "what": "Mix: stocks, gold and cash",
+      "result": "About 12% a year on 2023-26 history with a worst drop of 11%. On 2020-22 history the drop was 31%.",
+      "verdict": "In paper test",
+      "tone": "a"
+    },
+    {
+      "what": "Which stock will touch +5% tomorrow",
+      "result": "The top pick did about 4 times in 10 (a random stock: under 1 in 10). Every exit rule tested still lost money after costs.",
+      "verdict": "Can spot, cannot profit",
+      "tone": "r"
+    },
+    {
+      "what": "Buy at 3:15, sell at next open",
+      "result": "Looked good on daily prices. At real 5 minute prices only about 0.06% a night was left after costs.",
+      "verdict": "Not usable",
+      "tone": "r"
+    },
+    {
+      "what": "Buying after a company filing",
+      "result": "Even 5 minutes after the filing, buying lost on average that day for all five kinds tested.",
+      "verdict": "Warnings only",
+      "tone": "r"
+    },
+    {
+      "what": "Candlestick patterns, large bulk buyers",
+      "result": "No signal that held in both test periods after costs.",
+      "verdict": "Not used",
+      "tone": "r"
+    }
+  ]
+}

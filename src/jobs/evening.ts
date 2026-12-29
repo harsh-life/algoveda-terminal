@@ -15,10 +15,10 @@ const log = path.join("logs", `evening-${new Date(started.getTime() + 19_800_000
 const note = (s: string) => { fs.appendFileSync(log, s); process.stdout.write(s); };
 const env = { ...process.env, ALGOVEDA_DATA: dataDir() };
 
-function run(args: string[], minutes: number): Promise<{ code: number; out: string }> {
+function run(args: string[], minutes: number, cmd = process.execPath, extra: Record<string, string> = {}): Promise<{ code: number; out: string }> {
   return new Promise((resolve) => {
     let out = "";
-    const child = spawn(process.execPath, ["--import", "tsx", ...args], { env, windowsHide: true });
+    const child = spawn(cmd, cmd === process.execPath ? ["--import", "tsx", ...args] : args, { env: { ...env, ...extra }, windowsHide: true });
     const timer = setTimeout(() => { out += `\nstopped after ${minutes} minutes`; child.kill(); }, minutes * 60_000);
     const add = (b: Buffer) => { out += b.toString(); note(b.toString()); };
     child.stdout.on("data", add);
@@ -46,6 +46,35 @@ const steps = [
   { name: "Prices", ok: pricesOk, detail: got ? `${got[1]} of ${got[2]} updated, ${BENCH} now ends ${newest}` : lastLine(prices.out) },
   { name: "Headlines", ok: newsOk, detail: lastLine(news.out).replace(/^news: /, "") },
 ];
+// overnight world markets, then the opening forecasts that read them
+const world = await run(["-u", "-m", "quant.global_data"], 10, process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
+const series = world.out.split("\n").filter((l) => / rows, /.test(l)).length;
+steps.push({ name: "World markets", ok: world.code === 0 && series > 0, detail: series ? `${series} series updated` : lastLine(world.out) });
+const forecast = await run(["src/cli.ts", "predict", "--with-costs"], 20);
+steps.push({ name: "Forecasts", ok: forecast.code === 0, detail: /Scored .*/.exec(forecast.out)?.[0] ?? lastLine(forecast.out) });
+// stocks likely to jump tomorrow, from the freshest prices
+const jump = await run(["-u", "-m", "quant.movers", "--today"], 15, process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
+steps.push({ name: "Likely movers", ok: jump.code === 0, detail: lastLine(jump.out) });
+// foreign fund positions, headline tone, and the paper portfolios
+const goldRun = await run(["src/cli.ts", "history", "gold"], 5);
+steps.push({ name: "Gold fund", ok: goldRun.code === 0, detail: lastLine(goldRun.out) });
+// Yahoo sometimes skips a day NSE traded; NSE's own daily file fills it before anything reads the prices for trading
+const gaps = await run(["-u", "-m", "quant.fill_gaps"], 10, process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
+steps.push({ name: "NSE gap fill", ok: gaps.code === 0, detail: lastLine(gaps.out) });
+const held = await run(["src/cli.ts", "history", "positions"], 10);
+steps.push({ name: "Fund positions", ok: held.code === 0, detail: lastLine(held.out) });
+try {
+  const { logNews } = await import("../research/signals.js");
+  steps.push({ name: "Headline record", ok: true, detail: `${logNews(JSON.parse(fs.readFileSync("state/news.json", "utf8")))} days written` });
+} catch (err) {
+  steps.push({ name: "Headline record", ok: false, detail: (err as Error).message.slice(0, 200) });
+}
+for (const f of fs.readdirSync("state")) {
+  const session = /^paper_(?!demo)(.+)\.json$/.exec(f)?.[1];
+  if (!session) continue;
+  const ran = await run(["src/cli.ts", "paper", "run", session], 15);
+  steps.push({ name: `Paper ${session}`, ok: ran.code === 0, detail: /Processed .*/.exec(ran.out)?.[0] ?? lastLine(ran.out) });
+}
 // only if a key is present; the record it builds is what SCORE measures
 if (fs.existsSync(".env") && /^GEMINI_API_KEY=./m.test(fs.readFileSync(".env", "utf8"))) {
   process.env.ALGOVEDA_DATA = env.ALGOVEDA_DATA;

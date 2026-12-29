@@ -6,6 +6,10 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { runCommand, symbolList, functionList } from "../src/terminal/functions.ts";
 import { dataDir } from "../src/terminal/market.ts";
+import { liveNews } from "../src/terminal/live_news.ts";
+import { leaders } from "../src/terminal/leaders.ts";
+import { overview } from "../src/terminal/overview.ts";
+import { manualView, placeOrder, cancelOrder, resetManual } from "../src/terminal/manual.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
@@ -31,8 +35,9 @@ function dataStatus() {
 function paperSessions() {
   const dir = path.join(root, "state");
   if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).filter((f) => f.startsWith("paper_") && f.endsWith(".json")).map((f) => {
-    const s = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
+  return fs.readdirSync(dir).filter((f) => f.startsWith("paper_") && f.endsWith(".json")).flatMap((f) => {
+    const s = read(`state/${f}`);
+    if (!s?.state) return [];
     const curve = s.state.equityCurve;
     return {
       name: s.name, strategy: s.strategy, startedOn: s.startedOn, lastDate: s.state.lastDate, cash: s.state.cash,
@@ -65,22 +70,25 @@ const py = process.platform === "win32" ? "python" : "python3";
 const env = { ...process.env, ALGOVEDA_DATA: DATA, PYTHONPATH: path.join(root, "research_py"), PYTHONIOENCODING: "utf-8" };
 const tsx = (...a) => ({ cmd: "npx", args: ["tsx", "src/cli.ts", ...a] });
 const quant = (...a) => ({ cmd: py, args: ["-u", "-m", "quant.run", ...a] });
+// if this download fails the forecast still runs, on the older overnight figures
+const globals = { cmd: py, args: ["-u", "-m", "quant.global_data"], optional: true };
 const paperSteps = () => {
-  const have = fs.existsSync(path.join(root, "state", "paper_practice.json"));
-  return have ? [tsx("paper", "run", "practice")] : [tsx("paper", "init", "practice", "--profile", "balanced"), tsx("paper", "run", "practice")];
+  const state = path.join(root, "state");
+  const names = (fs.existsSync(state) ? fs.readdirSync(state) : []).flatMap((f) => /^paper_(?!demo)(.+)\.json$/.exec(f)?.[1] ?? []);
+  return names.length ? names.map((n) => tsx("paper", "run", n)) : [tsx("paper", "init", "practice", "--profile", "shield"), tsx("paper", "run", "practice")];
 };
 const JOBS = {
   news: { label: "Getting headlines", steps: () => [{ cmd: "npx", args: ["tsx", "src/terminal/news.ts"] }] },
   refresh: { label: "Downloading fresh prices", steps: () => [tsx("fetch", "--workers", "4")] },
   learn: { label: "Learning from the latest results", steps: () => [quant("all", "--fast", "--sample-every", "4"), quant("all", "--target", "y_gap1", "--fast", "--sample-every", "4")] },
   picks: { label: "Building tonight's shortlist", steps: () => [quant("today", "--fast"), quant("today", "--target", "y_gap1", "--fast")] },
-  forecast: { label: "Forecasting tomorrow's openings", steps: () => [tsx("predict")] },
+  forecast: { label: "Forecasting tomorrow's openings", steps: () => [globals, tsx("predict")] },
   paper: { label: "Updating the practice portfolio", steps: paperSteps },
-  daily: { label: "Evening routine: prices, forecasts, shortlist, practice portfolio", steps: () => [tsx("fetch", "--workers", "4"), tsx("predict"), quant("today", "--fast"), quant("today", "--target", "y_gap1", "--fast"), ...paperSteps()] },
+  daily: { label: "Evening routine: prices, forecasts, shortlist, practice portfolio", steps: () => [tsx("fetch", "--workers", "4"), globals, tsx("history", "gold"), tsx("predict"), quant("today", "--fast"), quant("today", "--target", "y_gap1", "--fast"), { cmd: py, args: ["-u", "-m", "quant.movers", "--today"], optional: true }, ...paperSteps()] },
 };
 
-function startJob(name) {
-  const def = JOBS[name];
+function startJob(name, custom) {
+  const def = custom ?? JOBS[name];
   if (!def) return { error: "Unknown task" };
   if (running) return { error: "Another task is still running" };
   const id = `${name}-${Date.now()}`;
@@ -96,26 +104,76 @@ function startJob(name) {
     const child = spawn(st.cmd, st.args, { cwd: root, env, shell: process.platform === "win32" });
     child.stdout.on("data", add);
     child.stderr.on("data", add);
-    child.on("close", (code) => (code === 0 ? next(i + 1) : (job.status = "failed", job.ended = Date.now(), running = null)));
-    child.on("error", (e) => { job.status = "failed"; add(`\n${e.message}`); running = null; });
+    child.on("close", (code) => (code === 0 || st.optional ? next(i + 1) : (job.status = "failed", job.ended = Date.now(), running = null)));
+    child.on("error", (e) => { add(`\n${e.message}`); if (!st.optional) { job.status = "failed"; running = null; } });
   };
   next(0);
   return { id };
 }
 
+// ---- paper testing ----
+const profiles = () => Object.entries(read("config/profiles.json") ?? {}).filter(([k]) => !k.startsWith("_")).map(([name, p]) => ({ name, about: p.description, strategy: p.strategy }));
+const sessionFile = (name) => path.join(root, "state", `paper_${name}.json`);
+const latestDay = () => { try { const t = fs.readFileSync(path.join(DATA, "NIFTY50.csv"), "utf8").trimEnd(); return t.slice(t.lastIndexOf("\n") + 1).split(",")[0]; } catch { return null; } };
+
+// names and amounts reach a command line, so only what matches exactly is accepted
+function paperAction(b) {
+  if (b.action === "order") placeOrder(b.symbol, b.side, b.qty);
+  else if (b.action === "cancel") cancelOrder(b.id);
+  else if (b.action === "reset") resetManual(b.amount);
+  else if (b.action === "start" || b.action === "remove") {
+    const name = String(b.name ?? "").trim().toLowerCase();
+    if (!/^[a-z0-9_-]{1,20}$/.test(name) || name === "demo") throw new Error("A name is 1 to 20 small letters, numbers, - or _.");
+    if (b.action === "remove") {
+      if (!fs.existsSync(sessionFile(name))) throw new Error("No such test.");
+      fs.mkdirSync(path.join(root, "state", "removed"), { recursive: true });
+      fs.renameSync(sessionFile(name), path.join(root, "state", "removed", `paper_${name}_${Date.now()}.json`));
+      return {};
+    }
+    const profile = profiles().find((p) => p.name === b.profile);
+    const capital = Math.round(Number(b.amount));
+    if (!profile) throw new Error("Choose a style from the list.");
+    if (!(capital >= 10000 && capital <= 100000000)) throw new Error("Choose between Rs 10,000 and Rs 10 crore.");
+    if (fs.existsSync(sessionFile(name))) throw new Error("A test with that name already exists.");
+    const buyNow = ["nse_momentum", "shield"].includes(profile.strategy) && latestDay() ? [`startOn=${latestDay()}`] : [];
+    return startJob("paperStart", { label: `Starting the test "${name}"`, steps: () => [tsx("paper", "init", name, "--profile", profile.name, "--capital", String(capital), ...buyNow)] });
+  } else throw new Error("Unknown action");
+  return {};
+}
+
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml" };
 
-http.createServer((req, res) => {
+function handle(req, res) {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const send = (code, body, type = "application/json; charset=utf-8") => { res.writeHead(code, { "Content-Type": type, "Cache-Control": "no-store" }); res.end(body); };
   // Only this computer's own pages may talk to the server.
   if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host ?? "")) return send(403, "Forbidden", "text/plain");
-  if (req.method === "POST" && req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) return send(403, "Forbidden", "text/plain");
+  if (req.method === "POST" && req.headers.origin && req.headers.origin !== `http://${req.headers.host}`) return send(403, "Forbidden", "text/plain");
+  // another website must not be able to make this computer run functions, even without reading the answer
+  if (url.pathname.startsWith("/api/") && req.headers["sec-fetch-site"] === "cross-site") return send(403, "Forbidden", "text/plain");
   if (url.pathname === "/api/list") return send(200, JSON.stringify({ symbols: symbolList(), functions: functionList() }));
   if (url.pathname === "/api/fn") {
     runCommand(url.searchParams.get("q") ?? "", url.searchParams.get("sym") || undefined)
       .then((r) => send(200, JSON.stringify(r)), (e) => send(200, JSON.stringify({ error: e.message })));
     return;
+  }
+  if (url.pathname === "/api/news") {
+    try { return send(200, JSON.stringify(liveNews())); } catch (e) { return send(200, JSON.stringify({ error: e.message })); }
+  }
+  if (url.pathname === "/api/overview") {
+    try { return send(200, JSON.stringify(overview())); } catch (e) { return send(200, JSON.stringify({ error: e.message })); }
+  }
+  if (url.pathname === "/api/paper" && req.method === "POST") {
+    let body = "";
+    req.on("data", (c) => (body = (body + c).slice(0, 2000)));
+    req.on("end", () => { try { send(200, JSON.stringify(paperAction(JSON.parse(body || "{}")))); } catch (e) { send(200, JSON.stringify({ error: e.message })); } });
+    return;
+  }
+  if (url.pathname === "/api/paper") {
+    try { return send(200, JSON.stringify({ manual: manualView(), profiles: profiles(), symbols: symbolList() })); } catch (e) { return send(200, JSON.stringify({ error: e.message })); }
+  }
+  if (url.pathname === "/api/leaders") {
+    try { return send(200, JSON.stringify(leaders())); } catch (e) { return send(200, JSON.stringify({ error: e.message })); }
   }
   if (url.pathname === "/api/summary") return send(200, JSON.stringify(summary()));
   if (url.pathname === "/api/job" && req.method === "POST") {
@@ -136,6 +194,15 @@ http.createServer((req, res) => {
   const file = path.join(here, "public", path.normalize(rel).replace(/^(\.\.[/\\])+/, ""));
   if (!file.startsWith(path.join(here, "public")) || !fs.existsSync(file)) return send(404, "Not found", "text/plain");
   send(200, fs.readFileSync(file), TYPES[path.extname(file)] ?? "application/octet-stream");
+}
+
+http.createServer((req, res) => {
+  try { handle(req, res); }
+  catch (e) {
+    console.error(e);
+    if (!res.headersSent) res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify({ error: e.message }));
+  }
 }).listen(PORT, "127.0.0.1", () => {
   console.log(`Algoveda is running at http://localhost:${PORT}  (close this window to stop it)`);
   console.log(`Price data folder: ${DATA}`);

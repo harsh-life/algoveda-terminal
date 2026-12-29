@@ -46,3 +46,13 @@ def test_walk_forward_blocks_respect_purge():
     dates = np.arange(1000)
     for train, score in walk_forward_blocks(dates, 300, 100, purge=5):
         assert train.max() < score.min() - 4, "training must end at least `purge` days before scoring starts"
+
+
+def test_liquidity_is_judged_day_by_day():
+    prices = synth()
+    late = prices["S0"].copy()
+    late.iloc[:400, late.columns.get_loc("v")] = 1  # untradeable at first, busy later
+    prices["S0"] = late
+    panel = build_panel(prices, min_turnover=1e6)
+    days = panel.xs("S0", level="symbol").index
+    assert days.min() > late.index[400] and days.max() == late.index[-1]

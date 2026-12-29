@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { pathToFileURL } from "node:url";
 import { getSupabaseClient } from "../db/supabase_client.js";
+import { allRows } from "../db/pages.js";
 
 const TOP_GAINERS_COUNT = 10;
 const TOP_LOSERS_COUNT = 10;
@@ -34,17 +35,11 @@ export async function findMarketMovers(): Promise<{ gainers: MarketMover[]; lose
   // would build an unwieldy query string) - cheap since it's a single narrow
   // date-range scan, and we only care about tickers that actually have rows.
   const fiveDaysAgo = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const { data: recentRows, error } = await supabase
-    .from("price_data")
-    .select("ticker, date, close, volume")
-    .gte("date", fiveDaysAgo)
-    .order("date", { ascending: false })
-    .limit(10000);
-
-  if (error) throw error;
+  const recentRows = await allRows<{ ticker: string; date: string; close: number; volume: number | null }>((a, b) =>
+    supabase.from("price_data").select("ticker, date, close, volume").gte("date", fiveDaysAgo).order("date", { ascending: false }).order("ticker").range(a, b));
 
   const byTicker = new Map<string, Array<{ date: string; close: number; volume: number }>>();
-  for (const row of recentRows ?? []) {
+  for (const row of recentRows) {
     const list = byTicker.get(row.ticker as string) ?? [];
     list.push({ date: row.date as string, close: row.close as number, volume: (row.volume as number) ?? 0 });
     byTicker.set(row.ticker as string, list);

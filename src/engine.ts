@@ -22,6 +22,14 @@ export interface EngineConfig {
   /** block new entries while benchmark close < its SMA(n) (0 = off) */
   regimeSma: number;
   minPrice: number;
+  /** skip buys smaller than this: flat charges would swallow them */
+  minOrderValue: number;
+  /** only offer the strategy stocks whose average daily turnover over the past 60 bars, as of that day, clears this (0 = off) */
+  minTurnover: number;
+  /** only offer stocks that were in an index on that day (research only, not saved with a session) */
+  members?: (symbol: string, date: string) => boolean;
+  /** a held stock with no bar for this many calendar days is written off as delisted, 30% below its last close (0 = off) */
+  staleExitDays: number;
   /** annual yield earned on idle cash (liquid fund / overnight rate); 0 = none */
   cashYield: number;
   /** graded drawdown de-risking: new-entry size shrinks linearly from 1x at `ddDeriskStart` to `ddDeriskFloor` at `ddDeriskFull` (0 = off) */
@@ -46,6 +54,9 @@ export const DEFAULT_ENGINE: EngineConfig = {
   killCooldownDays: 20,
   regimeSma: 0,
   minPrice: 5,
+  minOrderValue: 2000,
+  minTurnover: 0,
+  staleExitDays: 0,
   cashYield: 0,
   ddDeriskStart: 0,
   ddDeriskFull: 0.2,
@@ -72,6 +83,8 @@ export class Engine {
   private benchIdxMap?: Map<string, number>;
   private benchSma?: number[];
   private today = "";
+  private lastSeen = new Map<string, string>();
+  private turnover = new Map<string, number[]>(); // running total of close x volume
 
   constructor(cfg: Partial<EngineConfig>, private universe: Universe, private benchmark?: Bar[], state?: EngineState) {
     this.cfg = { ...DEFAULT_ENGINE, ...cfg };
@@ -168,7 +181,7 @@ export class Engine {
         const price = bar.o * (1 + this.slip());
         let qty = Math.min(o.qty, Math.floor(st.cash / (price * 1.004)));
         while (qty > 0 && qty * price + orderCost(this.cost, "buy", qty * price) > st.cash) qty--;
-        if (qty < 1) {
+        if (qty < 1 || qty * price < this.cfg.minOrderValue) {
           st.journal.push({ t: date, kind: "skip", symbol: o.symbol, side: "buy", note: "insufficient cash at fill" });
           continue;
         }
@@ -214,7 +227,19 @@ export class Engine {
     // 3) mark to market, ratchet trailing stops (effective from the next bar)
     for (const [sym] of this.universe) {
       const b = this.barOf(sym, date);
-      if (b) this.lastClose.set(sym, b.c);
+      if (b) {
+        this.lastClose.set(sym, b.c);
+        this.lastSeen.set(sym, date);
+      }
+    }
+    if (this.cfg.staleExitDays > 0) {
+      for (const pos of Object.values(st.positions)) {
+        const seen = this.lastSeen.get(pos.symbol);
+        if (seen && (Date.parse(date) - Date.parse(seen)) / 86_400_000 > this.cfg.staleExitDays) {
+          this.closePosition(pos, (this.lastClose.get(pos.symbol) ?? pos.entryPrice) * 0.7, date, "delisted");
+          st.pending = st.pending.filter((o) => o.symbol !== pos.symbol);
+        }
+      }
     }
     for (const pos of Object.values(st.positions)) {
       const c = this.lastClose.get(pos.symbol);
@@ -242,8 +267,24 @@ export class Engine {
     return point;
   }
 
+  /** Judged only on bars up to `date`, so a backtest never knows which stocks became liquid later. */
+  private liquid(sym: string, date: string): boolean {
+    const i = this.idxOf(sym, date);
+    if (i < 19) return false;
+    let sums = this.turnover.get(sym);
+    if (!sums) {
+      let total = 0;
+      sums = this.universe.get(sym)!.map((b) => (total += b.c * b.v));
+      this.turnover.set(sym, sums);
+    }
+    const n = Math.min(60, i + 1);
+    return (sums[i] - (i >= n ? sums[i - n] : 0)) / n >= this.cfg.minTurnover;
+  }
+
   context(date: string): StrategyContext {
-    const symbols = [...this.universe.keys()];
+    const all = [...this.universe.keys()];
+    const { members, minTurnover } = this.cfg;
+    const symbols = minTurnover > 0 || members ? all.filter((s) => this.state.positions[s] || ((!members || members(s, date)) && (minTurnover <= 0 || this.liquid(s, date)))) : all;
     return {
       date,
       symbols,
@@ -333,8 +374,10 @@ export class Engine {
       if (ref < this.cfg.minPrice) continue;
 
       const cap = equity * Math.min(this.cfg.maxPositionPct, d.weight ?? Infinity);
-      let notional = Math.min(cap, equity / this.cfg.maxPositions);
-      if (this.cfg.sizing === "risk" && d.stop !== undefined && d.stop < ref) {
+      let notional = d.fixedWeight ? cap : Math.min(cap, equity / this.cfg.maxPositions);
+      if (d.fixedWeight) {
+        // the strategy has already said how much
+      } else if (this.cfg.sizing === "risk" && d.stop !== undefined && d.stop < ref) {
         const qtyRisk = Math.floor((equity * this.cfg.riskPerTrade) / (ref - d.stop));
         notional = Math.min(cap, qtyRisk * ref);
       } else if (this.cfg.sizing === "volTarget") {
@@ -350,7 +393,7 @@ export class Engine {
         for (let j = i - 19; j <= i; j++) v += series[j].v;
         qty = Math.min(qty, Math.floor((v / 20) * this.cfg.maxParticipation));
       }
-      if (qty < 1) continue;
+      if (qty < 1 || qty * ref < this.cfg.minOrderValue) continue;
       st.pending.push({ symbol: d.symbol, side: "buy", qty, decidedOn: date, reason: d.reason ?? "signal", stop: d.stop, takeProfit: d.takeProfit, trailDist: d.trailDist, tags: d.tags });
       available -= qty * ref;
       slots--;

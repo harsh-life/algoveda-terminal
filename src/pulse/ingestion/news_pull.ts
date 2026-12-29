@@ -31,7 +31,8 @@ export async function pullNews(): Promise<{ inserted: number; skipped: number; f
 
       for (const item of items) {
         const link = item.link?.trim();
-        const title = item.title?.trim();
+        // Google News ends each headline with the publisher's name
+        const title = link?.startsWith("https://news.google.com/") ? item.title?.trim().replace(/ - [^-]+$/, "") : item.title?.trim();
         if (!link || !title) continue;
 
         const { error } = await supabase.from("news_articles").insert({

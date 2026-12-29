@@ -225,6 +225,15 @@ function lagged(ret: Map<string, number>): Map<string, number> {
 }
 
 /** Reads data_global/*.csv (see quant.global_data). Each value is the percent change versus the previous row. */
+/** Series whose newest value is more than a few days behind the prices: the model would read them as "no move". */
+export function staleGlobals(lastPriceDay: string, dir = "data_global"): string[] {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter((f) => f.endsWith(".csv")).filter((f) => {
+    const last = fs.readFileSync(path.join(dir, f), "utf8").trim().split(/\r?\n/).at(-1)!.split(",")[0];
+    return !(Date.parse(lastPriceDay) - Date.parse(last) <= 5 * 86_400_000);
+  }).map((f) => f.slice(0, -4));
+}
+
 export function loadGlobals(dir = "data_global", only?: string[]): GlobalSeries[] {
   if (!fs.existsSync(dir)) return [];
   const out: GlobalSeries[] = [];

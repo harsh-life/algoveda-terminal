@@ -25,6 +25,8 @@ export interface Decision {
   /** Optional cap on this position as a fraction of equity. */
   weight?: number;
   /** multiplies the sized notional (still capped by maxPositionPct); e.g. 0.5 = half size */
+  /** size the position at exactly `weight` of equity, whatever the number of slots */
+  fixedWeight?: boolean;
   sizeMult?: number;
   /** entry-context labels carried onto the Trade so a learner can study outcomes */
   tags?: Record<string, string>;

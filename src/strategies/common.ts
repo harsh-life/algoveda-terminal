@@ -25,6 +25,18 @@ export function calendarDaysHeld(ctx: StrategyContext, sym: string): number {
   return p ? Math.round((Date.parse(ctx.date) - Date.parse(p.entryDate)) / 86_400_000) : 0;
 }
 
+/** True on the first trading day of a new week, month, quarter or half year, judged by the whole universe's calendar. */
+export function rebalanceDays(universe: Universe, every: unknown): (date: string) => boolean {
+  const days = [...new Set([...universe.values()].flatMap((bars) => bars.map((b) => b.t)))].sort();
+  const month = (d: string) => Number(d.slice(5, 7)) - 1;
+  const key = every === "weekly" ? isoWeekKey
+    : every === "quarterly" ? (d: string) => `${d.slice(0, 4)}-${Math.floor(month(d) / 3)}`
+    : every === "halfyearly" ? (d: string) => `${d.slice(0, 4)}-${Math.floor(month(d) / 6)}`
+    : (d: string) => d.slice(0, 7);
+  const first = new Set(days.filter((d, i) => i > 0 && key(d) !== key(days[i - 1])));
+  return (date) => first.has(date);
+}
+
 export function isoWeekKey(date: string): string {
   const d = new Date(date + "T00:00:00Z");
   const day = (d.getUTCDay() + 6) % 7; // Monday=0

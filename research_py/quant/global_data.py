@@ -21,6 +21,8 @@ def main(start="2018-06-01"):
             if isinstance(d.columns, pd.MultiIndex):
                 d.columns = d.columns.get_level_values(0)
             d = d.dropna(subset=["Close"])
+            if d.empty:
+                raise ValueError("nothing downloaded, the earlier file is kept")
             out = pd.DataFrame({"t": d.index.strftime("%Y-%m-%d"), "c": d["Close"].values})
             out.to_csv(OUT / f"{name}.csv", index=False)
             print(f"{name:10s} {tk:10s} {len(out)} rows, {out.t.iloc[0]} to {out.t.iloc[-1]}")

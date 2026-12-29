@@ -1,6 +1,6 @@
 import type { Bar, Decision, Params, StrategyDef, Universe } from "../types.js";
 import { atr, closes, cmf, realisedVol, rollingMax, sma, trendConsistency, highs } from "../indicators.js";
-import { atrLevels, isoWeekKey, num, perSymbol } from "./common.js";
+import { atrLevels, num, perSymbol, rebalanceDays } from "./common.js";
 
 const flag = (p: Params, k: string) => p[k] === true || p[k] === "true" || p[k] === 1;
 
@@ -31,21 +31,13 @@ export const factorRank: StrategyDef = {
       const c = closes(b);
       return { c, t: sma(c, num(p, "trendN")), hi52: rollingMax(highs(b), 252), vol: realisedVol(c, 60), tc: trendConsistency(c, 50, 60), flow: cmf(b, 60), a: atr(b, num(p, "atrN")) };
     });
+    const isRebalance = rebalanceDays(universe, p.rebalance);
     const bc = benchmark ? closes(benchmark) : [];
     const bSma = benchmark ? sma(bc, num(p, "regimeN")) : [];
     return {
       warmup: Math.max(num(p, "lookback"), 252),
       onBar(ctx) {
-        let isRebalance = false;
-        for (const sym of ctx.symbols) {
-          const i = ctx.idx(sym);
-          if (i >= 1) {
-            const s = ctx.series(sym);
-            isRebalance = p.rebalance === "weekly" ? isoWeekKey(s[i].t) !== isoWeekKey(s[i - 1].t) : s[i].t.slice(0, 7) !== s[i - 1].t.slice(0, 7);
-            break;
-          }
-        }
-        if (!isRebalance) return [];
+        if (!isRebalance(ctx.date)) return [];
 
         // market-regime gate: when the benchmark is below its long MA, hold no new stocks and liquidate to cash
         if (flag(p, "regime") && benchmark) {

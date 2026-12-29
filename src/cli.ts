@@ -8,16 +8,20 @@ import { refreshSymbol } from "./data/yahoo.js";
 import { runBacktest, type BacktestOptions } from "./runner.js";
 import { optimize, type Objective } from "./research/optimize.js";
 import { walkForward } from "./research/walkforward.js";
+import { tournament } from "./research/tournament.js";
+import { fetchDividends, fetchGold, fetchMembers, goldBars, fetchPositions, fetchTotalReturn, membership, totalReturnIndex } from "./research/history.js";
+import { testSignals } from "./research/signals.js";
+import { fillReport, recordFill } from "./paper_fills.js";
 import { monteCarlo } from "./research/montecarlo.js";
 import { STRATEGIES, getStrategy, mergeParams } from "./strategies/index.js";
 import { scaleCosts, resolveCostModel } from "./costs.js";
 import { writeReport } from "./report.js";
 import { analyzeResult } from "./analyze.js";
 import { Learner, saveLessons, loadLessons } from "./learning.js";
-import { initSession, loadSession, runSession } from "./paper.js";
+import { initSession, loadSession, runSession, sessionSymbols } from "./paper.js";
 import { DEFAULT_ENGINE, type EngineConfig } from "./engine.js";
 import { Engine } from "./engine.js";
-import { predictBacktest, writePredictOutputs, loadGlobals, DEFAULT_PREDICT } from "./predict/run.js";
+import { predictBacktest, writePredictOutputs, loadGlobals, staleGlobals, DEFAULT_PREDICT } from "./predict/run.js";
 import { sortedCalendar } from "./data/store.js";
 import type { Bar, Params, Universe } from "./types.js";
 import type { Metrics } from "./metrics.js";
@@ -42,10 +46,15 @@ function engineFromArgs(a: ParsedArgs): Partial<EngineConfig> {
   set("killDrawdown", numFlag(a, "kill"));
   set("regimeSma", numFlag(a, "regime-sma"));
   set("maxParticipation", numFlag(a, "participation"));
+  set("minTurnover", numFlag(a, "min-turnover") ?? 1e7);
+  // not for paper trading: there a gap in the data is a failed download, not a delisting
+  if (a.cmd !== "paper" && a.cmd !== "signals") set("staleExitDays", 30);
   const dd = flag(a, "dd-derisk")?.split(",").map(Number);
   if (dd?.[0]) { e.ddDeriskStart = dd[0]; if (dd[1]) e.ddDeriskFull = dd[1]; if (dd[2]) e.ddDeriskFloor = dd[2]; }
   set("portVolTarget", numFlag(a, "port-vol"));
   set("cashYield", numFlag(a, "cash-yield") !== undefined ? numFlag(a, "cash-yield")! / 100 : 0.06);
+  const index = flag(a, "members");
+  if (index) e.members = membership(index);
   return e;
 }
 
@@ -62,8 +71,10 @@ function load(a: ParsedArgs): { universe: Universe; bench?: Bar[] } {
   const to = flag(a, "to");
   let universe = loadUniverse({ symbols: all, to });
   // tradability screen: median daily turnover (close*volume) over the last 60 bars must clear a floor (default INR 1 crore)
+  // Only for commands about today. Backtests apply the same floor day by day inside the engine,
+  // because choosing stocks by today's turnover would let them see the future.
   const minTurnover = numFlag(a, "min-turnover") ?? 1e7;
-  if (minTurnover > 0) {
+  if (minTurnover > 0 && (a.cmd === "signals" || a.cmd === "paper")) {
     const before = universe.size;
     universe = new Map([...universe].filter(([, bars]) => {
       const t = bars.slice(-60).map((b) => b.c * b.v).sort((x, y) => x - y);
@@ -72,6 +83,15 @@ function load(a: ParsedArgs): { universe: Universe; bench?: Bar[] } {
     if (universe.size < before) console.log(`(liquidity screen: kept ${universe.size}/${before} symbols with median turnover >= INR ${(minTurnover / 1e7).toFixed(2)} cr/day)`);
   }
   if (!universe.size) throw new Error("No usable symbols loaded (need >= 60 bars each).");
+  // the gold fund joins only for the strategy that holds it
+  const wants = a.cmd === "paper" && a.positional[0] !== "init" ? loadSession(a.positional[1] ?? "default").strategy : flag(a, "strategy");
+  if (wants === "shield") {
+    const gold = goldBars();
+    if (!gold) throw new Error("No gold fund prices. Run: npm run bot -- history gold");
+    // no further than the share prices, or the last day would hold gold and no shares
+    const last = to ?? sortedCalendar(universe).at(-1)!;
+    universe.set("GOLDBEES", gold.filter((b) => b.t <= last));
+  }
   let bench = readBars(BENCH) ?? undefined;
   if (bench && to) bench = bench.filter((b) => b.t <= to);
   return { universe, bench };
@@ -99,7 +119,7 @@ function printMetrics(m: Metrics) {
 function btOpts(a: ParsedArgs, universe: Universe, bench?: Bar[]): BacktestOptions {
   const engine = engineFromArgs(a);
   if (flag(a, "strategy") === "buy_hold" && engine.maxPositions === undefined) engine.maxPositions = universe.size;
-  return { strategy: flag(a, "strategy") ?? "trend_ensemble", params: paramsFromArgs(a), engine, from: flag(a, "from"), to: flag(a, "to"), benchmark: bench };
+  return { strategy: flag(a, "strategy") ?? "trend_ensemble", params: paramsFromArgs(a), engine, from: flag(a, "from"), to: flag(a, "to"), benchmark: bench, scoreBenchmark: totalReturnIndex() };
 }
 
 async function main() {
@@ -265,6 +285,36 @@ async function main() {
       for (const { name, m } of rows) console.log(`${name.padEnd(22)}${pad(fx(m.cagrPct), 8)}${pad(fx(m.sharpe), 8)}${pad(fx(m.maxDrawdownPct), 9)}${pad(fx(m.calmar), 8)}${pad(m.trades, 8)}${pad(fx(m.winRatePct, 0), 7)}${pad(fx(m.profitFactor), 6)}${pad(fx(m.exposurePct, 0), 7)}`);
       break;
     }
+    case "tournament": {
+      const { universe, bench } = load(a);
+      const split = flag(a, "split") ?? "2023-01-01";
+      const rows = tournament(universe, bench, engineFromArgs(a), split, undefined, (n) => process.stderr.write(`  ${n}\n`), totalReturnIndex());
+      const cols = (m: Metrics) => `${pad(fx(m.cagrPct, 1), 7)}${pad(fx(m.sharpe), 7)}${pad(fx(m.maxDrawdownPct, 1), 7)}`;
+      console.log(`Universe ${universe.size} symbols. Design years up to ${split}, held out from ${split}. Ranked on design years only.\n`);
+      console.log(`${"".padEnd(26)}${"---- design ----".padStart(21)}   ${"--- held out ---".padStart(21)}`);
+      console.log(`${"entry".padEnd(26)}${pad("CAGR%", 7)}${pad("Sharpe", 7)}${pad("MaxDD%", 7)}   ${pad("CAGR%", 7)}${pad("Sharpe", 7)}${pad("MaxDD%", 7)}${pad("Trades", 8)}`);
+      for (const r of rows) console.log(`${r.name.padEnd(26)}${cols(r.design)}   ${cols(r.holdout)}${pad(r.holdout.trades, 8)}`);
+      const b = rows[0];
+      if (b.design.benchmark && b.holdout.benchmark) console.log(`${`${BENCH}${totalReturnIndex() ? " with dividends" : " (price only)"}`.padEnd(26)}${pad(fx(b.design.benchmark.cagrPct, 1), 7)}${" ".repeat(14)}   ${pad(fx(b.holdout.benchmark.cagrPct, 1), 7)}`);
+      break;
+    }
+    case "history": {
+      // records for honest backtests: history [members|dividends|positions|index|all]
+      const what = a.positional[0] ?? "all";
+      const jobs = { members: fetchMembers, dividends: fetchDividends, positions: fetchPositions, index: fetchTotalReturn, gold: fetchGold };
+      for (const [name, job] of Object.entries(jobs)) if (what === "all" || what === name) await job();
+      break;
+    }
+    case "signals-test": {
+      const index = readBars(BENCH);
+      if (!index) throw new Error(`No ${BENCH} prices in ${DATA_DIR}.`);
+      const { tests, newsDays } = testSignals(index, flag(a, "split"));
+      console.log(`Rank correlation with the ${BENCH} move from the next open. |t| under 2 is indistinguishable from chance.\n`);
+      console.log(`${"signal".padEnd(30)}${pad("days ahead", 12)}  ${"period".padEnd(18)}${pad("days", 6)}${pad("corr", 8)}${pad("t", 7)}`);
+      for (const r of tests) console.log(`${r.label.padEnd(30)}${pad(r.ahead, 12)}  ${r.period.padEnd(18)}${pad(r.days, 6)}${pad(fx(r.ic, 3), 8)}${pad(fx(r.t, 1), 7)}`);
+      if (newsDays < 60) console.log(`\nHeadline tone: ${newsDays} trading days recorded so far, 60 are needed before testing it.`);
+      break;
+    }
     case "optimize": {
       const { universe, bench } = load(a);
       const o = btOpts(a, universe, bench);
@@ -328,6 +378,8 @@ async function main() {
       const { universe, bench } = load(a);
       const o = { ...DEFAULT_PREDICT, warmup: numFlag(a, "warmup") ?? DEFAULT_PREDICT.warmup, costPct: numFlag(a, "cost-pct") ?? (a.flags["with-costs"] !== undefined ? 0.25 : DEFAULT_PREDICT.costPct), minTurnover: numFlag(a, "min-turnover") ?? DEFAULT_PREDICT.minTurnover, minPrice: numFlag(a, "min-price") ?? DEFAULT_PREDICT.minPrice, circuitFilter: a.flags["no-circuit-filter"] === undefined, globals: a.flags["no-globals"] === undefined ? loadGlobals(flag(a, "globals-dir") ?? "data_global", flag(a, "globals")?.split(",")) : [], sizeCost: a.flags["with-costs"] !== undefined && a.flags["flat-cost"] === undefined, baseCostPct: a.flags["with-costs"] !== undefined ? numFlag(a, "base-cost") ?? 0.2 : 0, from: flag(a, "from"), to: flag(a, "to") };
       if (o.globals?.length) console.log(`Using ${o.globals.length} overnight global series: ${o.globals.map((g) => g.name).join(", ")}`);
+      const old = o.globals?.length ? staleGlobals(sortedCalendar(universe).at(-1)!, flag(a, "globals-dir") ?? "data_global") : [];
+      if (old.length) console.warn(`Warning: overnight data is out of date for ${old.join(", ")}. Run: python -m quant.global_data`);
       const t0 = Date.now();
       const res = predictBacktest(universe, bench, o);
       const out = writePredictOutputs(res, o);
@@ -348,6 +400,8 @@ async function main() {
     case "paper": {
       const [sub, name = "default"] = a.positional;
       const { universe, bench } = load(a);
+      // a held stock that has since turned illiquid must stay loaded, or its stop and exit never run
+      if (sub === "run") for (const [s, b] of loadUniverse({ symbols: sessionSymbols(name), minBars: 1 })) universe.set(s, b);
       if (sub === "init") {
         const o = btOpts(a, universe, bench);
         const s = initSession(name, universe, bench, { strategy: o.strategy, params: o.params, engine: o.engine });
@@ -365,7 +419,19 @@ async function main() {
         console.log(`Session ${name} (${s.strategy}) since ${s.startedOn}; last processed ${s.state.lastDate}; equity ₹${Math.round(last?.equity ?? 0).toLocaleString("en-IN")}; cash ₹${Math.round(s.state.cash).toLocaleString("en-IN")}`);
         for (const p of Object.values(s.state.positions)) console.log(`  HOLD ${p.symbol.padEnd(12)} x${p.qty} @ ${fx(p.entryPrice)}  stop ${p.stop ? fx(p.stop) : "—"}`);
         console.log(`Closed trades: ${s.state.trades.length}`);
-      } else throw new Error("usage: paper <init|run|status> [name] [--strategy ...]");
+      } else if (sub === "fill") {
+        // paper fill <name> <SYMBOL> <buy|sell> <price> <YYYY-MM-DD>
+        const [, , symbol, side, price, date] = a.positional;
+        if (!symbol || (side !== "buy" && side !== "sell") || !(Number(price) > 0) || !date) throw new Error("usage: paper fill <name> <SYMBOL> <buy|sell> <price> <YYYY-MM-DD>");
+        recordFill(name, { symbol: symbol.toUpperCase(), side, price: Number(price), date });
+        console.log("Recorded.");
+      } else if (sub === "fills") {
+        const rows = fillReport(name, new Map([...universe, ...loadUniverse({ symbols: loadSession(name).symbols, minBars: 1 })]));
+        if (!rows.length) console.log("No fills in this session yet.");
+        const mean = (v: (number | null)[]) => { const x = v.filter((n): n is number => n !== null); return x.length ? `${fx(x.reduce((s, n) => s + n, 0) / x.length, 0)} over ${x.length}` : "none yet"; };
+        for (const r of rows) console.log(`${r.date} ${r.side.toUpperCase().padEnd(4)} ${r.symbol.padEnd(12)} assumed ${pad(fx(r.assumed), 9)}  day average ${pad(r.typicalBps === null ? "—" : fx(r.typicalBps, 0), 5)} bps  your price ${r.actual === null ? "—" : `${fx(r.actual)} (${fx(r.actualBps!, 0)} bps)`}`);
+        if (rows.length) console.log(`\nWorse than assumed, average basis points: day average ${mean(rows.map((r) => r.typicalBps))}; your prices ${mean(rows.map((r) => r.actualBps))}. The backtests assume 5.`);
+      } else throw new Error("usage: paper <init|run|status|fill|fills> [name] [--strategy ...]");
       break;
     }
     default:
@@ -378,6 +444,7 @@ DATA      universe [--index nifty500,microcap250,...|all]  rebuild config/univer
 RESEARCH  strategies                                  list strategies and parameters
           backtest  --strategy S [--report [file]] [k=v ...]
           compare                                     run every strategy side by side
+          tournament [--split 2023-01-01]             all strategies and overlays, design years vs held-out years
           learn --strategy S --to DATE [--out f]      post-mortem its closed trades, save lessons
           lessons [--file f]                          show what it has learned
           (adaptive) --strategy adaptive base=S [lessons=f]  strategy that vetoes/sizes entries from lessons
@@ -388,6 +455,10 @@ RESEARCH  strategies                                  list strategies and parame
 FORECAST  predict [--warmup 500 --with-costs]    daily forecaster: estimate next open gap and profit, grade, learn from misses
 LIVE-SIM  signals   --strategy S                      what to do at the next open
           paper init|run|status [name] --strategy S   persistent paper-trading session (run daily after fetch)
+          paper fill|fills [name]                      record real prices paid; compare them with the assumed ones
+HONESTY   history [members|dividends|positions|index]  index lists by date, dividends, futures positions, index with dividends
+          signals-test                                 do fund positions or headline tone predict the index?
+          --members nifty100|nifty500                  backtest only the index's members of each date
 
 COMMON    --profile balanced|defensive|aggressive  (see config/profiles.json)
           --symbols A,B  --from YYYY-MM-DD  --to YYYY-MM-DD  --capital 1000000  --max-positions 10

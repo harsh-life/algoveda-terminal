@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Decision, Params, StrategyDef } from "../types.js";
 import { atr } from "../indicators.js";
-import { atrLevels, isoWeekKey, num, perSymbol } from "./common.js";
+import { atrLevels, num, perSymbol, rebalanceDays } from "./common.js";
 
 /** Reads `date,symbol,score` produced by research_py/train_ml.py (out-of-sample by construction). */
 export function loadScores(file: string): Map<string, Map<string, number>> {
@@ -34,21 +34,13 @@ export const mlScores: StrategyDef = {
   create(p: Params, universe) {
     const scores = loadScores(String(p.file));
     const ind = perSymbol(universe, (b) => atr(b, num(p, "atrN")));
+    const isRebalance = rebalanceDays(universe, p.rebalance === "monthly" ? "monthly" : "weekly");
     return {
       warmup: 0,
       onBar(ctx) {
         const today = scores.get(ctx.date);
         if (!today) return [];
-        let isRebalance = false;
-        for (const sym of ctx.symbols) {
-          const i = ctx.idx(sym);
-          if (i >= 1) {
-            const s = ctx.series(sym);
-            isRebalance = p.rebalance === "monthly" ? s[i].t.slice(0, 7) !== s[i - 1].t.slice(0, 7) : isoWeekKey(s[i].t) !== isoWeekKey(s[i - 1].t);
-            break;
-          }
-        }
-        if (!isRebalance) return [];
+        if (!isRebalance(ctx.date)) return [];
         const ranked = [...today.entries()].filter(([sym, sc]) => ctx.idx(sym) >= 0 && sc > num(p, "minScore")).sort((a, b) => b[1] - a[1]).slice(0, num(p, "topN"));
         const keep = new Set(ranked.map(([s]) => s));
         const out: Decision[] = [];

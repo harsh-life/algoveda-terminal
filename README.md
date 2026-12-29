@@ -93,6 +93,7 @@ npm test
 ```
 gen | fetch | info                         data
 strategies | backtest | compare           research
+tournament [--split DATE]                 all strategies, design years vs held-out years
 optimize k=a,b,c ... --objective sharpe   grid search with stability
 walkforward --train 504 --test 126        rolling out-of-sample
 montecarlo --paths 2000                   path uncertainty
@@ -108,7 +109,7 @@ Strategy parameters are passed as `k=v`, e.g. `backtest --strategy donchian entr
 ## Strategies
 
 `sma_cross`, `rsi_reversion`, `donchian`, `supertrend`, `bollinger_reversion`, `macd_adx`,
-`momentum_rotation` (cross-sectional), `trend_ensemble` (6 votes), `ml_scores` (external model), `buy_hold`.
+`momentum_rotation` (cross-sectional), `nse_momentum` (NSE momentum index method), `factor_rank`, `trend_ensemble` (6 votes), `ml_scores` (external model), `buy_hold`.
 Add one by creating a `StrategyDef` in `src/strategies/` — return `Decision`s from `onBar`; the engine does sizing, fills, stops and costs.
 
 ## Daily paper-trading loop
@@ -134,7 +135,37 @@ See "How the bot works now" below. `python -m quant.run all --fast --sample-ever
 
 ---
 
-## Measured results for the trend and momentum strategies (read the caveats)
+## Strategy comparison (December 2026, use these figures)
+
+`npm run bot -- tournament` runs every strategy and overlay, ranks them on the years up to 2022, and shows 2023 onward separately. Liquidity is now judged day by day. Costs, 6% on idle cash and a write-off for delisted stocks are included. Held out figures below, with 5 bps slippage:
+
+| Entry | Today's 750 names: CAGR, worst drop | Every NSE stock incl. delisted: CAGR, worst drop | Same, 100 bps slippage | Same, 30 bps, Rs 10 crore a day only |
+|---|---|---|---|---|
+| `--profile steady` (momentum + index gate) | 23.0%, -7% | 17.0%, -12% | 9.5%, -13% | 12.3%, -14% |
+| `nse_momentum regime=true` | 44.6%, -20% | 22.0%, -20% | 15.4%, -21% | 8.7%, -20% |
+| `nse_momentum` | 58.3%, -35% | 31.0%, -33% | 24.5%, -35% | 8.3%, -36% |
+| `trend_ensemble` + gate | 24.0%, -11% | 11.8%, -17% | 5.4%, -23% | 6.7%, -15% |
+| Nifty 50 index, held (price only) | 8.7% | 9.1% | | |
+
+* The first column is inflated: the list holds only companies that survived.
+* Much of the edge comes from small companies, where real fills are worst.
+* 2020 to 2024 was unusually good for small companies. Do not expect these rates to repeat.
+* `nse_momentum` gate, run with `--max-positions 20 --max-position-pct 0.1 --sizing fixed regime=true`.
+
+## Low loss mix (`--profile shield`)
+
+30% momentum stocks (3 names, no new buys below Nifty's 200 day average), 30% gold fund (GOLDBEES), 40% liquid fund at 6%. Rs 30,000, every NSE stock including delisted, 30 bps slippage:
+
+| | 2020 to 2022 (used to choose) | 2023 to 2026 |
+|---|---|---|
+| Return a year / worst drop / worst month | 15.7% / -6.6% / -2.7% | 9.2% / -10.2% / -3.6% |
+| Same with no stocks (20% gold, 80% fund) | 7.3% / -2.2% / -0.7% | 9.2% / -4.4% / -1.5% |
+
+The stock part added nothing from 2023 on, and gold rallied hard in that period. Start it with `npm run bot -- history gold`, then `paper init lowloss --profile shield --capital 30000` with `ALGOVEDA_DATA=data500`.
+
+## Older results for the trend and momentum strategies (superseded)
+
+These were measured with a liquidity screen that used today's turnover for past years, which lets a backtest see the future. Kept for the record.
 
 Method: parameters chosen on **2016–2022 only**; **2023-01 → 2026-12 was run once as an untouched hold-out**.
 Costs (STT, stamp, GST, DP), 5 bps slippage, liquidity cap and 6% cash yield are all included.
@@ -188,7 +219,7 @@ Daily idea: buy near the close, sell at the next open ("overnight gap"), only st
 ## Data tools
 
 * `python -m quant.global_data`: 26 free overnight series via yfinance (US, Europe, Asia indices, oil, gold, silver, both VIXs, Bank Nifty, USD/INR, dollar index, US 10 year). Related markets are averaged into one block each. US and Europe close before the next Indian open, so nothing looks ahead. GIFT Nifty has no free history on Yahoo and is not included.
-* `python -m quant.bhav_download` then `python -m quant.bhav_build`: NSE daily bhavcopy since 2019 for every stock that traded (delisted included) into `data_bhav/`. NSE's own adjusted previous close is chained so splits do not create fake gaps. Index funds and symbols failing a previous-close check are dropped (296).
+* `python -m quant.bhav_download` then `python -m quant.bhav_build`: NSE daily bhavcopy since 2019 for every stock that traded (delisted and trade-for-trade included) into `data_bhav/`. NSE's own adjusted previous close is chained so splits do not create fake gaps. Index funds and symbols failing a previous-close check are dropped (296).
 * Yahoo opens match NSE official opens (checked on 12 stocks with `jugaad-data`).
 
 ## Measured results (overnight gap, top 5 picks a day, out of sample)
@@ -201,7 +232,7 @@ Before fees and taxes, which is how the dashboard shows them:
 | Tree models, Yahoo data | 2020 to 2026 | +0.68% (85% winning days, 32% of days at +1%) | -31% |
 | Tree models, hold-out only (decided on 2020 to 2023) | 2024 onward | about +0.35% after 0.25% cost | -10% |
 
-With realistic costs (about 0.2% fees plus 0.1% to 0.6% slippage depending on liquidity) the forecaster measured **+0.24% a day**, deepest drop -22%, and about -7% when it skips weak days. A steady 1% to 2% a day was not reached and nothing here supports expecting it.
+With realistic costs (about 0.2% fees plus 0.1% to 0.6% slippage depending on liquidity) the forecaster measures **+0.23% a day** (top 5), deepest drop -29%, after the December 2026 fix to its regression and with trade-for-trade stocks included. It ranks stocks usefully but its error on the size of a gap (1.04%) is still no better than guessing zero (0.96%). The tree model rows above were not re-run. A steady 1% to 2% a day was not reached and nothing here supports expecting it.
 
 What each addition did:
 
@@ -232,6 +263,7 @@ The pipeline itself uses the modelling, portfolio and TA-Lib ones; the rest are 
 |---|---|
 | OMON, DLV, DEALS | Options chain with max pain, implied volatility and delta; delivery share; bulk and block deals |
 | TA, RV, CRD, SHP | Technical readings, peer comparison, credit, shareholding |
+| POI, PRED, OWN, RES, WX | Participant positions in index derivatives; event odds; insider and large holder filings; result filings; farm belt rain |
 | COT, CBRT, FRED, ECFC | Futures positioning, central bank rates, US series, economic forecasts |
 | RISK, SIZE | Value at risk, stress and limit breaches; position size from `config/risk.json` |
 | NA, BRIEF, SCORE | News reading, a five day view of one stock, and how past views turned out |
@@ -240,3 +272,14 @@ The pipeline itself uses the modelling, portfolio and TA-Lib ones; the rest are 
 NA, BRIEF and SCORE use Gemini when `GEMINI_API_KEY` is set in `.env`. Free tier limits are low and Google may use free tier requests for training. NSE MCP data is never sent to it.
 
 Command line runs use the synthetic `data` folder unless `ALGOVEDA_DATA=data500` is set. The launcher sets it for you.
+
+## Dashboard
+
+`npm start`, then open http://localhost:4177.
+
+- **Overview** shows the practice portfolios, waiting orders, the market filter, warnings and what testing has shown (`config/scorecard.json`).
+- **Paper testing** places your own pretend trades, which fill at the next day's opening price, and starts or removes strategy tests. No real order is ever sent.
+
+## Database (optional)
+
+The news pipeline (`npm run pulse`) writes to Supabase. In a new project, run the files in `src/pulse/db/` starting with `schema.sql`, then turn on row level security for every table so only the secret key can read or write. Keys go in `.env`, which git ignores.

@@ -27,7 +27,7 @@ def stat(r):
 
 
 def main():
-    panel = build_panel(load_prices(min_turnover=1e7))
+    panel = build_panel(load_prices(min_turnover=1e7), 1e7)
     tree = pd.read_pickle("signals/oos_scores_y_gap1.pkl")[["score"]].rename(columns={"score": "tree"})
     r = pd.read_csv("signals/rls_gap.csv", parse_dates=["date"]).rename(columns={"date": "t", "gap": "rls"}).set_index(["t", "symbol"])
     df = tree.join(r, how="inner").join(panel[["y_gap1", "trade_ok"]]).rename(columns={"y_gap1": "y"}).dropna()

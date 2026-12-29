@@ -1,0 +1,13 @@
+{
+  "id": "levitatelabs/algoveda-gpu-seq",
+  "title": "algoveda-gpu-seq",
+  "code_file": "train.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": false,
+  "dataset_sources": [
+    "levitatelabs/algoveda-panel2"
+  ]
+}

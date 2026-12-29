@@ -98,8 +98,16 @@ export async function scoreSentiment(): Promise<{ scored: number; skipped: numbe
   const validTickers = new Set(universe.map((u) => u.ticker));
   const limit = Number(process.env.SENTIMENT_BATCH_LIMIT ?? DEFAULT_BATCH_LIMIT);
 
-  const { data: scoredIds } = await supabase.from("sentiment_scores").select("source_id");
-  const alreadyScored = new Set((scoredIds ?? []).map((r) => r.source_id).filter(Boolean));
+  // ask about these candidates only: reading the whole table stops at 1000 rows and would score old ones again
+  const scoredAmong = async (ids: unknown[]) => {
+    const seen = new Set<unknown>();
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data, error } = await supabase.from("sentiment_scores").select("source_id").in("source_id", ids.slice(i, i + 100) as string[]);
+      if (error) throw error;
+      for (const r of data ?? []) seen.add(r.source_id);
+    }
+    return seen;
+  };
 
   let scored = 0;
   let skipped = 0;
@@ -112,7 +120,8 @@ export async function scoreSentiment(): Promise<{ scored: number; skipped: numbe
     .limit(limit * 3); // over-fetch since some will already be scored
   if (newsError) throw newsError;
 
-  const newsToScore = (newsCandidates ?? []).filter((c) => !alreadyScored.has(c.id)).slice(0, limit);
+  const scoredNews = await scoredAmong((newsCandidates ?? []).map((c) => c.id));
+  const newsToScore = (newsCandidates ?? []).filter((c) => !scoredNews.has(c.id)).slice(0, limit);
   for (const article of newsToScore) {
     const result = await classify(apiKey, article.title, article.raw_summary ?? "", validTickers);
     if (!result) {
@@ -143,7 +152,8 @@ export async function scoreSentiment(): Promise<{ scored: number; skipped: numbe
     .limit(redditLimit * 3);
   if (redditError) throw redditError;
 
-  const redditToScore = (redditCandidates ?? []).filter((c) => !alreadyScored.has(c.id)).slice(0, redditLimit);
+  const scoredPosts = await scoredAmong((redditCandidates ?? []).map((c) => c.id));
+  const redditToScore = (redditCandidates ?? []).filter((c) => !scoredPosts.has(c.id)).slice(0, redditLimit);
   for (const post of redditToScore) {
     const result = await classify(apiKey, post.title, post.selftext ?? "", validTickers);
     if (!result) {

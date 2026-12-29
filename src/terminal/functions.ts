@@ -8,15 +8,16 @@ import { runBacktest } from "../runner.js";
 import { STRATEGIES, getStrategy, mergeParams } from "../strategies/index.js";
 import { coerce } from "../util/args.js";
 import type { Params } from "../types.js";
-import { BENCH, bars, companyNames, dataDir, latestDate, readJson, ret, rowFor, sectors, snapshot, type Row } from "./market.js";
+import { BENCH, bars, companyNames, nseSymbol, dataDir, latestDate, readJson, ret, rowFor, sectors, snapshot, type Row } from "./market.js";
 import { matching, stories } from "./news.js";
 import { col, f, need, p, text, type Block, type Column, type Fn, type Result } from "./kit.js";
 import { ONLINE, liveQuote, quoteBlock } from "./online.js";
 import { ANALYTICS } from "./analytics.js";
 import { READING } from "./reading.js";
 import { RISK } from "./risk.js";
+import { WORLD_FNS } from "./world.js";
 import { healthList, offline } from "../sources/http.js";
-import { googleNews, yahooChart } from "../sources/open.js";
+import { googleNews, yahooChart, yahooNews } from "../sources/open.js";
 import { compileFilter } from "./screen.js";
 
 const source = () => `local prices (${path.basename(dataDir())})`;
@@ -102,7 +103,7 @@ const FNS: Fn[] = [
     run: async ({ symbol }) => {
       if (symbol) {
         const found = await headlines(symbol);
-        return { title: `${symbol} headlines`, symbol, asOf: found.items[0]?.at.slice(0, 10), source: "stored RSS feeds and Google News",
+        return { title: `${symbol} headlines`, symbol, asOf: found.items[0]?.at.slice(0, 10), source: "stored RSS feeds, Google News and Yahoo Finance",
           blocks: found.items.length ? [...(found.note ? [text(found.note)] : []), { type: "news", items: found.items.slice(0, 80) }] : [text(found.note ?? "No headline names this company.")] };
       }
       const all = stories();
@@ -345,6 +346,7 @@ const FNS: Fn[] = [
   ...ANALYTICS,
   ...READING,
   ...RISK,
+  ...WORLD_FNS,
   {
     code: "HELP", aliases: ["?"], usage: "HELP", help: "This list",
     run: () => ({ title: "Functions", source: "terminal", blocks: [
@@ -375,7 +377,10 @@ async function headlines(symbol: string): Promise<{ items: ReturnType<typeof sto
   const query = name ? `"${name.replace(/\b(limited|ltd\.?)\s*$/i, "").trim()}"` : `"${symbol}" NSE`;
   try {
     const seen = new Set(mine.map((x) => x.title.toLowerCase()));
-    const fresh = (await googleNews(query)).filter((x) => !seen.has(x.title.toLowerCase()));
+    const [google, yahoo] = await Promise.allSettled([googleNews(query), yahooNews(`${nseSymbol(symbol)}.NS`)]);
+    if (google.status === "rejected" && yahoo.status === "rejected") throw google.reason;
+    // the same story often comes from both, so each title is kept once
+    const fresh = [google, yahoo].flatMap((r) => (r.status === "fulfilled" ? r.value : [])).filter((x) => !seen.has(x.title.toLowerCase()) && !!seen.add(x.title.toLowerCase()));
     return { items: [...mine, ...fresh].sort((a, b) => (a.at < b.at ? 1 : -1)) };
   } catch (e) {
     return { items: mine, note: `Stored headlines only. ${(e as Error).message}` };

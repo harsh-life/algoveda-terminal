@@ -11,6 +11,8 @@ export interface BacktestOptions {
   from?: string;
   to?: string;
   benchmark?: Bar[];
+  /** index the result is compared with, if not the one the strategy reads (one that includes dividends) */
+  scoreBenchmark?: Bar[];
   /** liquidate open positions on the last bar so every trade is accounted for */
   closeAtEnd?: boolean;
 }
@@ -48,7 +50,7 @@ export function runBacktest(universe: Universe, opts: BacktestOptions): Backtest
   }
   if (dates.length && opts.closeAtEnd !== false) engine.closeAll(dates[dates.length - 1]);
 
-  const bc = benchmarkCurve(opts.benchmark, dates, engine.cfg.capital);
+  const bc = benchmarkCurve(opts.scoreBenchmark ?? opts.benchmark, dates, engine.cfg.capital);
   const metrics = computeMetrics(engine.state.equityCurve, engine.state.trades, { benchmark: bc, totalCosts: engine.state.totalCosts });
   return { strategy: def.name, params, config: engine.cfg, curve: engine.state.equityCurve, trades: engine.state.trades, metrics, benchmarkCurve: bc, state: engine.state };
 }

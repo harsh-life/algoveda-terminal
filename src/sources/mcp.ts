@@ -23,6 +23,20 @@ function server(name: string): McpServer {
   return s;
 }
 
+type Reply = { id?: number; result?: unknown; error?: { message: string } };
+
+/** The answer comes as plain JSON or as an event stream, which may hold notifications before the reply. */
+export function readReply(body: string, id = 1): Reply {
+  if (body.trimStart().startsWith("{")) return JSON.parse(body) as Reply;
+  for (const event of body.split(/\r?\n\r?\n/)) {
+    const data = event.split(/\r?\n/).filter((l) => l.startsWith("data:")).map((l) => l.slice(5)).join("\n").trim();
+    if (!data) continue;
+    const msg = JSON.parse(data) as Reply;
+    if (msg.id === id) return msg;
+  }
+  throw new Error("the server sent no reply to the request");
+}
+
 async function rpc(s: McpServer, method: string, params: unknown, session: string | null, notify = false) {
   const extra = Object.fromEntries(Object.entries(s.headers ?? {}).map(([k, v]) => [k, v.replace(/\$\{(\w+)\}/g, (_, n: string) => process.env[n] ?? "")]));
   const res = await request(s.url, {
@@ -32,9 +46,7 @@ async function rpc(s: McpServer, method: string, params: unknown, session: strin
   }, 30_000);
   const body = await res.text();
   if (notify) return { session: res.headers.get("mcp-session-id"), result: undefined };
-  // The answer comes either as plain JSON or as a short event stream.
-  const json = body.trimStart().startsWith("{") ? body : body.split(/\r?\n/).filter((l) => l.startsWith("data:")).map((l) => l.slice(5)).join("");
-  const msg = JSON.parse(json) as { result?: unknown; error?: { message: string } };
+  const msg = readReply(body);
   if (msg.error) throw new Error(msg.error.message);
   return { session: res.headers.get("mcp-session-id"), result: msg.result };
 }

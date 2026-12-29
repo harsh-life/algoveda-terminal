@@ -134,11 +134,14 @@ export async function computeTechnicals(): Promise<{ tickersProcessed: number; r
 
   for (const row of watchlist ?? []) {
     const ticker = row.ticker as string;
-    const { data: priceRows, error: priceError } = await supabase
+    // newest first, so the 1000 row cap drops the oldest days rather than the latest ones
+    const { data: newest, error: priceError } = await supabase
       .from("price_data")
       .select("date, open, high, low, close, volume")
       .eq("ticker", ticker)
-      .order("date", { ascending: true });
+      .order("date", { ascending: false })
+      .limit(1000);
+    const priceRows = newest ? [...newest].reverse() : null;
 
     if (priceError || !priceRows || priceRows.length < 20) continue; // not enough history for meaningful indicators
 

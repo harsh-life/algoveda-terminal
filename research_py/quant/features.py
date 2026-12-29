@@ -103,7 +103,7 @@ def stock_features(df: pd.DataFrame, bench: pd.DataFrame | None) -> pd.DataFrame
 CS_RANK = ["ret5", "ret21", "ret63", "mom12_1", "vol60", "rsi14", "dist_sma50", "vol_spike", "gap_avg5", "intraday_avg5", "off52h", "rel21"]
 
 
-def build_panel(prices: dict[str, pd.DataFrame]) -> pd.DataFrame:
+def build_panel(prices: dict[str, pd.DataFrame], min_turnover: float = 0.0) -> pd.DataFrame:
     """Long panel indexed (date, symbol): features, cross-sectional ranks, and forward labels (labels are never features)."""
     bench = prices.get(BENCH)
     parts = []
@@ -117,7 +117,10 @@ def build_panel(prices: dict[str, pd.DataFrame]) -> pd.DataFrame:
         f["y_gap1"] = (o.shift(-1) / c - 1) * 100
         f["y_cc5"] = (c.shift(-5) / c - 1) * 100
         f["symbol"] = sym
-        parts.append(f.reset_index())
+        if min_turnover > 0:  # only the days the stock was liquid, judged on what was known then
+            f = f[((c * df["v"]).rolling(60).median() >= min_turnover).values]
+        # half precision is plenty for features and halves the memory of the whole market
+        parts.append(f.astype({k: "float32" for k in f.columns if k != "symbol"}).reset_index())
     panel = pd.concat(parts, ignore_index=True).set_index(["t", "symbol"]).sort_index()
     g = panel.groupby(level="t")
     for col in CS_RANK:

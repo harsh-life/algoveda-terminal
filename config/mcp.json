@@ -9,6 +9,16 @@
       "name": "nse-eod",
       "url": "https://mcp.nseindia.in/bhavcopy/cm/mcp",
       "about": "NSE official: end of day history, valuations, breadth and corporate actions. Information only, no redistribution or commercial use."
+    },
+    {
+      "name": "finhot",
+      "url": "https://finhot.wangdada8208.xyz/api/mcp",
+      "about": "Third party, unverified: news wire digest from regulators and financial sources. No key. Check anything important at the original source."
+    },
+    {
+      "name": "fizland",
+      "url": "https://fizland.com/api/mcp",
+      "about": "Third party, unverified: US insider, institutional and congress trades from public filings. No key."
     }
   ]
 }

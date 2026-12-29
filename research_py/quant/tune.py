@@ -59,7 +59,7 @@ def stats(r):
 
 def main():
     prices = load_prices(min_turnover=1e7)
-    panel = build_panel(prices)
+    panel = build_panel(prices, 1e7)
     sc = pd.read_pickle("signals/oos_scores_y_gap1.pkl")
     df = sc[["score"]].join(panel[["y_gap1", "vol20", "trade_ok", "range_pct"]]).rename(columns={"y_gap1": "y"})
     df["close"] = pd.concat({s: p["c"] for s, p in prices.items() if s != "NIFTY50"}, names=["symbol"]).swaplevel().reindex(df.index).values

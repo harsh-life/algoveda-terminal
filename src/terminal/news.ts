@@ -78,7 +78,10 @@ export async function refreshNews() {
   for (const feed of feeds) {
     try {
       for (const item of (await parser.parseURL(feed.url)).items ?? []) {
-        const link = item.link?.trim(), title = decode(item.title?.trim() ?? "");
+        const link = item.link?.trim();
+        let title = decode(item.title?.trim() ?? "");
+        // Google News ends each headline with the publisher's name
+        if (link?.startsWith("https://news.google.com/")) title = title.replace(/ - [^-]+$/, "");
         if (!link || !title || !/^https?:\/\//i.test(link)) continue;
         const at = item.isoDate ?? byLink.get(link)?.at ?? new Date().toISOString();
         byLink.set(link, { source: feed.source, title, link, at });

@@ -39,7 +39,7 @@ export async function feedGroup(group: "world" | "official"): Promise<{ items: S
 
 const NSE_RSS = "https://nsearchives.nseindia.com/content/RSS/";
 
-export async function nseFilings(kind: "Online_announcements" | "Board_Meetings" | "Corporate_action" | "Shareholding_Pattern"): Promise<(Story & { company: string })[]> {
+export async function nseFilings(kind: "Online_announcements" | "Board_Meetings" | "Corporate_action" | "Shareholding_Pattern" | "Insider_Trading" | "Sast_Regulation29" | "Financial_Results"): Promise<(Story & { company: string })[]> {
   const items = await feed("nse-filings", `${NSE_RSS}${kind}.xml`);
   return items.map((i) => {
     const company = decode(i.title?.trim() ?? "").replace(/\s+-\s+Ex-Date.*$/s, "");
@@ -110,7 +110,9 @@ export async function yahooChart(symbol: string, range: string, interval: string
   const q = x.indicators.quote[0] ?? {};
   const points = (x.timestamp ?? []).flatMap((time, i) => (q.close?.[i] != null ? [{ time, close: q.close[i]!, volume: q.volume?.[i] ?? 0 }] : []));
   const price = x.meta.regularMarketPrice;
-  return { price, changePct: x.meta.regularMarketChangePercent ?? (price / x.meta.chartPreviousClose - 1) * 100, time: x.meta.regularMarketTime, currency: x.meta.currency, points };
+  // chartPreviousClose is the close before the whole range, so it is only the previous day on a one day chart
+  const previous = range === "1d" ? x.meta.chartPreviousClose : (points.at(-2)?.close ?? NaN);
+  return { price, changePct: x.meta.regularMarketChangePercent ?? (price / previous - 1) * 100, time: x.meta.regularMarketTime, currency: x.meta.currency, points };
 }
 
 export interface YieldDay { date: string; yields: Record<string, number> }
@@ -164,3 +166,34 @@ export async function disasters(): Promise<Story[]> {
 }
 
 export const fearGreed = () => getJson<{ data: { value: string; value_classification: string }[] }>("alternative.me", "https://api.alternative.me/fng/?limit=1", 3600);
+
+export interface Odds { event: string; outcome: string; odds: number; week: number; volume: number }
+
+/** The busiest open questions under one Polymarket topic, with the price of "Yes" read as a chance. */
+export async function predictionMarkets(tag: string): Promise<Odds[]> {
+  const list = await getJson<{ title: string; volume24hr?: number; markets?: { question: string; groupItemTitle?: string; outcomePrices?: string; oneWeekPriceChange?: number; closed?: boolean }[] }[]>(
+    "polymarket", `https://gamma-api.polymarket.com/events?closed=false&order=volume24hr&ascending=false&limit=8&tag_slug=${encodeURIComponent(tag)}`, 600);
+  return list.flatMap((e) => {
+    const open = (e.markets ?? []).flatMap((m) => {
+      const yes = m.outcomePrices ? Number((JSON.parse(m.outcomePrices) as string[])[0]) : NaN;
+      return !m.closed && yes > 0 && yes < 1 ? [{ event: e.title, outcome: m.groupItemTitle || "Yes", odds: yes * 100, week: (m.oneWeekPriceChange ?? NaN) * 100, volume: e.volume24hr ?? 0 }] : [];
+    });
+    return open.sort((a, b) => b.odds - a.odds).slice(0, 3); // the likeliest answers of each question
+  });
+}
+
+/** Rain in millimetres at each point: the past 30 days and the coming 7. */
+export async function rainfall(points: [number, number][]): Promise<{ past: number; ahead: number }[]> {
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${points.map((p) => p[0]).join(",")}&longitude=${points.map((p) => p[1]).join(",")}&daily=precipitation_sum&past_days=30&forecast_days=7&timezone=Asia%2FKolkata`;
+  type Place = { daily: { precipitation_sum: (number | null)[] } };
+  const r = await getJson<Place | Place[]>("open-meteo", url, 3600);
+  const total = (v: (number | null)[]) => v.reduce<number>((a, b) => a + (b ?? 0), 0);
+  return (Array.isArray(r) ? r : [r]).map((p) => ({ past: total(p.daily.precipitation_sum.slice(0, 30)), ahead: total(p.daily.precipitation_sum.slice(30)) }));
+}
+
+/** Yahoo's headline feed for one listed share. */
+export async function yahooNews(symbol: string): Promise<Story[]> {
+  return (await feed("yahoo-news", `https://feeds.finance.yahoo.com/rss/2.0/headline?s=${encodeURIComponent(symbol)}&region=IN&lang=en-IN`))
+    .map((i) => ({ source: "Yahoo Finance", title: decode(i.title?.trim() ?? ""), link: web(i.link), at: i.isoDate ?? "" }))
+    .filter((s) => s.title && s.link);
+}

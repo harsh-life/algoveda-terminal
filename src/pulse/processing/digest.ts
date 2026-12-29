@@ -3,16 +3,13 @@ import { pathToFileURL } from "node:url";
 import { getSupabaseClient } from "../db/supabase_client.js";
 import { analyzeTechnicals } from "./technical_analysis.js";
 import { scoreConfidence, type ConfidenceInput } from "./confidence_score.js";
+import { allRows, istDate } from "../db/pages.js";
 
 const DIVERGENCE_PRICE_THRESHOLD_PCT = 2;
 // How many trading days ahead each signal is "held accountable" for. Kept as
 // a plain constant (not per-ticker configurable) so the accuracy track
 // record stays apples-to-apples across every prediction.
 const PREDICTION_TARGET_DAYS = 7;
-
-function today(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 function addDays(dateStr: string, days: number): string {
   const d = new Date(dateStr);
@@ -34,7 +31,7 @@ const ADVANCED_TECHNICAL_COLUMNS = "cci_20, williams_r_14";
 
 export async function buildDigest(): Promise<{ tickersInDigest: number; divergences: number }> {
   const supabase = getSupabaseClient();
-  const digestDate = today();
+  const digestDate = istDate();
 
   // Checked once, not per-ticker - avoids every single ticker's technicals
   // query silently failing (and previously, silently being swallowed) if
@@ -99,14 +96,11 @@ export async function buildDigest(): Promise<{ tickersInDigest: number; divergen
   // Sentiment from the last 24h, joined back to tickers via sentiment_scores.ticker
   // (populated by sentiment_score.ts's Groq classification).
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const { data: recentSentiment } = await supabase
-    .from("sentiment_scores")
-    .select("ticker, sentiment, confidence")
-    .not("ticker", "is", null)
-    .gte("scored_at", since);
+  const recentSentiment = await allRows<{ ticker: string; sentiment: string; confidence: number }>((a, b) =>
+    supabase.from("sentiment_scores").select("ticker, sentiment, confidence").not("ticker", "is", null).gte("scored_at", since).order("scored_at").range(a, b));
 
   const sentimentByTicker = new Map<string, Array<{ sentiment: string; confidence: number }>>();
-  for (const row of recentSentiment ?? []) {
+  for (const row of recentSentiment) {
     const list = sentimentByTicker.get(row.ticker as string) ?? [];
     list.push({ sentiment: row.sentiment as string, confidence: row.confidence as number });
     sentimentByTicker.set(row.ticker as string, list);
@@ -116,12 +110,11 @@ export async function buildDigest(): Promise<{ tickersInDigest: number; divergen
   // trend_signal scoring (not enough accumulated history yet to backtest
   // whether it predicts anything, unlike the price technicals).
   const insiderSince = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const { data: recentInsiderTrades } = await supabase
-    .from("insider_trades")
-    .select("ticker, transaction_type")
-    .gte("transaction_date", insiderSince);
+  // the table comes from an optional migration, so a missing one is not an error here
+  const recentInsiderTrades = await allRows<{ ticker: string; transaction_type: string }>((a, b) =>
+    supabase.from("insider_trades").select("ticker, transaction_type").gte("transaction_date", insiderSince).order("transaction_date").range(a, b)).catch(() => []);
   const insiderCountsByTicker = new Map<string, { buy: number; sell: number }>();
-  for (const t of recentInsiderTrades ?? []) {
+  for (const t of recentInsiderTrades) {
     const counts = insiderCountsByTicker.get(t.ticker as string) ?? { buy: 0, sell: 0 };
     if (t.transaction_type === "Buy") counts.buy++;
     else if (t.transaction_type === "Sell") counts.sell++;

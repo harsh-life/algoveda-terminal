@@ -26,28 +26,43 @@ def main():
             if "Sgmt" in d.columns:
                 d = d[d["Sgmt"] == "CM"]
             d["TIMESTAMP"] = pd.to_datetime(d["TIMESTAMP"]).dt.strftime("%d-%b-%Y")
-        d = d[["SYMBOL", "SERIES", "OPEN", "HIGH", "LOW", "CLOSE", "PREVCLOSE", "TOTTRDQTY", "TIMESTAMP"]]
-        d = d[d["SERIES"].astype(str).str.strip() == "EQ"]
+        d = d[["SYMBOL", "SERIES", "OPEN", "HIGH", "LOW", "CLOSE", "PREVCLOSE", "TOTTRDQTY", "TIMESTAMP", "ISIN"]]
+        # BE and BZ are the same shares moved to trade-for-trade (no intraday); leaving them out made a stock
+        # look delisted the day the exchange put it under watch
+        d = d[d["SERIES"].astype(str).str.strip().isin(["EQ", "BE", "BZ"])]
         parts.append(d)
     df = pd.concat(parts, ignore_index=True)
     df["t"] = pd.to_datetime(df["TIMESTAMP"], format="%d-%b-%Y", errors="coerce")
     df = df.dropna(subset=["t"]).rename(columns={"OPEN": "o0", "HIGH": "h0", "LOW": "l0", "CLOSE": "c0", "PREVCLOSE": "p0", "TOTTRDQTY": "v"})
     df = df[(df.o0 > 0) & (df.c0 > 0) & (df.p0 > 0) & (df.h0 >= df.l0)].sort_values(["SYMBOL", "t"]).drop_duplicates(["SYMBOL", "t"])
     # NSE gives no adjusted history, so chain daily returns; clip absurd single-day moves that are data errors (circuit bands stop at 20%)
-    df["r"] = (df.c0 / df.p0).clip(0.5, 2.0)
+    # NSE's previous close is not reduced for cash dividends, so on the ex date the payment is added back
+    # (without this a 3% dividend reads as a 3% fall). Needs: npm run bot -- history dividends
+    paid = Path("data_history/dividends.csv")
+    base = df.p0
+    if paid.exists():
+        d = pd.read_csv(paid, parse_dates=["exDate"]).rename(columns={"symbol": "SYMBOL", "exDate": "t"})
+        amount = df.merge(d, on=["SYMBOL", "t"], how="left").amount.fillna(0).values
+        amount = np.where(amount < 0.3 * df.p0.values, amount, 0)  # larger than this is a misread line
+        base = df.p0 - amount
+        print(f"dividends added back on {int((amount > 0).sum()):,} ex dates")
+    else:
+        print("no data_history/dividends.csv: prices will not include dividends")
+    df["r"] = (df.c0 / base).clip(0.5, 2.0)
     shutil.rmtree(OUT, ignore_errors=True)  # generated output, rebuilt from bhav/ every time
     OUT.mkdir(exist_ok=True)
     n = 0
     dropped: list[str] = []
-    import re
-    fund_name = re.compile(r"(BEES|ETF|IETF|GOLD|SILVER|LIQUID|GILT|SENSEX|NIFTY|MON100|MOM100|MAFANG|HNGSNG|SETF|LOWVOL|QUAL30|CASE$|BOND|GSEC|MIDCAP$)")
+    # mutual fund units (ETFs, liquid and gold funds) carry ISINs starting INF, companies INE. Matching names
+    # instead also threw out companies such as PNB Gilts and Goldiam.
+    funds = set(df.loc[df.ISIN.astype(str).str.startswith("INF"), "SYMBOL"])
     nifty = pd.read_csv("data500/NIFTY50.csv", parse_dates=["t"]).set_index("t")["c"].pct_change()
     for sym, g in df.groupby("SYMBOL"):
         if len(g) < 60:
             continue
         g = g.copy()
         # data quality gate: a real stock's previous close equals yesterday's close except on rare corporate action days
-        if fund_name.search(sym):
+        if sym in funds:
             dropped.append(sym)
             continue
         rr = pd.Series(g.r.values - 1, index=g.t.values)
