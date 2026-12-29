@@ -17,10 +17,11 @@
 <main>
   <header class="top"><div><h1 id="title">Algoveda</h1><p class="sub" id="subtitle">Sent from your computer</p></div></header>
   <form id="login" class="card">
-    <b>Passphrase</b>
-    <input id="password" type="password" autocomplete="current-password" required>
-    <button class="primary">Open</button>
-    <p class="hint" id="message">It is SITE_PASSWORD in the .env file on your computer.</p>
+    <b>Sign in</b>
+    <input id="username" placeholder="Username" autocomplete="username" autocapitalize="none" required>
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
+    <button class="primary">Sign in</button>
+    <p class="hint" id="message"></p>
   </form>
   <section id="view"></section>
 </main>

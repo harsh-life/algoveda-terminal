@@ -1,6 +1,6 @@
 // Sends what the dashboard shows to Supabase, encrypted, so the website can display it.
 //   npm run sync        (the running dashboard also does this every 5 minutes)
-// Needs SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and SITE_PASSWORD in .env.
+// Needs SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SITE_USERNAME and SITE_PASSWORD in .env.
 import { createCipheriv, pbkdf2Sync, randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -23,20 +23,23 @@ export function seal(value: unknown, password: string) {
   return { salt: salt.toString("base64"), iv: iv.toString("base64"), data: data.toString("base64") };
 }
 
+/** The website makes the same string from what is typed, so both must be right to open the data. */
+export const siteSecret = (user: string, password: string) => `${user}\n${password}`;
+
 export const canSync = () => {
   dotenv.config({ path: path.resolve(".env"), quiet: true });
-  return !!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY && (process.env.SITE_PASSWORD?.length ?? 0) >= 12);
+  return !!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.SITE_USERNAME && (process.env.SITE_PASSWORD?.length ?? 0) >= 12);
 };
 
 export async function pushSnapshot() {
-  if (!canSync()) throw new Error("Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and SITE_PASSWORD (12 characters or more) in .env.");
+  if (!canSync()) throw new Error("Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SITE_USERNAME and SITE_PASSWORD (12 characters or more) in .env.");
   const news = liveNews();
   const snapshot = {
     overview: overview(), leaders: leaders(), manual: manualView(), events: events(),
     filings: news.filings.slice(0, 60),
   };
   const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
-  const { error } = await db.from("site_snapshot").upsert({ id: 1, updated_at: new Date().toISOString(), ...seal(snapshot, process.env.SITE_PASSWORD!) });
+  const { error } = await db.from("site_snapshot").upsert({ id: 1, updated_at: new Date().toISOString(), ...seal(snapshot, siteSecret(process.env.SITE_USERNAME!, process.env.SITE_PASSWORD!)) });
   if (error) throw new Error(error.message);
 }
 

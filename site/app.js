@@ -28,7 +28,7 @@ async function load() {
   const [row] = await res.json();
   if (!row) throw new Error("Nothing has been sent yet. Start the dashboard on your computer, or run npm run sync.");
   if (row.updated_at === sentAt) return;
-  try { data = await open(row); } catch { throw new Error("Wrong passphrase."); }
+  try { data = await open(row); } catch { throw new Error("Wrong username or password."); }
   sentAt = row.updated_at;
 }
 
@@ -73,9 +73,9 @@ function render() {
 async function start() {
   if (!password) return;
   try { await load(); sessionStorage.setItem("algoveda", password); render(); }
-  catch (e) { if (e.message === "Wrong passphrase.") { password = ""; sessionStorage.removeItem("algoveda"); } $("#message").textContent = e.message; }
+  catch (e) { if (e.message === "Wrong username or password.") { password = ""; sessionStorage.removeItem("algoveda"); } $("#message").textContent = e.message; }
 }
-$("#login").addEventListener("submit", (e) => { e.preventDefault(); password = $("#password").value; $("#message").textContent = "Opening..."; start(); });
+$("#login").addEventListener("submit", (e) => { e.preventDefault(); password = `${$("#username").value.trim()}\n${$("#password").value}`; $("#message").textContent = "Opening..."; start(); });
 window.addEventListener("hashchange", render);
 setInterval(start, 60000);
 start();
