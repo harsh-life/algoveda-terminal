@@ -113,13 +113,22 @@ function startJob(name, custom) {
   const steps = def.steps();
   const next = (i) => {
     if (i >= steps.length) { job.status = "done"; job.ended = Date.now(); running = null; sendSoon(); return; }
+    job.step = i + 1;
+    job.steps = steps.length;
     together([steps[i]].flat()).then((ok) => (ok ? next(i + 1) : (job.status = "failed", job.ended = Date.now(), running = null)));
   };
   // one program, its output kept in one piece; true unless a needed one failed
-  const one = (st) => new Promise((done) => {
+  // alone, its output shows as it comes; side by side, each one's is held so that the logs do not mix
+  const one = (st, alone, within) => new Promise((done) => {
     let out = `\n> ${st.cmd} ${st.args.join(" ")}\n`;
     const child = spawn(st.cmd, st.args, { cwd: root, env, shell: process.platform === "win32" });
-    const take = (b) => { out += b.toString(); };
+    const take = (b) => {
+      const said = b.toString();
+      // programs that count their way through, such as "... 725/1566"
+      for (const m of said.matchAll(/\b(\d+)\/(\d+)\b/g)) if (alone && +m[2] > 20 && +m[1] <= +m[2]) within(+m[1] / +m[2]);
+      if (alone) add(said); else out += said;
+    };
+    if (alone) { add(out); out = ""; }
     child.stdout.on("data", take);
     child.stderr.on("data", take);
     child.on("error", (e) => take(`\n${e.message}`));
@@ -129,7 +138,16 @@ function startJob(name, custom) {
   const together = async (list) => {
     let ok = true;
     let at = 0;
-    const worker = async () => { while (at < list.length) ok = (await one(list[at++])) && ok; };
+    let finished = 0;
+    const within = (part) => { job.part = (finished + part) / list.length; };
+    job.part = 0;
+    const worker = async () => {
+      while (at < list.length) {
+        ok = (await one(list[at++], list.length === 1, within)) && ok;
+        finished++;
+        within(0);
+      }
+    };
     if (list.length > 1) add(`\nRunning ${list.length} at once, four at a time\n`);
     await Promise.all(Array.from({ length: Math.min(4, list.length) }, worker));
     return ok;

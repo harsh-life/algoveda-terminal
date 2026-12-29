@@ -566,7 +566,9 @@ function watchJob(id) {
   bar.hidden = false;
   const poll = async () => {
     const j = await (await fetch(`/api/job?id=${id}`)).json();
-    bar.innerHTML = `<b>${esc(j.label)}</b> ${j.status === "running" ? "(still working, this can take a few minutes)" : j.status === "done" ? "Finished." : "Something went wrong, see below."}<pre>${esc(j.log.slice(-1800))}</pre>`;
+    const done = j.status === "done" ? 100 : Math.floor(((j.step - 1 + (j.part || 0)) / (j.steps || 1)) * 100);
+    const spent = Math.round(((j.ended ?? Date.now()) - j.started) / 1000);
+    bar.innerHTML = `<b>${esc(j.label)}</b> ${j.status === "running" ? `${done}% done${j.steps > 1 ? `, step ${j.step} of ${j.steps}` : ""}, ${spent} seconds so far` : j.status === "done" ? `Finished in ${spent} seconds.` : "Something went wrong, see below."}<progress max="100" value="${done}"></progress><pre>${esc(j.log.slice(-1800))}</pre>`;
     if (j.status === "running") return setTimeout(poll, 1500);
     busy = false;
     await load();
