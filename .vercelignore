@@ -1,0 +1,4 @@
+# the website is only the files in site/; the rest runs on your computer
+/*
+!/site
+!/vercel.json

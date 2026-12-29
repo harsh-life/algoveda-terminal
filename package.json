@@ -6,6 +6,7 @@
   "description": "Indian equities terminal, research engine, paper trading and news pipeline",
   "scripts": {
     "start": "node --import tsx dashboard/server.mjs",
+    "sync": "tsx src/sync/snapshot.ts",
     "bot": "tsx src/cli.ts",
     "news": "tsx src/terminal/news.ts",
     "pulse": "tsx src/pulse/main.ts",

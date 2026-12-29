@@ -283,3 +283,7 @@ Command line runs use the synthetic `data` folder unless `ALGOVEDA_DATA=data500`
 ## Database (optional)
 
 The news pipeline (`npm run pulse`) writes to Supabase. In a new project, run the files in `src/pulse/db/` starting with `schema.sql`, then turn on row level security for every table so only the secret key can read or write. Keys go in `.env`, which git ignores.
+
+## Website
+
+Everything runs on your computer. `site/` is a read-only page that Vercel serves (`vercel.json`), showing a copy your computer sends to Supabase every 5 minutes while the dashboard runs, or on `npm run sync`. The copy is encrypted with `SITE_PASSWORD` from `.env`, and the page asks for that passphrase. Create the table once with `src/pulse/db/site_snapshot.sql`.

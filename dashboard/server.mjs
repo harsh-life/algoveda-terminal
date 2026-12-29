@@ -10,6 +10,7 @@ import { liveNews } from "../src/terminal/live_news.ts";
 import { leaders } from "../src/terminal/leaders.ts";
 import { overview } from "../src/terminal/overview.ts";
 import { events } from "../src/terminal/events.ts";
+import { canSync, pushSnapshot } from "../src/sync/snapshot.ts";
 import { manualView, placeOrder, cancelOrder, resetManual } from "../src/terminal/manual.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -208,6 +209,12 @@ http.createServer((req, res) => {
     res.end(JSON.stringify({ error: e.message }));
   }
 }).listen(PORT, "127.0.0.1", () => {
+  // the website gets a fresh encrypted copy every 5 minutes, if .env is set up for it
+  if (canSync()) {
+    const send = () => pushSnapshot().catch((e) => console.error(`website sync: ${e.message}`));
+    setTimeout(send, 60_000);
+    setInterval(send, 5 * 60_000);
+  }
   // headlines are gathered every minute while the dashboard runs, whichever page is open
   setInterval(() => { try { liveNews(); } catch (e) { console.error(`news: ${e.message}`); } }, 60_000);
   console.log(`Algoveda is running at http://localhost:${PORT}  (close this window to stop it)`);

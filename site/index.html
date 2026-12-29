@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Algoveda</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside class="rail">
+  <div class="brand"><span>Algoveda</span></div>
+  <nav id="nav"></nav>
+  <div class="rail-foot">Practice money only.<br>Nothing here places real orders.</div>
+</aside>
+<main>
+  <header class="top"><div><h1 id="title">Algoveda</h1><p class="sub" id="subtitle">Sent from your computer</p></div></header>
+  <form id="login" class="card">
+    <b>Passphrase</b>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button class="primary">Open</button>
+    <p class="hint" id="message">It is SITE_PASSWORD in the .env file on your computer.</p>
+  </form>
+  <section id="view"></section>
+</main>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
