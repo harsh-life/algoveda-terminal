@@ -78,11 +78,17 @@ for (const f of fs.readdirSync("state")) {
 // only if a key is present; the record it builds is what SCORE measures
 if (fs.existsSync(".env") && /^GEMINI_API_KEY=./m.test(fs.readFileSync(".env", "utf8"))) {
   process.env.ALGOVEDA_DATA = env.ALGOVEDA_DATA;
-  try {
-    const { recordEvening } = await import("../terminal/reading.js");
-    steps.push({ name: "Model views", ok: true, detail: await recordEvening() });
-  } catch (err) {
-    steps.push({ name: "Model views", ok: false, detail: (err as Error).message.slice(0, 200) });
+  // the model service is sometimes busy for a few minutes, so a failed call is tried again
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const { recordEvening } = await import("../terminal/reading.js");
+      steps.push({ name: "Model views", ok: true, detail: await recordEvening() });
+      break;
+    } catch (err) {
+      if (attempt < 4) { await new Promise((r) => setTimeout(r, 5 * 60_000)); continue; }
+      steps.push({ name: "Model views", ok: false, detail: (err as Error).message.slice(0, 200) });
+      break;
+    }
   }
 }
 // the weekly model run, if Kaggle finished it after the Saturday script stopped waiting

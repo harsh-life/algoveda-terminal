@@ -322,7 +322,7 @@ async function act(fn, args, done) {
 }
 
 /* ---------- one company in detail ---------- */
-const bars = {}, facts = {}, mentions = {};
+const bars = {}, facts = {}, mentions = {}, finn = {};
 let span = "6M";
 const SPANS = { "1M": 21, "6M": 126, "1Y": 252, "5Y": 1300 };
 function loadDetail(s) {
@@ -332,6 +332,7 @@ function loadDetail(s) {
   fetch_(bars, () => rpc("paper_bars", { s }));
   fetch_(facts, () => api(`stock_facts?symbol=eq.${q}&select=at,body`).then((r) => r[0] ?? false));
   fetch_(mentions, () => api(`stock_news?symbol=eq.${q}&select=at,kind,title,url,source&order=at.desc&limit=30`));
+  if (isUS()) fetch_(finn, () => rpc("us_finnhub", { s: tick(s), named: (row(s)?.[1] ?? "").split(/[\s,.]+/)[0] }).catch(() => false));
 }
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 /** Price chart with volume under it, and the measures worked out from the same daily figures. */
@@ -364,6 +365,16 @@ function priceBlock(s) {
       ${row(s)[11] != null ? stat("Taken for delivery", num(row(s)[11], 0) + "%", "of shares traded on the last day") : ""}
       ${row(s)[12] != null ? stat("Traded, last day", "Rs " + num(row(s)[12], 1) + " cr", row(s)[12] < 1 ? "thin: hard to buy or sell" : "") : ""}</div>
     <p class="hint">These describe what the price has done. None of them has been shown to say what it will do.</p>`;
+}
+/** A US company's latest stories, what analysts say, what insiders did and when it next reports. */
+function finnBlock(s) {
+  const f = finn[s];
+  if (!f) return "";
+  const v = f.views, r = f.results, shares = (n) => `<span class="${cls(n)}">${n > 0 ? "+" : ""}${num(n, 0)}</span>`;
+  return `${r ? `<div class="note-box">Next results expected ${esc(r.date)}${r.epsEstimate == null ? "" : `; analysts expect $${num(r.epsEstimate)} a share`}.</div>` : ""}
+    ${v ? `<h2>What analysts say, ${esc(v.period.slice(0, 7))}</h2><div class="grid g4">${[["Strong buy", v.strongBuy], ["Buy", v.buy], ["Hold", v.hold], ["Sell or strong sell", v.sell + v.strongSell]].map(([k, n]) => stat(k, n)).join("")}</div>` : ""}
+    ${f.news.length ? `<h2>Latest company news</h2><div class="card scroll"><ul class="story">${f.news.map((n) => `<li><span class="mute when">${ago(n.at)}</span><span>${link(n.url, n.title)} <span class="mute small">${esc(n.source)}</span></span></li>`).join("")}</ul></div>` : ""}
+    ${f.insiders.length ? `<h2>Insider share changes</h2><div class="card">${table(["Date", "Who", "Shares", "Price $"], f.insiders.map((i) => `<tr><td>${esc(i.transactionDate)}</td><td>${esc(i.name)}</td><td>${shares(i.change)}</td><td>${i.transactionPrice ? num(i.transactionPrice) : ""}</td></tr>`))}<p class="mute small">Includes awards and option exercises, not only buying and selling.</p></div>` : ""}`;
 }
 /** Size, valuation, profits and quarterly results. */
 function companyBlock(s) {
@@ -472,6 +483,7 @@ function usStockPage(s) {
     ${priceBlock(s)}
     ${l >= 0 ? `<div class="note-box">Number ${l + 1} of ${data.leaders.ranked} on the momentum ranking.</div>` : ""}
     <h2>News that could move it</h2><div class="card">${about.length ? `<ul class="story">${about.map((x) => `<li><span class="${x.up ? "pos" : "neg"} when">${x.up ? "&#9650; up" : "&#9660; down"}</span><span><a href="#news/${x.i.id}">${esc(x.i.title)}</a><br><span class="mute">${esc(x.e.why)}</span></span></li>`).join("")}</ul>` : '<p class="mute">Nothing in the last day.</p>'}</div>
+    ${finnBlock(s)}
     ${companyBlock(s)}
     ${secBlock(s)}
     <h2>Past headlines</h2><div class="card">${pastNews[s] ? archiveList(pastNews[s]) : '<p class="mute">Searching…</p>'}</div>`;
