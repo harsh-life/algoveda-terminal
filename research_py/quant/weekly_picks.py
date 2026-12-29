@@ -150,7 +150,9 @@ def account(log, close, opens, nifty):
     for item in log:
         after = np.flatnonzero(days > pd.Timestamp(item["recorded"]))
         if len(after):
-            lists.append((int(after[0]), [s for s in item["picks"] if s in close.columns]))
+            # a share that costs more than one pick's money cannot be bought, so it is not scored either
+            part, asof = START / len(item["picks"]), close.loc[:item["date"]].iloc[-1]
+            lists.append((int(after[0]), [s for s in item["picks"] if s in close.columns and not asof[s] > part]))
     if not lists:
         return None
     first = lists[0][0]
@@ -185,7 +187,7 @@ def waiting(entry, close):
         seen = upto[s].dropna() if s in upto else []
         price = float(seen.iloc[-1]) if len(seen) else None
         qty = int(part // price) if price else 0
-        out.append({"symbol": s, "side": "buy", "decidedOn": entry["date"], "price": price, "qty": qty, "value": qty * price if price else None, "reason": "One of the model's 20 picks this week"})
+        out.append({"symbol": s, "side": "buy", "decidedOn": entry["date"], "price": price, "qty": qty, "value": qty * price if price else None, "reason": "One of the model's 20 picks this week" if qty else "Not bought: one share costs more than this pick's money"})
     return out
 
 
