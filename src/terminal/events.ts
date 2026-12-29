@@ -64,6 +64,12 @@ async function write() {
   };
 }
 
+/** Writes a briefing and waits for it. */
+export async function briefNow(): Promise<Brief | null> {
+  await write();
+  return brief;
+}
+
 export function events() {
   if (Date.now() - tried > EVERY) {
     tried = Date.now();

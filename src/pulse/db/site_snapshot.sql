@@ -7,6 +7,9 @@ create table if not exists site_snapshot (
   iv text not null,
   data text not null
 );
+-- row 1 is sent by your computer, row 2 (news only) by GitHub Actions
+alter table site_snapshot drop constraint if exists site_snapshot_id_check;
+alter table site_snapshot add constraint site_snapshot_id_check check (id in (1, 2));
 alter table site_snapshot enable row level security;
 drop policy if exists site_snapshot_read on site_snapshot;
 create policy site_snapshot_read on site_snapshot for select to authenticated

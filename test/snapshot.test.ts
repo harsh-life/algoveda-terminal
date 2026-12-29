@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { gunzipSync } from "node:zlib";
-import { ROUNDS, seal } from "../src/sync/snapshot.js";
+import { openRow, ROUNDS, seal } from "../src/sync/snapshot.js";
 
 test("what is sent to the website opens with the passphrase, the way a browser opens it, and not without", async () => {
   const s = seal({ cash: 5 }, "correct horse battery");
@@ -14,4 +14,10 @@ test("what is sent to the website opens with the passphrase, the way a browser o
   };
   assert.deepEqual(await open("correct horse battery"), { cash: 5 });
   await assert.rejects(open("wrong password here"));
+});
+
+test("the cloud updater can read back what was sealed", () => {
+  const s = seal({ a: [1, 2] }, "user\npassword-long-enough");
+  assert.deepEqual(openRow(s, "user\npassword-long-enough"), { a: [1, 2] });
+  assert.throws(() => openRow(s, "user\nanother-password"));
 });

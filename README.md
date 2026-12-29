@@ -305,3 +305,12 @@ The news pipeline (`npm run pulse`) writes to Supabase. In a new project, run th
 Everything runs on your computer. `site/` is a read-only page that Vercel serves (`vercel.json`), showing a copy your computer sends to Supabase every 5 minutes while the dashboard runs, or on `npm run sync`. The copy is encrypted with `SITE_USERNAME` and `SITE_PASSWORD` from `.env`, and the page asks you to sign in with them. Set it up once: run `src/pulse/db/site_snapshot.sql` in Supabase, then `npm run site-login`.
 
 `Start_Algoveda.bat` also adds Windows tasks for the evening job (19:00), the news database (08:00) and a website refresh every 30 minutes while the dashboard is closed. Remove them with `powershell -File scripts\schedule.ps1 -Remove`. Portfolios are stored on the computer that runs them, so run this on one computer only.
+
+### Practice trading on the website
+
+Run `src/pulse/db/site_trading.sql` once in the database. Orders (market, limit, stop, stop-loss and target) are filled by the database itself from Yahoo prices, checked every minute of the trading day, so no computer needs to be on. News stories list the shares they could lift or hurt; each call is recorded and scored against a later close.
+
+### News while the computer is off
+
+`.github/workflows/site-news.yml` refreshes the site's news, briefing and filings about every 10 minutes from GitHub. Add these under the repository's Settings, Secrets and variables, Actions, using the values in your `.env`: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SITE_USERNAME`, `SITE_PASSWORD` and, for the briefing, `GEMINI_API_KEY`. Portfolios and prices update only from your computer. NSE may refuse GitHub's servers, and GitHub pauses scheduled runs in a public repository after 60 days without a commit.
+

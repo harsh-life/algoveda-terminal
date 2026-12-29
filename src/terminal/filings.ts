@@ -47,6 +47,12 @@ async function refresh() {
   }).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 250);
 }
 
+/** Asks NSE now and waits for the answer. */
+export async function fetchFilings(): Promise<Filing[]> {
+  await refresh();
+  return cache;
+}
+
 /** The newest filings seen; asks NSE again in the background when they are more than 2 minutes old. */
 export function liveFilings() {
   if (!running && Date.now() - fetched > STALE_MS) {

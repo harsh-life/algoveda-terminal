@@ -43,6 +43,7 @@ function sessions() {
       return { symbol: o.symbol, side: o.side, qty, price, value: price == null ? null : price * qty, decidedOn: o.decidedOn };
     });
     return [{
+      curve: curve.slice(-250).map((x) => [x.t, Math.round(x.equity)]),
       name: s.name as string, startedOn: s.startedOn as string, lastDate: s.state.lastDate as string,
       start, equity, ret: (equity / start - 1) * 100, nifty: from && to ? (to / from - 1) * 100 : null,
       worst, cash: s.state.cash as number, trades: s.state.trades.length as number, positions, pending,

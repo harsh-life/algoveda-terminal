@@ -343,7 +343,7 @@ function viewEvents() {
   const themes = EV.themes.map((t) => `<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(t.name)}</b><span class="mute">${t.count} in 24 hours</span></div><p class="hint">Usual reading: ${esc(t.effect)}</p><ul class="story">${t.latest.map(headline).join("")}</ul>${t.experts.length ? `<h3 class="sub-h">What experts are saying</h3><ul class="story">${t.experts.map(headline).join("")}</ul>` : ""}</div>`).join("");
   return `
   <h2>Briefing</h2>
-  <p class="hint">${b ? `Written by Gemini from headlines ${ago(b.at)}, renewed every 30 minutes. It can be wrong: open the sources. The effects are judgements, not tested forecasts.` : EV.problem ? esc(EV.problem) : "Being written, this takes a minute."}</p>
+  ${b ? "" : `<p class="hint">${EV.problem ? esc(EV.problem) : "Being written, this takes a minute."}</p>`}
   <div class="grid g2">${cards}</div>
   <h2>Events by kind</h2>
   <div class="grid g2">${themes}</div>`;

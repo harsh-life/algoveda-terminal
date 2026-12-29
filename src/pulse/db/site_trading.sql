@@ -1,0 +1,209 @@
+-- Practice trading that runs entirely in the database, so it works from a phone with every computer off.
+-- The database fetches the price itself (the page cannot name its own price), fills orders, watches
+-- stop-losses and targets every minute of the trading day, and keeps the account. No real orders exist here.
+create extension if not exists http with schema extensions;
+create extension if not exists pg_cron;
+
+create table if not exists paper_account (id int primary key check (id = 1), start numeric not null, cash numeric not null);
+insert into paper_account values (1, 100000, 100000) on conflict do nothing;
+create table if not exists paper_orders (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  symbol text not null, side text not null check (side in ('buy', 'sell')),
+  kind text not null check (kind in ('market', 'limit', 'stop')),
+  trigger numeric, qty int not null check (qty between 1 and 1000000),
+  stop_pct numeric, target_pct numeric, grp bigint,
+  status text not null default 'open' check (status in ('open', 'filled', 'cancelled', 'rejected')),
+  filled_at timestamptz, price numeric, charges numeric, note text
+);
+create table if not exists paper_quotes (symbol text primary key, name text, price numeric not null, prev numeric, high numeric, low numeric, market_at timestamptz, fetched_at timestamptz not null default now());
+create table if not exists paper_history (day date primary key, equity numeric not null);
+create table if not exists paper_watch (symbol text primary key);
+-- what the news reading said would rise or fall, kept so it can be checked against what happened
+create table if not exists paper_calls (news_id text, symbol text, dir int not null check (dir in (1, -1)), title text, at timestamptz not null default now(), price numeric, later numeric, primary key (news_id, symbol));
+
+create or replace function paper_viewer() returns void language plpgsql stable as $$
+begin
+  if not coalesce((auth.jwt() -> 'app_metadata' ->> 'site_viewer')::boolean, false) then raise exception 'Not signed in'; end if;
+end $$;
+
+create or replace function paper_fetch(s text, max_age interval default '20 seconds') returns paper_quotes
+language plpgsql security definer set search_path = public, extensions as $$
+declare q paper_quotes; r extensions.http_response; m jsonb;
+begin
+  if s is null or s !~ '^[A-Z0-9&-]{1,20}$' then raise exception 'Unknown stock'; end if;
+  select * into q from paper_quotes where symbol = s;
+  if found and q.fetched_at > now() - max_age then return q; end if;
+  begin
+    perform http_set_curlopt('CURLOPT_TIMEOUT_MS', '3500');
+    r := http(('GET', 'https://query1.finance.yahoo.com/v8/finance/chart/' || replace(s, '&', '%26') || '.NS?interval=1d&range=1d', array[http_header('User-Agent', 'Mozilla/5.0')], null, null)::http_request);
+    if r.status <> 200 then return q; end if;
+    m := r.content::jsonb -> 'chart' -> 'result' -> 0 -> 'meta';
+    if m ->> 'regularMarketPrice' is null then return q; end if;
+    insert into paper_quotes values (s, m ->> 'longName', (m ->> 'regularMarketPrice')::numeric, (m ->> 'chartPreviousClose')::numeric,
+      (m ->> 'regularMarketDayHigh')::numeric, (m ->> 'regularMarketDayLow')::numeric, to_timestamp((m ->> 'regularMarketTime')::bigint), now())
+    on conflict (symbol) do update set name = excluded.name, price = excluded.price, prev = excluded.prev, high = excluded.high, low = excluded.low, market_at = excluded.market_at, fetched_at = now()
+    returning * into q;
+  exception when others then return q; -- no price now: orders simply wait
+  end;
+  return q;
+end $$;
+
+-- trading now: inside market hours and with a price from the last few minutes, which also covers holidays
+create or replace function paper_live(q paper_quotes) returns boolean language sql stable as $$
+  select coalesce(extract(isodow from now() at time zone 'Asia/Kolkata') < 6
+    and (now() at time zone 'Asia/Kolkata')::time between '09:15' and '15:30'
+    and q.market_at > now() - interval '20 minutes', false)
+$$;
+
+create or replace function paper_held(s text) returns bigint language sql stable security definer set search_path = public as $$
+  select coalesce(sum(case side when 'buy' then qty else -qty end), 0) from paper_orders where symbol = s and status = 'filled'
+$$;
+
+create or replace function paper_fill(oid bigint) returns void language plpgsql security definer set search_path = public as $$
+declare o paper_orders; q paper_quotes; a paper_account; px numeric; fee numeric;
+begin
+  select * into a from paper_account where id = 1 for update; -- one fill at a time
+  select * into o from paper_orders where id = oid and status = 'open';
+  if not found then return; end if;
+  q := paper_fetch(o.symbol);
+  if not paper_live(q) then return; end if;
+  if o.kind = 'limit' and not (case o.side when 'buy' then q.price <= o.trigger else q.price >= o.trigger end) then return; end if;
+  if o.kind = 'stop' and not (case o.side when 'buy' then q.price >= o.trigger else q.price <= o.trigger end) then return; end if;
+  -- a little worse than the quoted price, and about what delivery charges and taxes come to
+  px := round(q.price * case when o.kind = 'limit' then 1 when o.side = 'buy' then 1.0005 else 0.9995 end, 2);
+  fee := round(px * o.qty * 0.0012, 2);
+  if o.side = 'buy' and a.cash < px * o.qty + fee then
+    update paper_orders set status = 'rejected', note = 'Not enough cash' where id = oid; return;
+  end if;
+  if o.side = 'sell' and o.qty > paper_held(o.symbol) then
+    update paper_orders set status = 'rejected', note = 'You do not hold that many' where id = oid; return;
+  end if;
+  update paper_account set cash = cash + case o.side when 'buy' then -(px * o.qty + fee) else px * o.qty - fee end where id = 1;
+  update paper_orders set status = 'filled', filled_at = now(), price = px, charges = fee where id = oid;
+  if o.side = 'buy' then
+    if o.stop_pct is not null then
+      insert into paper_orders (symbol, side, kind, trigger, qty, grp, note) values (o.symbol, 'sell', 'stop', round(px * (1 - o.stop_pct / 100), 2), o.qty, o.id, 'Stop-loss');
+    end if;
+    if o.target_pct is not null then
+      insert into paper_orders (symbol, side, kind, trigger, qty, grp, note) values (o.symbol, 'sell', 'limit', round(px * (1 + o.target_pct / 100), 2), o.qty, o.id, 'Target');
+    end if;
+  else
+    -- the other exit of the same purchase, and any exit for shares no longer held
+    update paper_orders set status = 'cancelled' where status = 'open' and symbol = o.symbol and grp is not null and (grp = o.grp or qty > paper_held(o.symbol));
+  end if;
+end $$;
+
+create or replace function paper_run(many int default 12) returns void language plpgsql security definer set search_path = public as $$
+declare r record; q paper_quotes; worth numeric; c paper_calls;
+begin
+  for r in select id from paper_orders where status = 'open' order by id limit many loop perform paper_fill(r.id); end loop;
+  for r in select w.symbol from (
+      select symbol from paper_orders group by symbol having sum(case when status = 'filled' then case side when 'buy' then qty else -qty end else 0 end) > 0 or bool_or(status = 'open')
+      union select symbol from paper_watch) w
+    left join paper_quotes p using (symbol) order by p.fetched_at nulls first limit many
+  loop perform paper_fetch(r.symbol, '45 seconds'); end loop;
+  select a.cash + coalesce((select sum(h.n * p.price) from (select symbol, sum(case side when 'buy' then qty else -qty end) n from paper_orders where status = 'filled' group by symbol) h join paper_quotes p using (symbol) where h.n > 0), 0)
+    into worth from paper_account a where a.id = 1;
+  insert into paper_history values ((now() at time zone 'Asia/Kolkata')::date, round(worth, 2)) on conflict (day) do update set equity = excluded.equity;
+  -- the price when a call was made, then the close of a later day
+  for c in select * from paper_calls where price is null and at > now() - interval '1 day' order by at desc limit 10 loop
+    q := paper_fetch(c.symbol, '2 minutes');
+    update paper_calls set price = q.price where news_id = c.news_id and symbol = c.symbol;
+  end loop;
+  for c in select * from paper_calls where price is not null and later is null and at < now() - interval '18 hours' order by at limit 8 loop
+    q := paper_fetch(c.symbol, '10 minutes');
+    if (q.market_at at time zone 'Asia/Kolkata')::date > (c.at at time zone 'Asia/Kolkata')::date and (q.market_at at time zone 'Asia/Kolkata')::time >= '15:25' then
+      update paper_calls set later = q.price where news_id = c.news_id and symbol = c.symbol;
+    end if;
+  end loop;
+end $$;
+
+-- what the website may call
+create or replace function paper_refresh() returns void language plpgsql security definer set search_path = public as $$
+begin perform paper_viewer(); perform paper_run(12); end $$;
+
+create or replace function paper_quote(s text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare q paper_quotes;
+begin
+  perform paper_viewer();
+  q := paper_fetch(upper(s));
+  if q.symbol is null then raise exception 'No price found for that stock'; end if;
+  return to_jsonb(q) || jsonb_build_object('live', paper_live(q));
+end $$;
+
+create or replace function paper_chart(s text) returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare r extensions.http_response; res jsonb;
+begin
+  perform paper_viewer();
+  if upper(s) !~ '^[A-Z0-9&-]{1,20}$' then raise exception 'Unknown stock'; end if;
+  perform http_set_curlopt('CURLOPT_TIMEOUT_MS', '5000');
+  r := http(('GET', 'https://query1.finance.yahoo.com/v8/finance/chart/' || replace(upper(s), '&', '%26') || '.NS?interval=1d&range=6mo', array[http_header('User-Agent', 'Mozilla/5.0')], null, null)::http_request);
+  if r.status <> 200 then return '[]'; end if;
+  res := r.content::jsonb -> 'chart' -> 'result' -> 0;
+  return coalesce((select jsonb_agg(jsonb_build_array(to_char(to_timestamp(t.v::bigint) at time zone 'Asia/Kolkata', 'YYYY-MM-DD'), round(c.v::numeric, 2)) order by t.i)
+    from jsonb_array_elements_text(res -> 'timestamp') with ordinality t(v, i)
+    join jsonb_array_elements_text(res -> 'indicators' -> 'quote' -> 0 -> 'close') with ordinality c(v, i) using (i) where c.v is not null), '[]');
+end $$;
+
+create or replace function paper_place(p_symbol text, p_side text, p_qty int, p_kind text default 'market', p_trigger numeric default null, p_stop numeric default null, p_target numeric default null)
+returns text language plpgsql security definer set search_path = public as $$
+declare q paper_quotes; oid bigint; o paper_orders;
+begin
+  perform paper_viewer();
+  p_symbol := upper(trim(p_symbol));
+  if p_qty is null or p_qty < 1 or p_qty > 1000000 then raise exception 'Enter a number of shares'; end if;
+  if p_kind <> 'market' and not coalesce(p_trigger > 0, false) then raise exception 'Enter the price for this kind of order'; end if;
+  if (p_stop is not null and not (p_stop > 0 and p_stop < 90)) or (p_target is not null and not (p_target > 0 and p_target < 500)) then raise exception 'Stop-loss is 0 to 90%%, target 0 to 500%%'; end if;
+  if (select count(*) from paper_orders where status = 'open') >= 60 then raise exception 'Too many orders are waiting. Cancel some'; end if;
+  q := paper_fetch(p_symbol);
+  if q.symbol is null then raise exception 'No price found for %', p_symbol; end if;
+  insert into paper_orders (symbol, side, kind, trigger, qty, stop_pct, target_pct)
+  values (p_symbol, p_side, p_kind, case when p_kind = 'market' then null else p_trigger end, p_qty, case when p_side = 'buy' then p_stop end, case when p_side = 'buy' then p_target end) returning id into oid;
+  perform paper_fill(oid);
+  select * into o from paper_orders where id = oid;
+  if o.status = 'filled' then return format('Done: %s %s %s at %s', case o.side when 'buy' then 'bought' else 'sold' end, o.qty, o.symbol, o.price); end if;
+  if o.status = 'rejected' then return 'Not done: ' || o.note; end if;
+  if o.kind = 'market' then return 'Waiting: the market is closed, so this fills soon after it next opens'; end if;
+  return 'Waiting: fills when the price is reached';
+end $$;
+
+create or replace function paper_cancel(p_id bigint) returns void language plpgsql security definer set search_path = public as $$
+begin perform paper_viewer(); update paper_orders set status = 'cancelled' where id = p_id and status = 'open'; end $$;
+
+create or replace function paper_reset(p_amount numeric) returns void language plpgsql security definer set search_path = public as $$
+begin
+  perform paper_viewer();
+  if not coalesce(p_amount between 1000 and 100000000, false) then raise exception 'Choose between Rs 1,000 and Rs 10 crore'; end if;
+  delete from paper_orders where true;
+  delete from paper_history where true;
+  update paper_account set start = round(p_amount), cash = round(p_amount) where id = 1;
+end $$;
+
+create or replace function paper_star(p_symbol text, p_on boolean) returns void language plpgsql security definer set search_path = public as $$
+begin
+  perform paper_viewer();
+  if not p_on then delete from paper_watch where symbol = upper(p_symbol);
+  elsif upper(p_symbol) ~ '^[A-Z0-9&-]{1,20}$' and (select count(*) from paper_watch) < 60 then insert into paper_watch values (upper(p_symbol)) on conflict do nothing;
+  end if;
+end $$;
+
+do $$
+declare t text; f regprocedure;
+begin
+  foreach t in array array['paper_account', 'paper_orders', 'paper_quotes', 'paper_history', 'paper_watch', 'paper_calls'] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('revoke all on %I from anon, authenticated', t);
+    execute format('grant select on %I to authenticated', t);
+    execute format('drop policy if exists %I on %I', t || '_read', t);
+    execute format('create policy %I on %I for select to authenticated using (coalesce((auth.jwt() -> ''app_metadata'' ->> ''site_viewer'')::boolean, false))', t || '_read', t);
+  end loop;
+  for f in select oid from pg_proc where pronamespace = 'public'::regnamespace and proname like 'paper\_%' loop
+    execute format('revoke execute on function %s from public, anon, authenticated', f);
+  end loop;
+end $$;
+grant execute on function paper_refresh(), paper_quote(text), paper_chart(text), paper_place(text, text, int, text, numeric, numeric, numeric), paper_cancel(bigint), paper_reset(numeric), paper_star(text, boolean) to authenticated;
+
+-- every minute of the trading day (times here are UTC)
+select cron.schedule('algoveda-paper', '* 3-10 * * 1-5', 'select public.paper_run(40)');
+NOTIFY pgrst, 'reload schema';

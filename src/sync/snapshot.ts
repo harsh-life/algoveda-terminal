@@ -1,17 +1,20 @@
 // Sends what the dashboard shows to Supabase, encrypted, so the website can display it.
 //   npm run sync        (the running dashboard also does this every 5 minutes)
 // Needs SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SITE_USERNAME and SITE_PASSWORD in .env.
-import { createCipheriv, pbkdf2Sync, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, pbkdf2Sync, randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
-import { gzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import path from "node:path";
 import dotenv from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { events } from "../terminal/events.js";
+import { readImpacts, type Impact } from "../terminal/impact.js";
 import { leaders } from "../terminal/leaders.js";
 import { liveNews } from "../terminal/live_news.js";
-import { manualView } from "../terminal/manual.js";
 import { overview } from "../terminal/overview.js";
+import { stockTable } from "../terminal/stock_table.js";
+
+const database = () => createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
 
 export const ROUNDS = 600_000; // the website uses the same number
 
@@ -21,6 +24,14 @@ export function seal(value: unknown, password: string) {
   const cipher = createCipheriv("aes-256-gcm", pbkdf2Sync(password, salt, ROUNDS, 32, "sha256"), iv);
   const data = Buffer.concat([cipher.update(gzipSync(JSON.stringify(value))), cipher.final(), cipher.getAuthTag()]);
   return { salt: salt.toString("base64"), iv: iv.toString("base64"), data: data.toString("base64") };
+}
+
+/** The reverse of seal, for reading back what was sent. */
+export function openRow(row: { salt: string; iv: string; data: string }, password: string): unknown {
+  const all = Buffer.from(row.data, "base64");
+  const d = createDecipheriv("aes-256-gcm", pbkdf2Sync(password, Buffer.from(row.salt, "base64"), ROUNDS, 32, "sha256"), Buffer.from(row.iv, "base64"));
+  d.setAuthTag(all.subarray(all.length - 16));
+  return JSON.parse(gunzipSync(Buffer.concat([d.update(all.subarray(0, all.length - 16)), d.final()])).toString());
 }
 
 /** The website makes the same string from what is typed, so both must be right to open the data. */
@@ -33,14 +44,44 @@ export const canSync = () => {
   return !!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.SITE_USERNAME && (process.env.SITE_PASSWORD?.length ?? 0) >= 12);
 };
 
+const IMPACT_EVERY = 15 * 60_000; // the free Gemini limit is small
+let impacts: Impact[] = [], seen: string[] = [], readAt = 0, loaded = false;
+
+/** Reads new headlines for the stocks they could move, and records each call to be checked later. */
+export async function updateImpacts(db: ReturnType<typeof database>, known: Set<string>) {
+  if (!loaded) {
+    // carry on from what the website already has, sent by this computer or by the cloud
+    const { data } = await db.from("site_snapshot").select("*").order("updated_at", { ascending: false });
+    for (const row of data ?? []) {
+      try {
+        const old = openRow(row, siteSecret(process.env.SITE_USERNAME!, process.env.SITE_PASSWORD!)) as { impacts?: Impact[]; seen?: string[] };
+        if (old.impacts) { impacts = old.impacts; seen = old.seen ?? []; readAt = Date.parse(row.updated_at); break; }
+      } catch { /* sent with an older password */ }
+    }
+    loaded = true;
+  }
+  if (process.env.GEMINI_API_KEY && Date.now() - readAt >= IMPACT_EVERY) {
+    readAt = Date.now();
+    try {
+      ({ impacts, seen } = await readImpacts(impacts, seen, known));
+      const calls = impacts.flatMap((i) => [...i.up.map((e) => ({ ...e, dir: 1 })), ...i.down.map((e) => ({ ...e, dir: -1 }))].map((e) => ({ news_id: i.id, symbol: e.symbol, dir: e.dir, title: i.title.slice(0, 200) })));
+      if (calls.length) await db.from("paper_calls").upsert(calls, { onConflict: "news_id,symbol", ignoreDuplicates: true });
+    } catch (e) { console.log(`news reading not renewed: ${(e as Error).message.slice(0, 160)}`); }
+  }
+  return { impacts, seen };
+}
+
 export async function pushSnapshot() {
   if (!canSync()) throw new Error("Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SITE_USERNAME and SITE_PASSWORD (12 characters or more) in .env.");
   const news = liveNews();
   const snapshot = {
-    overview: overview(), leaders: leaders(), manual: manualView(), events: events(),
+    overview: overview(), leaders: leaders(), events: events(),
     filings: news.filings.slice(0, 60),
+    stocks: stockTable(),
   };
-  const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  const db = database();
+  const { impacts, seen } = await updateImpacts(db, new Set(snapshot.stocks.map((r) => String(r[0]))));
+  Object.assign(snapshot, { impacts, seen });
   const { error } = await db.from("site_snapshot").upsert({ id: 1, updated_at: new Date().toISOString(), ...seal(snapshot, siteSecret(process.env.SITE_USERNAME!, process.env.SITE_PASSWORD!)) });
   if (error) throw new Error(error.message);
 }
