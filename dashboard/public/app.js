@@ -556,6 +556,8 @@ async function load() {
 async function runJob(name) {
   const bar = $("#jobbar");
   const r = await (await fetch("/api/job", { method: "POST", body: JSON.stringify({ name }) })).json();
+  // something else is running: show that one, with its name and time left
+  if (r.running) { if (!busy) watchJob(r.running); return; }
   if (r.error) { bar.hidden = false; bar.textContent = r.error; return; }
   watchJob(r.id);
 }
@@ -568,7 +570,7 @@ function watchJob(id) {
     const j = await (await fetch(`/api/job?id=${id}`)).json();
     const done = j.status === "done" ? 100 : Math.floor(((j.step - 1 + (j.part || 0)) / (j.steps || 1)) * 100);
     const spent = Math.round(((j.ended ?? Date.now()) - j.started) / 1000);
-    bar.innerHTML = `<b>${esc(j.label)}</b> ${j.status === "running" ? `${done}% done${j.steps > 1 ? `, step ${j.step} of ${j.steps}` : ""}, ${spent} seconds so far` : j.status === "done" ? `Finished in ${spent} seconds.` : "Something went wrong, see below."}<progress max="100" value="${done}"></progress><pre>${esc(j.log.slice(-1800))}</pre>`;
+    bar.innerHTML = `<b>${esc(j.label)}</b> ${j.status === "running" ? `${done}% done${j.steps > 1 ? `, step ${j.step} of ${j.steps}` : ""}, ${spent} seconds so far${j.left == null ? "" : `, about ${j.left < 90 ? `${j.left} seconds` : `${Math.round(j.left / 60)} minutes`} left`}` : j.status === "done" ? `Finished in ${spent} seconds.` : "Something went wrong, see below."}<progress max="100" value="${done}"></progress><pre>${esc(j.log.slice(-1800))}</pre>`;
     if (j.status === "running") return setTimeout(poll, 1500);
     busy = false;
     await load();
@@ -583,6 +585,6 @@ document.addEventListener("click", (e) => {
   if (b && !busy) runJob(b.dataset.job);
 });
 window.addEventListener("hashchange", render);
-function start() { load(); render(); if (isHome()) loadHome(); if (location.hash === "#paper") loadPaper(); if (location.hash === "#news") loadNews(); if (location.hash === "#leaders") loadLeaders(); }
+function start() { fetch("/api/job").then((r) => r.json()).then((j) => { if (j.id && !busy) watchJob(j.id); }).catch(() => {}); load(); render(); if (isHome()) loadHome(); if (location.hash === "#paper") loadPaper(); if (location.hash === "#news") loadNews(); if (location.hash === "#leaders") loadLeaders(); }
 $("#brand").innerHTML = `${I.mark.replace("<svg", '<svg width="30" height="30"')}<span>Algoveda</span>`;
 setInterval(() => { if (!busy && !document.activeElement?.closest("form")) load(); }, 60000);

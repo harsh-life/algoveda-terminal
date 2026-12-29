@@ -101,10 +101,28 @@ const JOBS = {
   daily: { label: "Evening routine: prices, forecasts, shortlist, practice portfolio", steps: () => [tsx("fetch", "--workers", "4"), globals, tsx("history", "gold"), tsx("predict"), quant("today", "--fast"), quant("today", "--target", "y_gap1", "--fast"), { cmd: py, args: ["-u", "-m", "quant.movers", "--today"], optional: true }, ...paperSteps()] },
 };
 
+// how long each task took last time, for saying how long one has left
+const TIMES = path.join(root, "state", "job_times.json");
+const lastTook = (name) => read("state/job_times.json")?.[name] ?? null;
+const remember = (job) => { try { fs.writeFileSync(TIMES, JSON.stringify({ ...read("state/job_times.json"), [job.name]: job.ended - job.started })); } catch { /* an estimate is all that is lost */ } };
+/** Seconds still to go: from how far it has got, or else from last time. Null when neither says. */
+function left(job) {
+  const spent = Date.now() - job.started;
+  const share = ((job.step ?? 1) - 1 + (job.part ?? 0)) / (job.steps || 1);
+  if (share > 0.15) return Math.round((spent * (1 - share)) / share / 1000);
+  const before = lastTook(job.name);
+  return before && before > spent ? Math.round((before - spent) / 1000) : null;
+}
+const told = (job) => ({ ...job, left: job.status === "running" ? left(job) : 0 });
+
 function startJob(name, custom) {
   const def = custom ?? JOBS[name];
   if (!def) return { error: "Unknown task" };
-  if (running) return { error: "Another task is still running" };
+  if (running) {
+    const j = jobs.get(running), s = left(j);
+    const when = s == null ? "How long it has left is not known yet." : `About ${s < 90 ? `${s} seconds` : `${Math.round(s / 60)} minutes`} left.`;
+    return { error: `"${j.label}" is still running. ${when}`, running };
+  }
   const id = `${name}-${Date.now()}`;
   const job = { id, name, label: def.label, status: "running", log: "", started: Date.now() };
   jobs.set(id, job);
@@ -112,7 +130,7 @@ function startJob(name, custom) {
   const add = (b) => { job.log = (job.log + b.toString()).slice(-6000); };
   const steps = def.steps();
   const next = (i) => {
-    if (i >= steps.length) { job.status = "done"; job.ended = Date.now(); running = null; sendSoon(); return; }
+    if (i >= steps.length) { job.status = "done"; job.ended = Date.now(); running = null; remember(job); sendSoon(); return; }
     job.step = i + 1;
     job.steps = steps.length;
     together([steps[i]].flat()).then((ok) => (ok ? next(i + 1) : (job.status = "failed", job.ended = Date.now(), running = null)));
@@ -250,8 +268,11 @@ function handle(req, res) {
     return;
   }
   if (url.pathname === "/api/job") {
-    const j = jobs.get(url.searchParams.get("id") ?? "");
-    return j ? send(200, JSON.stringify(j)) : send(404, JSON.stringify({ error: "No such task" }));
+    // with no id: whatever is running now, so a reloaded page can pick its bar up again
+    const id = url.searchParams.get("id");
+    if (!id) return send(200, JSON.stringify(running ? told(jobs.get(running)) : {}));
+    const j = jobs.get(id);
+    return j ? send(200, JSON.stringify(told(j))) : send(404, JSON.stringify({ error: "No such task" }));
   }
   if (url.pathname === "/web") { res.writeHead(302, { Location: "/web/" }); return res.end(); }
   if (url.pathname.startsWith("/web/")) {
