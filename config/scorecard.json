@@ -21,13 +21,13 @@
     },
     {
       "what": "Stocks momentum (top 5 strong, steady stocks)",
-      "result": "About 19% a year on 2023-26 history; index did about 11%. Worst drop 16%. On 2020-22 history the drop was 25%.",
+      "result": "Depends heavily on the day of the month it trades: 5% to 18% a year on 2023-26, average about 11% (index about 10%), worst drop 19% to 33%.",
       "verdict": "In paper test",
       "tone": "a"
     },
     {
       "what": "Mix: stocks, gold and cash",
-      "result": "About 12% a year on 2023-26 history with a worst drop of 11%. On 2020-22 history the drop was 31%.",
+      "result": "About 12% a year on 2023-26 history with a worst drop of 11% (31% on 2020-22). Trades on the first day of the month only, so likely flattered in the same way.",
       "verdict": "In paper test",
       "tone": "a"
     },

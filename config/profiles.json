@@ -6,13 +6,13 @@
     "flags": { "max-positions": "4", "max-position-pct": "0.3", "port-vol": "0.12", "min-turnover": "1e8", "slippage": "30", "cash-yield": "6" }
   },
   "mix": {
-    "description": "30% in 3 momentum stocks (sold when Nifty is below its 200 day average), 40% gold fund, 30% liquid fund. Backtest 2023-26: 12% a year, worst drop 11%; 2020-22 drop was 31%.",
+    "description": "30% in 3 momentum stocks (sold when Nifty is below its 200 day average), 40% gold fund, 30% liquid fund. Backtest 2023-26: 12% a year, worst drop 11% (2020-22: 31%), on one trading day of the month only.",
     "strategy": "shield",
     "params": { "regime": "true", "stopAtr": "0", "topN": "3", "holdRank": "6", "stockShare": "0.3", "goldShare": "0.4" },
     "flags": { "max-positions": "4", "max-position-pct": "0.4", "min-turnover": "1e8", "slippage": "30", "cash-yield": "6" }
   },
   "stocks": {
-    "description": "Stocks only: 5 momentum stocks tilted to calmer ones, cash below Nifty's 200 day average, smaller buys when the portfolio is jumpy. Backtest 2023-26: 19% a year, worst drop 16%, worst month 13%; 2020-22 drop was 25%.",
+    "description": "Stocks only: 5 momentum stocks tilted to calmer ones, cash below Nifty's 200 day average, smaller buys when the portfolio is jumpy. Backtest 2023-26: 5% to 18% a year depending on the day it trades (average about 11%, near the index), worst drop 19% to 33%.",
     "strategy": "nse_momentum",
     "params": { "topN": "5", "holdRank": "10", "wLowVol": "0.33", "regime": "true" },
     "flags": { "max-positions": "5", "max-position-pct": "0.22", "sizing": "fixed", "port-vol": "0.15", "min-turnover": "1e8", "slippage": "30", "cash-yield": "6" }

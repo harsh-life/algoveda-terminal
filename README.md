@@ -4,6 +4,22 @@ A terminal and research engine for Indian equities that runs on your own compute
 
 > Research tooling, not investment advice. It places **no real orders**: there is deliberately no broker connection.
 
+## Where it stands (29 December 2026)
+
+Nothing here reliably predicts what a stock will do next. Older figures further down were measured before these tests; this table replaces them.
+
+| Question | Result of testing |
+| --- | --- |
+| Up or down over a week | Right 51% of the time |
+| Stocks momentum (`stocks` profile), 2023-26 | 5% to 18% a year depending only on which day of the month it trades. Average about 11%, near the index. Worst drop 19% to 33% |
+| Stocks, gold and cash (`mix`), 2023-26 | 12% a year, worst drop 11%, on one trading day only |
+| GPU monthly ranking model, 2024 on | 9% a year (middle of 21 start days, -6% to +25%). Not adopted |
+| Sell every winner at +5% (`highwin`) | Wins 85% of trades, loses 4% a year in 2020-22 |
+| Stocks that will touch +5% | Found 4 times in 10, but no exit rule made money |
+| Buying on filings, overnight holding, candlestick patterns | No usable edge after costs |
+
+Reproduce with the scripts in `research_py/quant/` (`selective`, `winrate_account`, `monthly_check`) and `npm run bot -- backtest --profile stocks day=5`.
+
 ## Start
 
 Double click `Start_Algoveda.bat`, or:
