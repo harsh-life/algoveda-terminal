@@ -13,6 +13,7 @@ import { leaders } from "../terminal/leaders.js";
 import { liveNews } from "../terminal/live_news.js";
 import { overview } from "../terminal/overview.js";
 import { intel } from "../sources/tigzig.js";
+import { pushUs } from "./us.js";
 import { stockTable } from "../terminal/stock_table.js";
 
 const database = () => createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -52,7 +53,7 @@ let impacts: Impact[] = [], seen: string[] = [], readAt = 0, loaded = false;
 export async function updateImpacts(db: ReturnType<typeof database>, known: Set<string>) {
   if (!loaded) {
     // carry on from what the website already has, sent by this computer or by the cloud
-    const { data } = await db.from("site_snapshot").select("*").order("updated_at", { ascending: false });
+    const { data } = await db.from("site_snapshot").select("*").in("id", [1, 2]).order("updated_at", { ascending: false });
     for (const row of data ?? []) {
       try {
         const old = openRow(row, siteSecret(process.env.SITE_USERNAME!, process.env.SITE_PASSWORD!)) as { impacts?: Impact[]; seen?: string[] };
@@ -86,7 +87,13 @@ export async function pushSnapshot() {
   Object.assign(snapshot, { impacts, seen });
   const { error } = await db.from("site_snapshot").upsert({ id: 1, updated_at: new Date().toISOString(), ...seal(snapshot, siteSecret(process.env.SITE_USERNAME!, process.env.SITE_PASSWORD!)) });
   if (error) throw new Error(error.message);
+  // the US figures and news, at most every half hour
+  if (Date.now() - usSent > 30 * 60_000) {
+    usSent = Date.now();
+    await pushUs(db).catch((e) => console.log(`US data not sent: ${(e as Error).message.slice(0, 160)}`));
+  }
 }
+let usSent = 0;
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   // headlines, filings and the briefing load in the background, so ask once and give them time

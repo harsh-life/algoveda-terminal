@@ -19,6 +19,23 @@ create table if not exists paper_orders (
 create table if not exists paper_quotes (symbol text primary key, name text, price numeric not null, prev numeric, high numeric, low numeric, market_at timestamptz, fetched_at timestamptz not null default now());
 create table if not exists paper_history (day date primary key, equity numeric not null);
 create table if not exists paper_watch (symbol text primary key);
+-- US shares are written "US:AAPL" everywhere and are traded from their own dollar account (id 2)
+alter table paper_account drop constraint if exists paper_account_id_check;
+alter table paper_account add constraint paper_account_id_check check (id in (1, 2));
+insert into paper_account values (2, 10000, 10000) on conflict do nothing;
+alter table paper_history add column if not exists market text not null default 'in';
+alter table paper_history drop constraint if exists paper_history_pkey;
+alter table paper_history add constraint paper_history_pkey primary key (day, market);
+
+create or replace function paper_us(s text) returns boolean language sql immutable as $$ select coalesce(s like 'US:%', false) $$;
+create or replace function paper_ok(s text) returns boolean language sql immutable as $$
+  select coalesce(s ~ '^([A-Z0-9&-]{1,20}|US:[A-Z0-9.-]{1,10})$', false)
+$$;
+-- the name Yahoo knows it by
+create or replace function paper_yahoo(s text) returns text language sql immutable as $$
+  select case when s like 'US:%' then replace(substr(s, 4), '.', '-') else replace(s, '&', '%26') || '.NS' end
+$$;
+
 -- what the news reading said would rise or fall, kept so it can be checked against what happened
 create table if not exists paper_calls (news_id text, symbol text, dir int not null check (dir in (1, -1)), title text, at timestamptz not null default now(), price numeric, later numeric, primary key (news_id, symbol));
 
@@ -31,12 +48,12 @@ create or replace function paper_fetch(s text, max_age interval default '20 seco
 language plpgsql security definer set search_path = public, extensions as $$
 declare q paper_quotes; r extensions.http_response; m jsonb;
 begin
-  if s is null or s !~ '^[A-Z0-9&-]{1,20}$' then raise exception 'Unknown stock'; end if;
+  if not paper_ok(s) then raise exception 'Unknown stock'; end if;
   select * into q from paper_quotes where symbol = s;
   if found and q.fetched_at > now() - max_age then return q; end if;
   begin
     perform http_set_curlopt('CURLOPT_TIMEOUT_MS', '3500');
-    r := http(('GET', 'https://query1.finance.yahoo.com/v8/finance/chart/' || replace(s, '&', '%26') || '.NS?interval=1d&range=1d', array[http_header('User-Agent', 'Mozilla/5.0')], null, null)::http_request);
+    r := http(('GET', 'https://query1.finance.yahoo.com/v8/finance/chart/' || paper_yahoo(s) || '?interval=1d&range=1d', array[http_header('User-Agent', 'Mozilla/5.0')], null, null)::http_request);
     if r.status <> 200 then return q; end if;
     m := r.content::jsonb -> 'chart' -> 'result' -> 0 -> 'meta';
     if m ->> 'regularMarketPrice' is null then return q; end if;
@@ -51,9 +68,9 @@ end $$;
 
 -- trading now: inside market hours and with a price from the last few minutes, which also covers holidays
 create or replace function paper_live(q paper_quotes) returns boolean language sql stable as $$
-  select coalesce(extract(isodow from now() at time zone 'Asia/Kolkata') < 6
-    and (now() at time zone 'Asia/Kolkata')::time between '09:15' and '15:30'
-    and q.market_at > now() - interval '20 minutes', false)
+  select coalesce(q.market_at > now() - interval '20 minutes' and case when paper_us(q.symbol)
+    then extract(isodow from now() at time zone 'America/New_York') < 6 and (now() at time zone 'America/New_York')::time between '09:30' and '16:00'
+    else extract(isodow from now() at time zone 'Asia/Kolkata') < 6 and (now() at time zone 'Asia/Kolkata')::time between '09:15' and '15:30' end, false)
 $$;
 
 create or replace function paper_held(s text) returns bigint language sql stable security definer set search_path = public as $$
@@ -63,7 +80,9 @@ $$;
 create or replace function paper_fill(oid bigint) returns void language plpgsql security definer set search_path = public as $$
 declare o paper_orders; q paper_quotes; a paper_account; px numeric; fee numeric;
 begin
-  select * into a from paper_account where id = 1 for update; -- one fill at a time
+  select * into o from paper_orders where id = oid and status = 'open';
+  if not found then return; end if;
+  select * into a from paper_account where id = case when paper_us(o.symbol) then 2 else 1 end for update; -- one fill at a time
   select * into o from paper_orders where id = oid and status = 'open';
   if not found then return; end if;
   q := paper_fetch(o.symbol);
@@ -72,14 +91,14 @@ begin
   if o.kind = 'stop' and not (case o.side when 'buy' then q.price >= o.trigger else q.price <= o.trigger end) then return; end if;
   -- a little worse than the quoted price, and about what delivery charges and taxes come to
   px := round(q.price * case when o.kind = 'limit' then 1 when o.side = 'buy' then 1.0005 else 0.9995 end, 2);
-  fee := round(px * o.qty * 0.0012, 2);
+  fee := round(px * o.qty * case when paper_us(o.symbol) then 0.0005 else 0.0012 end, 2);
   if o.side = 'buy' and a.cash < px * o.qty + fee then
     update paper_orders set status = 'rejected', note = 'Not enough cash' where id = oid; return;
   end if;
   if o.side = 'sell' and o.qty > paper_held(o.symbol) then
     update paper_orders set status = 'rejected', note = 'You do not hold that many' where id = oid; return;
   end if;
-  update paper_account set cash = cash + case o.side when 'buy' then -(px * o.qty + fee) else px * o.qty - fee end where id = 1;
+  update paper_account set cash = cash + case o.side when 'buy' then -(px * o.qty + fee) else px * o.qty - fee end where id = a.id;
   update paper_orders set status = 'filled', filled_at = now(), price = px, charges = fee where id = oid;
   if o.side = 'buy' then
     if o.stop_pct is not null then
@@ -103,9 +122,11 @@ begin
       union select symbol from paper_watch) w
     left join paper_quotes p using (symbol) order by p.fetched_at nulls first limit many
   loop perform paper_fetch(r.symbol, '45 seconds'); end loop;
-  select a.cash + coalesce((select sum(h.n * p.price) from (select symbol, sum(case side when 'buy' then qty else -qty end) n from paper_orders where status = 'filled' group by symbol) h join paper_quotes p using (symbol) where h.n > 0), 0)
-    into worth from paper_account a where a.id = 1;
-  insert into paper_history values ((now() at time zone 'Asia/Kolkata')::date, round(worth, 2)) on conflict (day) do update set equity = excluded.equity;
+  for r in select id, cash, case id when 2 then 'us' else 'in' end as market from paper_account loop
+    select r.cash + coalesce((select sum(h.n * p.price) from (select symbol, sum(case side when 'buy' then qty else -qty end) n from paper_orders where status = 'filled' and paper_us(symbol) = (r.id = 2) group by symbol) h join paper_quotes p using (symbol) where h.n > 0), 0) into worth;
+    insert into paper_history (day, equity, market) values ((now() at time zone case r.id when 2 then 'America/New_York' else 'Asia/Kolkata' end)::date, round(worth, 2), r.market)
+    on conflict (day, market) do update set equity = excluded.equity;
+  end loop;
   -- the price when a call was made, then the close of a later day
   for c in select * from paper_calls where price is null and at > now() - interval '1 day' order by at desc limit 10 loop
     q := paper_fetch(c.symbol, '2 minutes');
@@ -113,7 +134,9 @@ begin
   end loop;
   for c in select * from paper_calls where price is not null and later is null and at < now() - interval '18 hours' order by at limit 8 loop
     q := paper_fetch(c.symbol, '10 minutes');
-    if (q.market_at at time zone 'Asia/Kolkata')::date > (c.at at time zone 'Asia/Kolkata')::date and (q.market_at at time zone 'Asia/Kolkata')::time >= '15:25' then
+    -- in brackets, or the block would end at the first "then" inside the case
+    if ((q.market_at at time zone case when paper_us(c.symbol) then 'America/New_York' else 'Asia/Kolkata' end)::date > (c.at at time zone case when paper_us(c.symbol) then 'America/New_York' else 'Asia/Kolkata' end)::date
+       and (q.market_at at time zone case when paper_us(c.symbol) then 'America/New_York' else 'Asia/Kolkata' end)::time >= case when paper_us(c.symbol) then time '15:55' else time '15:25' end) then
       update paper_calls set later = q.price where news_id = c.news_id and symbol = c.symbol;
     end if;
   end loop;
@@ -136,9 +159,9 @@ create or replace function paper_chart(s text) returns jsonb language plpgsql se
 declare r extensions.http_response; res jsonb;
 begin
   perform paper_viewer();
-  if upper(s) !~ '^[A-Z0-9&-]{1,20}$' then raise exception 'Unknown stock'; end if;
+  if not paper_ok(upper(s)) then raise exception 'Unknown stock'; end if;
   perform http_set_curlopt('CURLOPT_TIMEOUT_MS', '5000');
-  r := http(('GET', 'https://query1.finance.yahoo.com/v8/finance/chart/' || replace(upper(s), '&', '%26') || '.NS?interval=1d&range=6mo', array[http_header('User-Agent', 'Mozilla/5.0')], null, null)::http_request);
+  r := http(('GET', 'https://query1.finance.yahoo.com/v8/finance/chart/' || paper_yahoo(upper(s)) || '?interval=1d&range=6mo', array[http_header('User-Agent', 'Mozilla/5.0')], null, null)::http_request);
   if r.status <> 200 then return '[]'; end if;
   res := r.content::jsonb -> 'chart' -> 'result' -> 0;
   return coalesce((select jsonb_agg(jsonb_build_array(to_char(to_timestamp(t.v::bigint) at time zone 'Asia/Kolkata', 'YYYY-MM-DD'), round(c.v::numeric, 2)) order by t.i)
@@ -171,20 +194,22 @@ end $$;
 create or replace function paper_cancel(p_id bigint) returns void language plpgsql security definer set search_path = public as $$
 begin perform paper_viewer(); update paper_orders set status = 'cancelled' where id = p_id and status = 'open'; end $$;
 
-create or replace function paper_reset(p_amount numeric) returns void language plpgsql security definer set search_path = public as $$
+drop function if exists paper_reset(numeric);
+create or replace function paper_reset(p_amount numeric, p_market text default 'in') returns void language plpgsql security definer set search_path = public as $$
+declare us boolean := p_market = 'us';
 begin
   perform paper_viewer();
-  if not coalesce(p_amount between 1000 and 100000000, false) then raise exception 'Choose between Rs 1,000 and Rs 10 crore'; end if;
-  delete from paper_orders where true;
-  delete from paper_history where true;
-  update paper_account set start = round(p_amount), cash = round(p_amount) where id = 1;
+  if not coalesce(p_amount between 100 and 100000000, false) then raise exception 'Choose between 100 and 10 crore'; end if;
+  delete from paper_orders where paper_us(symbol) = us;
+  delete from paper_history where market = case when us then 'us' else 'in' end;
+  update paper_account set start = round(p_amount), cash = round(p_amount) where id = case when us then 2 else 1 end;
 end $$;
 
 create or replace function paper_star(p_symbol text, p_on boolean) returns void language plpgsql security definer set search_path = public as $$
 begin
   perform paper_viewer();
   if not p_on then delete from paper_watch where symbol = upper(p_symbol);
-  elsif upper(p_symbol) ~ '^[A-Z0-9&-]{1,20}$' and (select count(*) from paper_watch) < 60 then insert into paper_watch values (upper(p_symbol)) on conflict do nothing;
+  elsif paper_ok(upper(p_symbol)) and (select count(*) from paper_watch) < 120 then insert into paper_watch values (upper(p_symbol)) on conflict do nothing;
   end if;
 end $$;
 
@@ -202,8 +227,9 @@ begin
     execute format('revoke execute on function %s from public, anon, authenticated', f);
   end loop;
 end $$;
-grant execute on function paper_refresh(), paper_quote(text), paper_chart(text), paper_place(text, text, int, text, numeric, numeric, numeric), paper_cancel(bigint), paper_reset(numeric), paper_star(text, boolean) to authenticated;
+grant execute on function paper_refresh(), paper_quote(text), paper_chart(text), paper_place(text, text, int, text, numeric, numeric, numeric), paper_cancel(bigint), paper_reset(numeric, text), paper_star(text, boolean) to authenticated;
 
--- every minute of the trading day (times here are UTC)
+-- every minute of the Indian and the US trading day (times here are UTC; US hours cover summer and winter time)
 select cron.schedule('algoveda-paper', '* 3-10 * * 1-5', 'select public.paper_run(40)');
+select cron.schedule('algoveda-paper-us', '* 13-21 * * 1-5', 'select public.paper_run(40)');
 NOTIFY pgrst, 'reload schema';

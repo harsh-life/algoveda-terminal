@@ -22,15 +22,15 @@ const ASK = "You read market headlines for an investor in Indian shares. Pick th
 const idOf = (link: string) => createHash("sha256").update(link).digest("hex").slice(0, 16);
 
 /** The last day's readings: those already made plus any for headlines not yet read. */
-export async function readImpacts(before: Impact[], seen: string[], known: Set<string>): Promise<{ impacts: Impact[]; seen: string[] }> {
+export async function readImpacts(before: Impact[], seen: string[], known: Set<string>, other?: { headlines: { title: string; link: string; at: string; source: string }[]; ask: string; prefix: string }): Promise<{ impacts: Impact[]; seen: string[] }> {
   const since = new Date(Date.now() - 864e5).toISOString();
   const read = new Set(seen);
-  const fresh = stories().filter((s) => s.at >= since && !read.has(idOf(s.link)) && !s.link.startsWith("https://news.google.com/") && !/nse_|bse_/.test(s.source))
+  const fresh = (other?.headlines ?? stories()).filter((s) => s.at >= since && !read.has(idOf(s.link)) && (other !== undefined || (!s.link.startsWith("https://news.google.com/") && !/nse_|bse_/.test(s.source))))
     .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 80);
   const kept = before.filter((i) => i.at >= since);
   if (fresh.length < 5) return { impacts: kept, seen };
-  const { answer } = await ask<{ items: (Omit<Impact, "id" | "at" | "title" | "link"> & { n: number })[] }>("news", ASK, fresh.map((s, i) => `${i}. ${s.title}`), SCHEMA);
-  const listed = (list: Effect[]) => list.map((e) => ({ symbol: e.symbol.trim().toUpperCase().replace(/\.NS$/, ""), why: e.why })).filter((e) => known.has(e.symbol)).slice(0, 6);
+  const { answer } = await ask<{ items: (Omit<Impact, "id" | "at" | "title" | "link"> & { n: number })[] }>("news", other?.ask ?? ASK, fresh.map((s, i) => `${i}. ${s.title}`), SCHEMA);
+  const listed = (list: Effect[]) => list.map((e) => ({ symbol: (other?.prefix ?? "") + e.symbol.trim().toUpperCase().replace(/\.NS$/, ""), why: e.why })).filter((e) => known.has(e.symbol)).slice(0, 6);
   const added = answer.items.slice(0, 12).flatMap(({ n, up, down, ...rest }) => {
     const s = fresh[n];
     return s ? [{ ...rest, up: listed(up), down: listed(down), id: idOf(s.link), at: s.at, title: s.title, link: s.link }] : [];

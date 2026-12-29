@@ -339,3 +339,9 @@ The database sends one mail a day at 6:00 IST: your practice shares, 20 news sto
 1. Run `src/pulse/db/site_digest.sql` once.
 2. Make a free key at resend.com, signing up with the address that should receive the mail (without your own domain Resend only delivers to that address).
 3. Add `RESEND_API_KEY=...` and `DIGEST_TO=...` to `.env`, then `npm run digest`. It stores them in the database and sends one mail at once. `DIGEST_TO` can list several addresses, separated by commas. To reach addresses other than your Resend account's, verify a domain at resend.com/domains and add `DIGEST_FROM=Algoveda <brief@yourdomain>`.
+
+### US market
+
+The website has an India / US switch. US mode has its own dollar practice account, S&P 500 shares and popular ETFs, news with the shares it could move, indices and sectors, a momentum test (flattered by using today's members, and labelled so), and on each company page its figures, filings and insider trades from the SEC. The dashboard's "US market" link opens the same pages locally.
+
+Set up: run `src/pulse/db/site_trading.sql` and `src/pulse/db/site_us.sql`, add `SEC_CONTACT=your-email` to `.env` (the SEC requires it), then `npm run us`. `npm run schedule` adds the daily US update.

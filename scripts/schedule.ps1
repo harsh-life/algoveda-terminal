@@ -5,7 +5,7 @@
 param([string]$At = "19:00", [switch]$Remove, [switch]$IfMissing)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-$names = "Algoveda evening job", "Algoveda news database", "Algoveda website sync", "Algoveda weekly model test"
+$names = "Algoveda evening job", "Algoveda news database", "Algoveda website sync", "Algoveda weekly model test", "Algoveda US data"
 
 if ($Remove) {
   foreach ($name in $names) {
@@ -34,6 +34,7 @@ $env_ = Join-Path $root ".env"
 if ((Test-Path $env_) -and (Select-String -Path $env_ -Pattern "^SUPABASE_SERVICE_ROLE_KEY=." -Quiet)) {
   Add-Task "Algoveda news database" "src\pulse\main.ts" (New-ScheduledTaskTrigger -Daily -At "08:00") "Algoveda: news, prices and digest into Supabase"
   $every = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Minutes 30)
+  Add-Task "Algoveda US data" "src\sync\us.ts --fresh" (New-ScheduledTaskTrigger -Daily -At "08:15") "Algoveda: US prices after their close, US news and SEC contact"
   Add-Task "Algoveda website sync" "src\sync\snapshot.ts --unless-dashboard" $every "Algoveda: refreshes the website while the dashboard is closed"
 }
 

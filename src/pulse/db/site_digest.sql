@@ -88,7 +88,7 @@ begin
   for s in select symbol, sum(case side when 'buy' then qty else -qty end) as qty from paper_orders where status = 'filled' group by symbol having sum(case side when 'buy' then qty else -qty end) > 0 order by symbol loop
     begin
       q := paper_fetch(s.symbol, '1 hour');
-      out := out || '<li><b>' || digest_safe(s.symbol) || '</b> ' || s.qty || case when s.qty = 1 then ' share, last ' else ' shares, last ' end || q.price ||
+      out := out || '<li><b>' || digest_safe(replace(s.symbol, 'US:', '')) || '</b>' || case when s.symbol like 'US:%' then ' (US, $)' else '' end || ' ' || s.qty || case when s.qty = 1 then ' share, last ' else ' shares, last ' end || q.price ||
         case when q.prev > 0 then ' <span style="color:' || case when q.price >= q.prev then '#0a7d38' else '#c22' end || '">' || round((q.price / q.prev - 1) * 100, 1) || '%</span>' else '' end || '</li>';
     exception when others then out := out || '<li><b>' || digest_safe(s.symbol) || '</b> price not available</li>';
     end;

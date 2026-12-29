@@ -127,3 +127,6 @@ table.score td.wrap,table.score th.wrap{text-align:left;font-family:var(--ui)}
 
 /* forms */
 #view input,#view select{font:13px var(--ui);padding:6px 9px;border:1px solid var(--line2);border-radius:2px;background:#fff;color:var(--ink)}
+.markets{display:flex;gap:6px;padding:0 16px}
+.markets a{flex:1;text-align:center;padding:6px;border:1px solid #2c3547;color:#aab3c2;text-decoration:none;border-radius:2px;font-weight:600}
+.markets a.on{background:#262f42;color:#fff;border-color:#5b9bff}

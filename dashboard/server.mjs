@@ -215,6 +215,11 @@ function handle(req, res) {
     const j = jobs.get(url.searchParams.get("id") ?? "");
     return j ? send(200, JSON.stringify(j)) : send(404, JSON.stringify({ error: "No such task" }));
   }
+  if (url.pathname === "/web") { res.writeHead(302, { Location: "/web/" }); return res.end(); }
+  if (url.pathname.startsWith("/web/")) {
+    const f = path.join(root, "site", path.basename(url.pathname.slice(5)) || "index.html");
+    return fs.existsSync(f) ? send(200, fs.readFileSync(f), TYPES[path.extname(f)] ?? "application/octet-stream") : send(404, "Not found", "text/plain");
+  }
   if (url.pathname.startsWith("/reports/")) {
     const f = path.join(root, "reports", path.basename(url.pathname));
     return fs.existsSync(f) ? send(200, fs.readFileSync(f), "text/html; charset=utf-8") : send(404, "Not found", "text/plain");

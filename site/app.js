@@ -3,9 +3,16 @@
 // lives in the database, which fetches prices and fills orders itself. Nothing here places real orders.
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+// which market is shown. US shares are written "US:AAPL" throughout, so the two never mix
+let mkt = new URLSearchParams(location.search).get("m") || localStorage.getItem("market") || "in";
+if (mkt !== "us") mkt = "in";
+const isUS = () => mkt === "us";
+const tick = (s) => String(s ?? "").replace(/^US:/, "");
+const ours = (s) => String(s).startsWith("US:") === isUS();
+const FEE = () => (isUS() ? 0.0005 : 0.0012);
 const num = (n, d = 2) => (n == null || !isFinite(n) ? "n/a" : Number(n).toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const pct = (n, d = 2) => (n == null || !isFinite(n) ? "n/a" : (n > 0 ? "+" : "") + Number(n).toFixed(d) + "%");
-const rs = (v) => (v == null || !isFinite(v) ? "n/a" : (v < 0 ? "-" : "") + "Rs " + Math.abs(Math.round(v)).toLocaleString("en-IN"));
+const rs = (v) => (v == null || !isFinite(v) ? "n/a" : (v < 0 ? "-" : "") + (isUS() ? "$" : "Rs ") + Math.abs(Math.round(v)).toLocaleString(isUS() ? "en-US" : "en-IN"));
 const cls = (n) => (n > 0 ? "pos" : n < 0 ? "neg" : "mute");
 const ago = (at) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000)); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
 const safe = (url) => /^https?:\/\//i.test(url ?? "");
@@ -14,11 +21,11 @@ const table = (heads, rows, empty = "Nothing here yet.") => (rows.length ? `<div
 const stat = (label, value, note = "") => `<div class="card stat"><div class="label">${esc(label)}</div><div class="num">${value}</div><div class="note">${note}</div></div>`;
 const flagsOf = (s) => data.intel?.risk[s] ?? [];
 const badge = (s) => { const f = flagsOf(s); return f.length ? ` <span class="risk ${f[0][0]}" title="${esc(f.map((x) => x[1]).join(". "))}">&#9888;</span>` : ""; };
-const symLink = (s) => `<a href="#stock/${encodeURIComponent(s)}">${esc(s)}</a>${badge(s)}`;
+const symLink = (s) => `<a href="#stock/${encodeURIComponent(s)}">${esc(tick(s))}</a>${badge(s)}`;
 const riskList = (s) => flagsOf(s).map(([level, text]) => `<li class="${level}">&#9888; ${esc(text)}</li>`).join("");
 
 // kept only in this page's memory: closing or reloading the page signs you out
-let data = null, sentAt = null, newsAt = null, version = "", login = null, token = "", busy = false, toast = "";
+let data = null, sets = {}, sentAt = null, newsAt = null, version = "", login = null, token = "", busy = false, toast = "";
 let acct = { account: null, orders: [], quotes: {}, history: [], watch: [], calls: [] };
 const charts = {}, live = {};
 const WRONG = "Wrong username or password.";
@@ -58,7 +65,7 @@ async function loadSnapshot() {
   const head = await api("site_snapshot?select=id,updated_at&order=id");
   const stamp = head.map((r) => r.updated_at).join(" ");
   if (data && stamp === version) return false;
-  const rows = await api("site_snapshot?select=*&id=in.(1,2)&order=id");
+  const rows = await api("site_snapshot?select=*&id=in.(1,2,4)&order=id");
   const row = rows.find((r) => r.id === 1), cloud = rows.find((r) => r.id === 2);
   if (!row) throw new Error("Nothing has been sent yet. Start the dashboard on your computer once.");
   let next;
@@ -77,8 +84,20 @@ async function loadSnapshot() {
   }
   next.impacts ??= [];
   next.stocks ??= [];
-  data = next;
-  data.by = new Map(data.stocks.map((r) => [r[0], r]));
+  next.by = new Map(next.stocks.map((r) => [r[0], r]));
+  sets = { in: next, us: null };
+  const usRow = rows.find((r) => r.id === 4);
+  if (usRow) {
+    try {
+      const u = await unlock(usRow);
+      sets.us = {
+        us: u, stocks: u.stocks, by: new Map(u.stocks.map((r) => [r[0], r])), impacts: u.impacts ?? [], leaders: u.leaders, events: { themes: [], brief: null }, filings: [], intel: null,
+        overview: { market: u.market, mood: { tone: 0, count: u.news?.length ?? 0 }, sessions: [], scorecard: null },
+      };
+    } catch { /* sent with an older password */ }
+  }
+  data = sets[mkt] ?? next;
+  if (!sets[mkt]) mkt = "in";
   sentAt = row.updated_at;
   version = stamp;
   return true;
@@ -87,10 +106,10 @@ async function loadSnapshot() {
 async function loadAccount(refreshPrices) {
   if (refreshPrices) await rpc("paper_refresh").catch(() => {});
   const [account, orders, quotes, history, watch, calls] = await Promise.all([
-    api("paper_account?select=*"), api("paper_orders?select=*&order=id.desc&limit=500"), api("paper_quotes?select=*"),
-    api("paper_history?select=*&order=day"), api("paper_watch?select=symbol"), api("paper_calls?select=*&order=at.desc&limit=600"),
+    api(`paper_account?select=*&id=eq.${isUS() ? 2 : 1}`), api("paper_orders?select=*&order=id.desc&limit=1000"), api("paper_quotes?select=*"),
+    api(`paper_history?select=*&order=day&market=eq.${mkt}`), api("paper_watch?select=symbol"), api("paper_calls?select=*&order=at.desc&limit=600"),
   ]);
-  acct = { account: account[0], orders, quotes: Object.fromEntries(quotes.map((q) => [q.symbol, q])), history, watch: watch.map((w) => w.symbol), calls };
+  acct = { account: account[0], orders: orders.filter((o) => ours(o.symbol)), quotes: Object.fromEntries(quotes.map((q) => [q.symbol, q])), history, watch: watch.map((w) => w.symbol).filter(ours), calls: calls.filter((c) => ours(c.symbol)) };
 }
 
 /* ---------- the library and lookups ---------- */
@@ -109,7 +128,10 @@ let pastText = "", pastRows = null, pastSeq = 0;
 /** The archive holds every headline; the database does the searching. */
 const archive = (word, n = 60) => api(`news_archive?select=at,publisher,title,url&title=ilike.${encodeURIComponent("*" + word.replace(/[*%_(),"\\]/g, " ").trim() + "*")}&order=at.desc&limit=${n}`);
 const archiveList = (rows) => (rows.length ? `<ul class="story">${rows.map((r) => `<li><span class="mute when">${esc(r.at.slice(0, 10))}</span><span>${link(r.url, r.title)} <span class="mute small">${esc(r.publisher)}</span></span></li>`).join("")}</ul>` : '<p class="mute">No headline found.</p>');
-const shortName = (s) => (row(s)?.[1] || s).split(" ").slice(0, 2).join(" ");
+const shortName = (s) => {
+  const name = row(s)?.[1] || tick(s);
+  return isUS() ? name.replace(/[,.]?\s+(Inc|Corporation|Corp|Company|Co|plc|Ltd|Holdings|Group)\b.*$/i, "").replace(/\s*\(.*$/, "") : name.split(" ").slice(0, 2).join(" ");
+};
 
 function loadFund(code) {
   if (fundCharts[code]) return;
@@ -200,7 +222,7 @@ document.addEventListener("pointermove", (e) => {
 
 /* ---------- pieces ---------- */
 const buttons = (s) => `<span class="acts"><button type="button" class="buy" data-buy="${esc(s)}">Buy</button>${book().holdings.some((h) => h.symbol === s) ? `<button type="button" class="sell" data-sell="${esc(s)}">Sell</button>` : ""}<button type="button" data-star="${esc(s)}" title="Watchlist">${acct.watch.includes(s) ? "Watching" : "Watch"}</button></span>`;
-const chips = (i) => `<div class="chips">${i.up.map((e) => `<span class="chip up">&#9650; ${esc(e.symbol)}</span>`).join("")}${i.down.map((e) => `<span class="chip down">&#9660; ${esc(e.symbol)}</span>`).join("")}</div>`;
+const chips = (i) => `<div class="chips">${i.up.map((e) => `<span class="chip up">&#9650; ${esc(tick(e.symbol))}</span>`).join("")}${i.down.map((e) => `<span class="chip down">&#9660; ${esc(tick(e.symbol))}</span>`).join("")}</div>`;
 const newsCard = (i) => `<a class="card news" href="#news/${esc(i.id)}"><div class="mute small">${ago(i.at)} · ${esc(i.strength)} · ${esc(i.horizon)}</div><b>${esc(i.title)}</b>${chips(i)}</a>`;
 const headline = (s) => `<li><span class="mute when">${ago(s.at)}</span><a href="#news/u:${encodeURIComponent(s.link)}">${esc(s.title)}</a></li>`;
 const holdingsTable = (b) => table(["Stock", "Shares", "Avg cost", "Price", "Today", "Value", "Gain", ""], b.holdings.map((h) => `<tr><td class="sym">${symLink(h.symbol)}</td><td>${h.qty}</td><td>${num(h.paid)}</td><td>${num(h.price)}</td><td class="${cls(h.day)}">${pct(h.day)}</td><td>${rs(h.value)}</td><td class="${cls(h.gain)}">${rs(h.gain)}<br><small>${pct(h.gainPct)}</small></td><td><button type="button" class="sell" data-sell="${esc(h.symbol)}">Sell</button></td></tr>`), "You hold nothing. Pick a stock under Stocks or News and press Buy.");
@@ -237,36 +259,37 @@ const botName = (n) => BOTS[n]?.[0] ?? `Strategy test: ${n}`;
 /* ---------- trading ---------- */
 const ticket = { symbol: "", side: "buy", kind: "market", by: "shares", qty: "", trigger: "", stop: "", target: "" };
 const ticketPrice = () => (ticket.kind === "market" ? priceOf(ticket.symbol) : Number(ticket.trigger) || priceOf(ticket.symbol));
-const ticketQty = () => (ticket.by === "shares" ? Math.floor(Number(ticket.qty)) : Math.floor(Number(ticket.qty) / (ticketPrice() * 1.0017)));
+const ticketQty = () => (ticket.by === "shares" ? Math.floor(Number(ticket.qty)) : Math.floor(Number(ticket.qty) / (ticketPrice() * (1 + FEE() + 0.0005))));
 function quoteHtml() {
   const s = ticket.symbol, p = priceOf(s);
   if (!s) return '<p class="hint">Type a symbol or company name.</p>';
   if (!isFinite(p)) return `<p class="hint">${data.by.has(s) ? "Getting the price…" : "No stock with that symbol yet. Pick one from the list."}</p>`;
   const q = acct.quotes[s], h = book().holdings.find((x) => x.symbol === s), n = ticketQty(), value = n * ticketPrice(), loss = Number(ticket.stop), gain = Number(ticket.target);
-  return `<div class="quote"><div><b>${esc(s)}</b> <span class="mute">${esc(nameOf(s))}</span></div><div class="big">${num(p)} <span class="${cls(dayMove(s))}">${pct(dayMove(s))}</span></div>
+  return `<div class="quote"><div><b>${esc(tick(s))}</b> <span class="mute">${esc(nameOf(s))}</span></div><div class="big">${num(p)} <span class="${cls(dayMove(s))}">${pct(dayMove(s))}</span></div>
     <div class="mute small">${q ? `${q.low ? `Day ${num(q.low)} to ${num(q.high)} · ` : ""}price from ${ago(q.market_at)}` : "last close"}${h ? ` · you hold ${h.qty}` : ""}</div>${flagsOf(s).length ? `<ul class="risks">${riskList(s)}</ul>` : ""}</div>
-    ${n > 0 ? `<div class="est">${n} shares, about <b>${rs(value)}</b>, charges about ${rs(value * 0.0012)}${ticket.side === "buy" && loss > 0 ? `<br>Stop-loss near ${num(ticketPrice() * (1 - loss / 100))}: most likely loss <span class="neg">${rs(-value * loss / 100)}</span>` : ""}${ticket.side === "buy" && gain > 0 ? `<br>Target near ${num(ticketPrice() * (1 + gain / 100))}: gain <span class="pos">${rs(value * gain / 100)}</span>` : ""}</div>` : ""}`;
+    ${n > 0 ? `<div class="est">${n} shares, about <b>${rs(value)}</b>, charges about ${rs(value * FEE())}${ticket.side === "buy" && loss > 0 ? `<br>Stop-loss near ${num(ticketPrice() * (1 - loss / 100))}: most likely loss <span class="neg">${rs(-value * loss / 100)}</span>` : ""}${ticket.side === "buy" && gain > 0 ? `<br>Target near ${num(ticketPrice() * (1 + gain / 100))}: gain <span class="pos">${rs(value * gain / 100)}</span>` : ""}</div>` : ""}`;
 }
 function setSymbol(s) {
   ticket.symbol = s.trim().toUpperCase();
+  if (isUS() && ticket.symbol && !ticket.symbol.startsWith("US:")) ticket.symbol = "US:" + ticket.symbol;
   if (data.by.has(ticket.symbol)) rpc("paper_quote", { s: ticket.symbol }).then((q) => { acct.quotes[q.symbol] = q; if ($("#quote")) $("#quote").innerHTML = quoteHtml(); }, () => {});
 }
 const option = (value, text, chosen) => `<option value="${value}" ${value === chosen ? "selected" : ""}>${text}</option>`;
 const seg = (name, pairs) => `<div class="seg">${pairs.map(([v, t]) => `<button type="button" class="${ticket[name] === v ? "on " + v : ""}" data-set="${name}" data-value="${v}">${t}</button>`).join("")}</div>`;
 const ticketForm = () => `<form id="order" class="card form">
   ${seg("side", [["buy", "Buy"], ["sell", "Sell"]])}
-  <input data-t="symbol" list="symbols" placeholder="Symbol, e.g. RELIANCE" value="${esc(ticket.symbol)}" autocapitalize="characters" autocomplete="off" required>
-  <datalist id="symbols">${data.stocks.map((r) => `<option value="${esc(r[0])}">${esc(r[1])}</option>`).join("")}</datalist>
+  <input data-t="symbol" list="symbols" placeholder="Symbol, e.g. ${isUS() ? "AAPL" : "RELIANCE"}" value="${esc(tick(ticket.symbol))}" autocapitalize="characters" autocomplete="off" required>
+  <datalist id="symbols">${data.stocks.map((r) => `<option value="${esc(tick(r[0]))}">${esc(r[1])}</option>`).join("")}</datalist>
   <div id="quote">${quoteHtml()}</div>
   <label>Order type<select data-t="kind">${option("market", "Now, at market price", ticket.kind)}${option("limit", "Limit: only at my price or better", ticket.kind)}${option("stop", "Stop: once the price reaches", ticket.kind)}</select></label>
   ${ticket.kind === "market" ? "" : `<label>Price<input data-t="trigger" type="number" step="0.05" min="0" inputmode="decimal" value="${esc(ticket.trigger)}" required></label>`}
-  ${seg("by", [["shares", "Number of shares"], ["rupees", "Amount in rupees"]])}
-  <input data-t="qty" type="number" min="1" step="1" inputmode="numeric" placeholder="${ticket.by === "shares" ? "How many shares" : "How many rupees"}" value="${esc(ticket.qty)}" required>
+  ${seg("by", [["shares", "Number of shares"], ["rupees", isUS() ? "Amount in dollars" : "Amount in rupees"]])}
+  <input data-t="qty" type="number" min="1" step="1" inputmode="numeric" placeholder="${ticket.by === "shares" ? "How many shares" : isUS() ? "How many dollars" : "How many rupees"}" value="${esc(ticket.qty)}" required>
   ${ticket.side === "buy" ? `<div class="row two"><label>Stop-loss % (optional)<input data-t="stop" type="number" step="0.5" min="0.5" max="89" inputmode="decimal" value="${esc(ticket.stop)}" placeholder="e.g. 8"></label><label>Target % (optional)<input data-t="target" type="number" step="0.5" min="0.5" max="499" inputmode="decimal" value="${esc(ticket.target)}" placeholder="e.g. 15"></label></div>` : ""}
   <button class="primary ${ticket.side}">${ticket.side === "buy" ? "Buy" : "Sell"} (practice)</button></form>`;
 
 async function act(fn, args, done) {
-  try { toast = (await rpc(fn, args)) || done || ""; await loadAccount(false); }
+  try { toast = String((await rpc(fn, args)) || done || "").replace(/US:/g, ""); await loadAccount(false); }
   catch (e) { toast = e.message; }
   render(true);
 }
@@ -278,12 +301,86 @@ function screenRows() {
   const t = screen.text.trim().toUpperCase();
   const [, col, dir] = SORTS[screen.sort] ?? SORTS.day;
   let list = data.stocks;
-  if (t) list = list.filter((r) => r[0].includes(t) || r[1].toUpperCase().includes(t));
+  if (t) list = list.filter((r) => tick(r[0]).includes(t) || r[1].toUpperCase().includes(t));
   if (screen.sort === "watch") list = list.filter((r) => acct.watch.includes(r[0]));
   if (screen.sort === "flag") list = list.filter((r) => flagsOf(r[0])[0]?.[0] === "high");
   return [...list].sort((a, b) => ((a[col] ?? -1e9 * dir) - (b[col] ?? -1e9 * dir)) * dir).slice(0, 40);
 }
 const screenTable = () => table(["Stock", "Price", "Day", "Month", "6 months", "Year", "From high", ""], screenRows().map((r) => `<tr><td class="sym">${symLink(r[0])}<br><small class="mute">${esc(r[1].slice(0, 28))}</small></td><td>${num(priceOf(r[0]))}</td>${[3, 4, 5, 6, 7].map((i) => `<td class="${cls(r[i])}">${pct(r[i], 1)}</td>`).join("")}<td>${buttons(r[0])}</td></tr>`), screen.sort === "watch" ? "Press Watch on a stock to add it here." : "No stock matches.");
+
+const usSearch = () => `<div class="card form"><input id="past-search" placeholder="Search past headlines: a company, a country, a topic" value="${esc(pastText)}" autocomplete="off"></div>
+  <div class="card scroll" id="past-rows"${pastRows ? "" : " hidden"}>${pastRows ? archiveList(pastRows) : ""}</div>`;
+function usNews() {
+  const news = data.us.news ?? [];
+  return `${usSearch()}<p class="hint">Press a story to see which US shares it could lift or hurt, and why. ${recordLine()}</p>
+    <div class="grid g3">${data.impacts.map(newsCard).join("") || '<p class="mute">No story has been read yet.</p>'}</div>
+    <h2>Latest US headlines</h2><div class="card scroll"><ul class="story">${news.map((n) => `<li><span class="mute when">${ago(n.at)}</span><span>${link(n.link, n.title)} <span class="mute small">${esc(n.source)}</span>${n.about ? `<br><span class="mute small">${esc(n.about)}</span>` : ""}</span></li>`).join("")}</ul></div>`;
+}
+const moveCells = (values) => values.map((v) => `<td class="${cls(v)}">${pct(v, 1)}</td>`).join("");
+function usMarket() {
+  const u = data.us;
+  return `<div class="grid g4">${u.indices.map((i) => stat(i.name, num(i.last), `<span class="${cls(i.day)}">${pct(i.day)}</span> today · <span class="${cls(i.year)}">${pct(i.year, 0)}</span> in a year`)).join("")}</div>
+    <h2>Sectors</h2><div class="card">${table(["Sector", "Day", "Month", "6 months", "Year"], [...u.sectors].sort((a, b) => b[2] - a[2]).map((r) => `<tr><td>${esc(r[0])}</td>${moveCells(r.slice(1))}</tr>`))}</div>
+    <div class="grid g2">${u.indices.map((i) => `<div><h2>${esc(i.name)}, a year</h2><div class="card">${chart("u:" + i.name, i.series, (v) => num(v))}</div></div>`).join("")}</div>
+    <p class="hint">US prices to ${esc(u.asOf)}, from Yahoo Finance.</p>`;
+}
+const usFunds = () => `<h2>Popular US funds (ETFs)</h2><p class="hint">They trade like shares: open one to see its chart, or buy it for practice. 3 and 5 years are per year.</p>
+  <div class="card">${table(["Fund", "What it holds", "Price", "Month", "6 months", "Year", "3 years", "5 years", ""], data.us.etfs.map((e) => `<tr><td class="sym">${symLink(e[0])}</td><td class="why">${esc(e[1])}</td><td>${num(priceOf(e[0]))}</td>${moveCells(e.slice(3))}<td>${buttons(e[0])}</td></tr>`))}</div>`;
+function usBots() {
+  const t = data.us.backtest, lead = data.leaders.rows;
+  const n = newsScore();
+  return `<h2>Are the news calls right?</h2><div class="card">${table(["Calls checked", "Right", "A coin", "Verdict"], [`<tr><td>${n.calls} of 300 needed, over ${n.days} of 30 days</td><td>${n.calls ? Math.round(n.mean) + "%" : "n/a"}</td><td>50%</td><td><span class="pill ${VERDICT[n.verdict][1]}">${VERDICT[n.verdict][0]}</span></td></tr>`])}</div>
+    <h2>Momentum rule, tested on past prices</h2><div class="note-box">Read this first: the test uses today's S&P 500 members, and many are members <b>because</b> they rose. That makes the momentum figure far too good. No money has been traded on it.</div>
+    <div class="card">${table(["Since " + esc(t.from), "A year", "Worst drop"], t.rows.map((r) => `<tr><td>${esc(r[0])}</td><td class="${cls(r[1])}">${pct(r[1], 1)}</td><td class="neg">${pct(r[2], 1)}</td></tr>`))}</div>
+    <div class="card">${table(["Year", "Momentum", "All on the list", "S&P 500"], t.years.map((r) => `<tr><td>${r[0]}</td>${moveCells(r.slice(1))}</tr>`))}</div>
+    <h2>$10,000 in the momentum rule, on past prices</h2><div class="card">${chart("us:bt", t.curve, rs)}</div>
+    <h2>What it would hold now</h2><div class="card">${table(["Stock", "Close", "6 months", "12 months", "Swing", ""], lead.map((r, i) => `<tr><td class="sym">${i + 1}. ${symLink(r.symbol)}</td><td>${num(r.close)}</td><td>${pct(r.ret6, 0)}</td><td>${pct(r.ret12, 0)}</td><td>${num(r.swing, 0)}%</td><td>${buttons(r.symbol)}</td></tr>`))}
+      <form class="copy form" data-bot="us_mom"><div class="row two"><input name="amount" type="number" min="100" inputmode="numeric" placeholder="Dollars to put in" required><button class="primary">Copy into my account</button></div></form></div>
+    <p class="hint">The Indian weekly model and saved strategy sessions have no US version yet.</p>`;
+}
+
+/* company filings and figures, from the SEC through the database */
+const sec = {};
+const FIGURES = [["Sales", ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues"]], ["Profit", ["NetIncomeLoss"]], ["Profit per share", ["EarningsPerShareDiluted"]], ["Cash from business", ["NetCashProvidedByUsedInOperatingActivities"]], ["Assets", ["Assets"]], ["Debts and dues", ["Liabilities"]]];
+function loadSec(s) {
+  const cik = data.us?.ciks[s];
+  if (!cik || sec[s]) return;
+  const out = (sec[s] = { figures: null, filings: null });
+  rpc("us_filings", { cik }).then((f) => { out.filings = f; render(); }, (e) => { out.error = e.message; render(); });
+  (async () => {
+    const figures = [];
+    for (const [label, names] of FIGURES) {
+      const tries = await Promise.all(names.map((concept) => rpc("us_figure", { cik, concept }).catch(() => [])));
+      // companies changed which name they file sales under: use whichever is newer
+      const best = tries.filter((x) => x?.length).sort((a, b) => (a.at(-1)[0] < b.at(-1)[0] ? 1 : -1))[0];
+      if (best) figures.push([label, best]);
+    }
+    out.figures = figures;
+    render();
+  })();
+}
+const big = (v) => (Math.abs(v) >= 1e9 ? `${v < 0 ? "-" : ""}$${num(Math.abs(v) / 1e9, 1)} bn` : Math.abs(v) >= 1e6 ? `${v < 0 ? "-" : ""}$${num(Math.abs(v) / 1e6, 0)} m` : num(v));
+function secBlock(s) {
+  if (!data.us.ciks[s]) return '<div class="card"><p class="mute">A fund: it files no company reports.</p></div>';
+  const x = sec[s];
+  if (!x) return "";
+  const years = [...new Set((x.figures ?? []).flatMap(([, v]) => v.map((p) => p[0].slice(0, 4))))].sort().slice(-5);
+  const filing = (list, heads, cells) => table(heads, list.map((r) => `<tr>${cells(r)}</tr>`), "None found.");
+  return `<h2>Figures from annual reports</h2><div class="card">${x.figures ? table(["", ...years], x.figures.map(([label, v]) => `<tr><td>${label}</td>${years.map((y) => { const p = v.filter((q) => q[0].startsWith(y)).at(-1); return `<td>${p ? (label === "Profit per share" ? "$" + num(p[1]) : big(p[1])) : ""}</td>`; }).join("")}</tr>`), "The company files these under other names.") : '<p class="mute">Asking the SEC…</p>'}</div>
+    <h2>Reports and announcements filed with the SEC</h2><div class="card">${x.filings ? filing(x.filings.reports, ["Filed", "Form", "What"], (r) => `<td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="why">${link(r[3], r[2])}${r[4] ? ` <span class="mute small">items ${esc(r[4])}</span>` : ""}</td>`) : `<p class="mute">${esc(x.error ?? "Asking the SEC…")}</p>`}</div>
+    <h2>Trades by directors and officers</h2><p class="hint">Form 4 reports a trade already made, form 144 a plan to sell. Open one for the details.</p><div class="card">${x.filings ? filing(x.filings.insiders, ["Filed", "Form", "Document"], (r) => `<td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${link(r[2], "open")}</td>`) : '<p class="mute">Asking the SEC…</p>'}</div>`;
+}
+function usStockPage(s) {
+  const r = row(s), l = data.leaders.rows.findIndex((x) => x.symbol === s);
+  const about = data.impacts.flatMap((i) => [...i.up.map((e) => ({ i, e, up: true })), ...i.down.map((e) => ({ i, e, up: false }))]).filter((x) => x.e.symbol === s);
+  return `<div class="card"><div class="row between"><div><h3>${esc(tick(s))}</h3><div class="mute">${esc(r[1])}${data.us.sectorOf[s] ? ` · ${esc(data.us.sectorOf[s])}` : ""}</div></div><div class="big">$${num(priceOf(s))} <span class="${cls(dayMove(s))}">${pct(dayMove(s))}</span></div></div>${buttons(s)}</div>
+    <div class="grid g4">${[["1 month", r[4]], ["6 months", r[5]], ["1 year", r[6]], ["From 52 week high", r[7]]].map(([k, v]) => stat(k, `<span class="${cls(v)}">${pct(v, 1)}</span>`)).join("")}</div>
+    <h2>Price, 6 months</h2><div class="card">${live[s] ? chart("s:" + s, live[s]) : '<p class="mute">Loading the chart…</p>'}</div>
+    ${l >= 0 ? `<div class="note-box">Number ${l + 1} of ${data.leaders.ranked} on the momentum ranking.</div>` : ""}
+    <h2>News that could move it</h2><div class="card">${about.length ? `<ul class="story">${about.map((x) => `<li><span class="${x.up ? "pos" : "neg"} when">${x.up ? "&#9650; up" : "&#9660; down"}</span><span><a href="#news/${x.i.id}">${esc(x.i.title)}</a><br><span class="mute">${esc(x.e.why)}</span></span></li>`).join("")}</ul>` : '<p class="mute">Nothing in the last day.</p>'}</div>
+    ${secBlock(s)}
+    <h2>Past headlines</h2><div class="card">${pastNews[s] ? archiveList(pastNews[s]) : '<p class="mute">Searching…</p>'}</div>`;
+}
 
 function newsDetail(id) {
   if (id.startsWith("u:")) {
@@ -311,6 +408,7 @@ function newsDetail(id) {
 
 function stockPage(s) {
   if (!data.by.has(s)) return '<p class="mute">That stock is not in the list.</p>';
+  if (isUS()) return usStockPage(s);
   const r = row(s), l = data.leaders.rows.findIndex((x) => x.symbol === s);
   const about = data.impacts.flatMap((i) => [...i.up.map((e) => ({ i, e, up: true })), ...i.down.map((e) => ({ i, e, up: false }))]).filter((x) => x.e.symbol === s);
   const filings = data.filings.filter((f) => f.symbol === s);
@@ -345,7 +443,7 @@ const PAGES = {
     return `${[...mine].filter((s) => flagsOf(s)[0]?.[0] === "high").map((s) => `<div class="note-box bad"><b>${esc(s)}:</b> ${esc(flagsOf(s).map((f) => f[1]).join(". "))}</div>`).join("")}${data.filings.filter((f) => mine.has(f.symbol) && f.kind.startsWith("Warning")).map((f) => `<div class="note-box bad"><b>${esc(f.symbol)}: ${esc(f.kind)}.</b> ${esc(f.text)}</div>`).join("")}
       ${summary(b)}
       <div class="grid g2"><div><h2>Account value over time</h2><div class="card">${chart("equity", acct.history.map((h) => [h.day, h.equity]), rs)}</div></div>
-      <div><h2>Market</h2><div class="grid g4">${m ? stat("Nifty 50", num(m.close, 0), `<span class="${cls(m.day)}">${pct(m.day)}</span> on ${esc(m.asOf)}`) + stat("Trend", m.vsAvg < 0 ? "Weak" : "Strong", `${num(Math.abs(m.vsAvg), 1)}% ${m.vsAvg < 0 ? "below" : "above"} 200 day average`) : ""}${stat("News mood", o.mood.tone > 0.05 ? "Positive" : o.mood.tone < -0.05 ? "Negative" : "Mixed", `${esc(o.mood.count)} headlines today`)}</div></div></div>
+      <div><h2>Market</h2><div class="grid g4">${m ? stat(isUS() ? "S&P 500" : "Nifty 50", num(m.close, 0), `<span class="${cls(m.day)}">${pct(m.day)}</span> on ${esc(m.asOf)}`) + stat("Trend", m.vsAvg < 0 ? "Weak" : "Strong", `${num(Math.abs(m.vsAvg), 1)}% ${m.vsAvg < 0 ? "below" : "above"} 200 day average`) : ""}${isUS() ? stat("Headlines", esc(o.mood.count), "read in the last day") : stat("News mood", o.mood.tone > 0.05 ? "Positive" : o.mood.tone < -0.05 ? "Negative" : "Mixed", `${esc(o.mood.count)} headlines today`)}</div></div></div>
       <h2>Your holdings</h2><div class="card">${holdingsTable(b)}</div>
       <h2>News moving stocks <a class="more" href="#news">all news</a></h2><div class="grid g3">${data.impacts.slice(0, 6).map(newsCard).join("") || '<p class="mute">No story has been read yet.</p>'}</div>
       <div class="grid g2"><div><h2>Rose most</h2><div class="card">${table(["Stock", "Close", "Day", ""], movers(1))}</div></div><div><h2>Fell most</h2><div class="card">${table(["Stock", "Close", "Day", ""], movers(-1))}</div></div></div>`;
@@ -358,13 +456,14 @@ const PAGES = {
       <div><h2>Holdings</h2><div class="card">${holdingsTable(b)}</div>
       <h2>Waiting orders</h2><div class="card">${table(["Stock", "Order", "Shares", "At", "Now", ""], open.map((o) => `<tr><td class="sym">${symLink(o.symbol)}</td><td>${what(o)}</td><td>${o.qty}</td><td>${o.trigger ? num(o.trigger) : "market"}</td><td>${num(priceOf(o.symbol))}</td><td><button type="button" data-cancel="${o.id}">Cancel</button></td></tr>`), "No order is waiting.")}</div>
       <h2>Order history</h2><div class="card">${table(["When", "Stock", "Order", "Shares", "Price", "Result"], done.map((o) => `<tr><td>${ago(o.filled_at ?? o.created_at)}</td><td class="sym">${symLink(o.symbol)}</td><td>${what(o)}</td><td>${o.qty}</td><td>${o.price ? num(o.price) : ""}</td><td class="${o.status === "filled" ? "pos" : "mute"}">${esc(o.status === "rejected" ? o.note : o.status)}</td></tr>`))}</div></div></div>
-      <h2>Start again</h2><form id="reset" class="card form narrow"><label>New starting money<input name="amount" type="number" min="1000" max="100000000" inputmode="numeric" value="${esc(Math.round(b.start))}" required></label><button>Erase everything and start again</button></form>
-      <p class="hint">Practice money. Orders fill at the live Yahoo price (which can lag a little), slightly worse than shown, with about 0.12% charges each way. Works with your computer off.</p>`;
+      <h2>Start again</h2><form id="reset" class="card form narrow"><label>New starting money (${isUS() ? "dollars" : "rupees"})<input name="amount" type="number" min="100" max="100000000" inputmode="numeric" value="${esc(Math.round(b.start))}" required></label><button>Erase everything and start again</button></form>
+      <p class="hint">Practice money. Orders fill at the live Yahoo price (which can lag a little), slightly worse than shown, with about ${isUS() ? "0.05%" : "0.12%"} charges each way. Works with your computer off.${isUS() ? " The US market is open about 7 pm to 1:30 am India time (8 pm to 2:30 am in winter). Exchange rate costs of a real investment are not counted." : ""}</p>`;
   }],
   stocks: ["Stocks", () => `<div class="card form"><input id="search" placeholder="Search ${data.stocks.length} stocks by symbol or company" value="${esc(screen.text)}" autocomplete="off">
-      <div class="tabs">${[...Object.entries(SORTS).map(([k, v]) => [k, v[0]]), ["watch", "Watchlist"], ["flag", "Serious warnings"]].map(([k, t]) => `<button type="button" class="${screen.sort === k ? "on" : ""}" data-sort="${k}">${t}</button>`).join("")}</div></div>
+      <div class="tabs">${[...Object.entries(SORTS).map(([k, v]) => [k, v[0]]), ["watch", "Watchlist"], ...(isUS() ? [] : [["flag", "Serious warnings"]])].map(([k, t]) => `<button type="button" class="${screen.sort === k ? "on" : ""}" data-sort="${k}">${t}</button>`).join("")}</div></div>
     <div class="card" id="found">${screenTable()}</div>`],
   news: ["News", () => {
+    if (isUS()) return usNews();
     const e = data.events;
     return `<div class="card form"><input id="past-search" placeholder="Search past headlines: a company, a country, a topic" value="${esc(pastText)}" autocomplete="off"></div>
       <div class="card scroll" id="past-rows"${pastRows ? "" : " hidden"}>${pastRows ? archiveList(pastRows) : ""}</div>
@@ -375,6 +474,7 @@ const PAGES = {
       <h2>Headlines by kind</h2><div class="grid g2">${e.themes.map((t) => `<div class="card"><b>${esc(t.name)}</b> <span class="mute">${esc(t.count)}</span><ul class="story">${[...t.experts, ...t.latest].map(headline).join("")}</ul></div>`).join("")}</div>`;
   }],
   market: ["Market", () => {
+    if (isUS()) return usMarket();
     const x = data.intel;
     if (!x) return '<p class="mute">Money flow figures have not arrived yet.</p>';
     const crore = (v) => `Rs ${num(v, 0)} cr`;
@@ -394,6 +494,7 @@ const PAGES = {
       <p class="hint">From NSE, NSDL, AMFI and RBI publications, gathered by TigZig. Read once a day. None of it has been shown to predict prices.</p>`;
   }],
   funds: ["Funds", (id) => {
+    if (isUS()) return usFunds();
     if (id) {
       loadFund(id);
       const r = library?.funds.rows.find((x) => String(x[0]) === id) ?? null;
@@ -425,6 +526,7 @@ const PAGES = {
       ${library.cricket.length ? `<h2>Cricket leaders</h2><div class="grid g2">${library.cricket.map((c) => `<div class="card"><h3>${esc(c.name)}</h3>${table(["Batter", "Runs"], c.runs.map((r) => `<tr><td>${esc(r[0])}</td><td>${num(r[1], 0)}</td></tr>`))}${table(["Bowler", "Wickets"], c.wickets.map((r) => `<tr><td>${esc(r[0])}</td><td>${num(r[1], 0)}</td></tr>`))}</div>`).join("")}</div><p class="hint">From Cricsheet (ODC-BY 1.0).</p>` : ""}`;
   }],
   bots: ["Strategies", () => {
+    if (isUS()) return usBots();
     const o = data.overview;
     return `${scoreboard(o.sessions.filter((s) => s.name !== "practice"))}<h2>Strategies</h2><p class="hint">Rules the computer follows with its own practice money. Copy one into your account to try it yourself.</p>
       <div class="grid g2">${o.sessions.filter((s) => s.name !== "practice").map((s) => `<div class="card"><h3>${esc(botName(s.name))}</h3><div class="mute small">${esc(BOTS[s.name]?.[1] ?? "")}</div>
@@ -451,7 +553,9 @@ function render(force) {
   const { page, id } = route();
   $("#login").hidden = true;
   $("#signout").hidden = false;
-  $("#subtitle").textContent = `Research from your computer ${ago(sentAt)}${newsAt ? `, news ${ago(newsAt)}` : ""}`;
+  $("#subtitle").textContent = isUS() ? `US market, prices to ${data.us.asOf}, research ${ago(data.us.at)}` : `Research from your computer ${ago(sentAt)}${newsAt ? `, news ${ago(newsAt)}` : ""}`;
+  $("#market").hidden = !sets.us;
+  $("#market").innerHTML = [["in", "India"], ["us", "US"]].map(([k, t]) => `<button type="button" class="${k === mkt ? "on" : ""}" data-market="${k}">${t}</button>`).join("");
   const tab = page === "stock" ? "stocks" : page;
   $("#nav").innerHTML = TABS.map((k) => `<a href="#${k}" class="${k === tab ? "on" : ""}">${PAGES[k][0]}</a>`).join("");
   $("#toast").textContent = toast;
@@ -461,9 +565,9 @@ function render(force) {
     return;
   }
   const s = page === "stock" ? decodeURIComponent(id) : "";
-  if (s) { loadChart(s); loadPast(s); }
-  if (s || page === "funds" || page === "data") needLibrary();
-  $("#title").textContent = s || (page === "news" && id ? "Story" : PAGES[page][0]);
+  if (s && ours(s)) { loadChart(s); loadPast(s); if (isUS()) loadSec(s); }
+  if (!isUS() && (s || page === "funds") || page === "data") needLibrary();
+  $("#title").textContent = tick(s) || (page === "news" && id ? "Story" : PAGES[page][0]);
   $("#view").innerHTML = s ? stockPage(s) : page === "news" && id ? newsDetail(id) : PAGES[page][1](decodeURIComponent(id));
 }
 
@@ -506,7 +610,21 @@ function openTicket(symbol, side) {
   toast = "";
   if (route().page === "trade") { setSymbol(symbol); render(true); } else location.hash = "#trade";
 }
+/** Shows the other market: its own shares, account, news and pages. */
+async function switchMarket(to) {
+  if (to === mkt || !sets[to]) return;
+  mkt = to;
+  localStorage.setItem("market", to);
+  data = sets[to];
+  Object.assign(ticket, { symbol: "", qty: "", trigger: "" });
+  Object.assign(screen, { text: "", sort: "day" });
+  pastText = ""; pastRows = null; toast = "";
+  if (route().page === "stock" || route().id) location.hash = "#home";
+  await loadAccount(false).catch((err) => { toast = err.message; });
+  render(true);
+}
 document.addEventListener("click", (e) => {
+  if (e.target.dataset?.market) return void switchMarket(e.target.dataset.market);
   if (e.target.id === "toast") { toast = ""; e.target.hidden = true; return; }
   const b = e.target.closest("button[data-buy], button[data-sell], button[data-cancel], button[data-star], button[data-sort], button[data-set]");
   if (!b) return;
@@ -558,24 +676,25 @@ document.addEventListener("submit", (e) => {
     const n = ticketQty(), s = ticket.symbol;
     if (!(n >= 1)) { toast = ticket.by === "rupees" ? "That amount buys no share." : "Enter a number of shares."; return render(); }
     const warn = ticket.side === "buy" && flagsOf(s).length ? `\n\nWarnings:\n- ${flagsOf(s).map((f) => f[1]).join("\n- ")}` : "";
-    if (!confirm(`${ticket.side === "buy" ? "Buy" : "Sell"} ${n} ${s} (${ticket.kind}), about ${rs(n * ticketPrice())}? Practice money.${warn}`)) return;
+    if (!confirm(`${ticket.side === "buy" ? "Buy" : "Sell"} ${n} ${tick(s)} (${ticket.kind}), about ${rs(n * ticketPrice())}? Practice money.${warn}`)) return;
     document.activeElement?.blur();
     act("paper_place", { p_symbol: s, p_side: ticket.side, p_qty: n, p_kind: ticket.kind, p_trigger: Number(ticket.trigger) || null, p_stop: Number(ticket.stop) || null, p_target: Number(ticket.target) || null }).then(() => { ticket.qty = ""; render(true); });
   } else if (e.target.id === "reset") {
-    if (confirm(`Erase all your practice trades and start with ${rs(Number(f.amount))}?`)) { document.activeElement?.blur(); act("paper_reset", { p_amount: Number(f.amount) }, "Started again."); }
+    if (confirm(`Erase all your practice trades and start with ${rs(Number(f.amount))}?`)) { document.activeElement?.blur(); act("paper_reset", { p_amount: Number(f.amount), p_market: mkt }, "Started again."); }
   } else if (e.target.dataset.bot) copyBot(e.target.dataset.bot, Number(f.amount));
 });
 /** Buys what a strategy holds, in the same proportions. */
 async function copyBot(name, amount) {
-  const s = data.overview.sessions.find((x) => x.name === name);
+  // the US list is bought in equal parts
+  const s = isUS() ? { equity: data.leaders.rows.length, positions: data.leaders.rows.map((r) => ({ symbol: r.symbol, qty: 1 / (priceOf(r.symbol) || r.close), price: priceOf(r.symbol) || r.close })) } : data.overview.sessions.find((x) => x.name === name);
   const total = s.equity, plan = s.positions.map((p) => ({ symbol: p.symbol, qty: Math.floor((amount * (p.qty * p.price)) / total / p.price) })).filter((p) => p.qty >= 1);
   if (!plan.length) { toast = s.positions.length ? "That amount is too small to buy any of its shares." : "It holds nothing at the moment."; return render(true); }
   const flagged = plan.filter((p) => flagsOf(p.symbol).length).map((p) => `${p.symbol}: ${flagsOf(p.symbol)[0][1]}`);
-  if (!confirm(`Buy ${plan.map((p) => `${p.qty} ${p.symbol}`).join(", ")}? Practice money.${flagged.length ? `\n\nWarnings:\n${flagged.join("\n")}` : ""}`)) return;
+  if (!confirm(`Buy ${plan.map((p) => `${p.qty} ${tick(p.symbol)}`).join(", ")}? Practice money.${flagged.length ? `\n\nWarnings:\n${flagged.join("\n")}` : ""}`)) return;
   document.activeElement?.blur();
   const results = [];
   for (const p of plan) results.push(await rpc("paper_place", { p_symbol: p.symbol, p_side: "buy", p_qty: p.qty }).then((m) => m, (e) => `${p.symbol}: ${e.message}`));
-  toast = results.join(" · ");
+  toast = results.join(" · ").replace(/US:/g, "");
   await loadAccount(false);
   render(true);
 }
