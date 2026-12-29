@@ -370,6 +370,9 @@ const WORLD: [string, string, string][] = [
 ];
 
 /** Stored headlines naming the company, plus a fresh search. Says so when the search fails. */
+// Google News refuses now and then; what it gave last time is shown meanwhile
+const lastFound = new Map<string, ReturnType<typeof stories>>();
+
 async function headlines(symbol: string): Promise<{ items: ReturnType<typeof stories>; note?: string }> {
   const name = companyNames()[symbol];
   const mine = matching(stories(), symbol, name);
@@ -382,7 +385,9 @@ async function headlines(symbol: string): Promise<{ items: ReturnType<typeof sto
     // the same story often comes from both, so each title is kept once
     // both searches also return stories that merely sit near the company; only those naming it are shown
     const fresh = matching([google, yahoo].flatMap((r) => (r.status === "fulfilled" ? r.value : [])), symbol, name).filter((x) => !seen.has(x.title.toLowerCase()) && !!seen.add(x.title.toLowerCase()));
-    return { items: [...mine, ...fresh].sort((a, b) => (a.at < b.at ? 1 : -1)) };
+    const kept = google.status === "rejected" ? (lastFound.get(symbol) ?? []).filter((x) => !seen.has(x.title.toLowerCase())) : [];
+    if (google.status === "fulfilled") lastFound.set(symbol, fresh);
+    return { items: [...mine, ...fresh, ...kept].sort((a, b) => (a.at < b.at ? 1 : -1)) };
   } catch (e) {
     return { items: mine, note: `Stored headlines only. ${(e as Error).message}` };
   }

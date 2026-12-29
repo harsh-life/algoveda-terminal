@@ -80,6 +80,13 @@ body.term .top{margin-bottom:8px;padding-bottom:8px}
 .pcmd input::placeholder{text-transform:none;color:#6d778a;font-weight:400}
 .pcmd button{background:var(--gain);border-color:var(--gain);color:#fff;font:700 11.5px var(--num);padding:4px 10px}
 .ptitle{padding:6px 10px;border-bottom:1px solid var(--line);font-size:12.5px;min-height:30px}
+.ptitle{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.tradebar{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.tradebar input{width:80px;padding:3px 6px}
+.tradebar button{padding:3px 14px;font-weight:600;color:#fff}
+.tradebar .tbuy{background:var(--gain);border-color:var(--gain)}
+.tradebar .tsell{background:var(--loss);border-color:var(--loss)}
+.tradebar button:disabled{opacity:.5}
 .ptitle b{font-family:var(--num);color:var(--accent);margin-right:6px}
 .pbody{flex:1;min-height:0;overflow:auto;padding:8px 10px}
 .pfoot{padding:3px 10px;border-top:1px solid var(--line);color:var(--ink2);font-size:11px;background:#f6f7f9}

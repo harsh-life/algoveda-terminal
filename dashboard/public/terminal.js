@@ -46,6 +46,38 @@ const Term = (() => {
     return "";
   }
 
+  /** Buy and Sell beside the company's name: the same practice account as the website and the phone. */
+  function tradeBar(title, symbol, qty, said) {
+    const bar = document.createElement("form");
+    bar.className = "tradebar";
+    bar.innerHTML = `<span class="mute held"></span><span class="tsaid"></span><input data-qty type="number" min="1" step="1" placeholder="Shares" aria-label="Shares" required><button class="tbuy" value="buy">Buy</button><button class="tsell" value="sell">Sell</button>`;
+    bar.querySelector("[data-qty]").value = qty ?? "";
+    bar.querySelector(".tsaid").textContent = said ?? "";
+    title.append(bar);
+    const holding = async () => {
+      try {
+        const mine = (await (await fetch("/api/paper")).json()).manual?.holdings?.find((h) => h.symbol === symbol);
+        bar.querySelector(".held").textContent = mine ? `You hold ${mine.qty}` : "Practice money";
+      } catch { /* the order buttons still work */ }
+    };
+    void holding();
+    bar.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const note = bar.querySelector(".tsaid"), side = e.submitter?.value, buttons = bar.querySelectorAll("button");
+      if (!side) return;
+      buttons.forEach((b) => (b.disabled = true)); // one press, one order
+      note.textContent = "Sending...";
+      try {
+        const answer = await (await fetch("/api/paper", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "order", symbol, side, qty: bar.querySelector("[data-qty]").value }) })).json();
+        note.textContent = answer.error ?? (answer.note || "Order placed");
+        note.className = `tsaid ${answer.error ? "neg" : ""}`;
+        if (!answer.error) bar.querySelector("[data-qty]").value = "";
+      } catch { note.textContent = "The server is not answering."; }
+      buttons.forEach((b) => (b.disabled = false));
+      void holding();
+    });
+  }
+
   const el = (i) => document.querySelector(`.panel[data-i="${i}"]`);
 
   function focus(i) {
@@ -94,7 +126,10 @@ const Term = (() => {
     p.cmd = cmd;
     p.at = -1;
     if (r.symbol) p.symbol = r.symbol;
-    box.querySelector(".ptitle").innerHTML = `<b>${esc(r.code)}</b> ${esc(r.title)}`;
+    const title = box.querySelector(".ptitle"), typed = title.querySelector("[data-qty]")?.value, said = title.dataset.symbol === r.symbol ? title.querySelector(".tsaid")?.textContent : "";
+    title.innerHTML = `<b>${esc(r.code)}</b> ${esc(r.title)}`;
+    title.dataset.symbol = r.symbol ?? "";
+    if (r.symbol && !/^NIFTY/.test(r.symbol)) tradeBar(title, r.symbol, quiet ? typed : "", said);
     box.querySelector(".pfoot").textContent = `${r.asOf ? "As of " + r.asOf + " · " : ""}${r.source}${r.refresh ? ` · updates every ${r.refresh} seconds` : ""}`;
     if (!quiet) box.querySelector("input").value = "";
     box.querySelector("input").placeholder = p.symbol ? `${p.symbol} loaded. Type a function or a stock` : "Type a stock or a function, then Enter";
