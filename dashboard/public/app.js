@@ -464,7 +464,11 @@ function viewPaper() {
   if (!PT) return '<div class="card empty">Loading...</div>';
   if (PT.error) return empty(esc(PT.error));
   const m = PT.manual, ret = (m.equity / m.start - 1) * 100;
-  const held = m.holdings.map((h) => `<tr><td class="sym">${esc(h.symbol)}</td><td>${h.qty}</td><td>${num(h.paid)}</td><td>${num(h.price)}</td><td>${rupees(h.value)}</td><td class="${cls(h.gain)}">${rupees(h.gain)}</td></tr>`).join("");
+  const percent = (v) => (v == null ? "n/a" : pct(v, 2));
+  const paid = m.holdings.reduce((t, h) => t + h.paid * h.qty, 0), gained = m.holdings.reduce((t, h) => t + h.gain, 0), worth = m.holdings.reduce((t, h) => t + h.value, 0);
+  const row = (h) => `<tr><td class="sym">${esc(h.symbol)}</td><td>${h.qty}</td><td>${num(h.paid)}</td><td>${num(h.price)}</td><td class="${cls(h.day)}">${percent(h.day)}</td><td>${rupees(h.value)}</td><td class="${cls(h.gain)}">${rupees(h.gain)}</td><td class="${cls(h.gain)}">${percent((h.gain / (h.paid * h.qty)) * 100)}</td></tr>`;
+  const total = m.holdings.length > 1 ? `<tr class="total"><td>Total</td><td></td><td></td><td></td><td></td><td>${rupees(worth)}</td><td class="${cls(gained)}">${rupees(gained)}</td><td class="${cls(gained)}">${percent((gained / paid) * 100)}</td></tr>` : "";
+  const held = m.holdings.map(row).join("");
   const open = m.open.map((o) => `<tr><td class="sym">${esc(o.symbol)}</td><td>${esc(o.side)}</td><td>${o.qty}</td><td>${num(o.price)}</td><td>${esc(o.placed)}</td><td><button type="button" data-cancel="${o.id}">Cancel</button></td></tr>`).join("");
   const done = m.done.map((d) => `<tr><td>${esc(d.date)}</td><td class="sym">${esc(d.symbol)}</td><td>${esc(d.side)}</td><td>${d.qty}</td><td>${d.price == null ? esc(d.note ?? "") : num(d.price)}</td></tr>`).join("");
   const tests = (S?.paper ?? []).filter((p) => p.name !== "demo").map((p) => `<tr><td class="sym">${esc(p.name)}</td><td>${esc(p.strategy)}</td><td>${esc(p.startedOn)}</td><td>${inr(p.equity)}</td><td class="${cls(p.equity / p.start - 1)}">${pct((p.equity / p.start - 1) * 100)}</td><td><button type="button" data-remove="${esc(p.name)}">Remove</button></td></tr>`).join("");
@@ -474,8 +478,8 @@ function viewPaper() {
   <p class="hint">${PT.shared ? "Pretend money. This is the same account as on the website: trades made on your phone show here. An order fills at the live price when the market is open, otherwise soon after it next opens." : "Pretend money. An order fills at the opening price of the next trading day, with 0.15% cost on each side. It fills after that day's prices are downloaded."}</p>
   <div class="grid g4">${stat(I.wallet, "Worth now", rupees(m.equity), `<span class="${cls(ret)}">${pct(ret)}</span> on ${rupees(m.start)}`)}${stat(I.cash, "Cash", rupees(m.cash), "Not invested")}</div>
   <div class="card" style="margin-top:10px"><form id="pt-order" class="row"><input name="symbol" list="pt-symbols" placeholder="Stock symbol" required autocomplete="off"><select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select><input name="qty" type="number" min="1" step="1" placeholder="Shares" required><button class="primary">Place order</button></form><datalist id="pt-symbols">${PT.symbols.map((s) => `<option value="${esc(s.symbol ?? s)}">`).join("")}</datalist></div>
-  <div class="grid g2" style="margin-top:10px">
-    <div class="card"><b>Holding</b>${held ? `<table><tr><th>Stock</th><th>Shares</th><th>Paid</th><th>Price</th><th>Value</th><th>Gain</th></tr>${held}</table>` : '<p class="mute">Nothing held.</p>'}</div>
+  <div class="grid" style="margin-top:10px">
+    <div class="card"><b>Holding</b>${held ? `<table><tr><th>Stock</th><th>Shares</th><th>Paid</th><th>Price</th><th title="The share's move today, including before you bought">Share today</th><th>Value</th><th>Gain</th><th>Gain %</th></tr>${held}${total}</table>` : '<p class="mute">Nothing held.</p>'}</div>
     <div class="card"><b>Waiting</b>${open ? `<table><tr><th>Stock</th><th>Order</th><th>Shares</th><th>Last close</th><th>Placed</th><th></th></tr>${open}</table>` : '<p class="mute">No orders waiting.</p>'}</div>
   </div>
   ${done ? `<div class="card" style="margin-top:10px"><b>Past orders</b><table><tr><th>Filled</th><th>Stock</th><th>Order</th><th>Shares</th><th>Price</th></tr>${done}</table></div>` : ""}

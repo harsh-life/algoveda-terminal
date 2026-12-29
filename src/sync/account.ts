@@ -33,7 +33,7 @@ export interface CloudOrder { id: number; symbol: string; side: "buy" | "sell"; 
 const indiaDay = (t: string) => new Date(Date.parse(t) + 19_800_000).toISOString().slice(0, 10);
 
 /** The same shape the dashboard's page was drawn from, worked out from the orders. */
-export function accountView(account: { start: number; cash: number }, orders: CloudOrder[], quotes: Map<string, number>) {
+export function accountView(account: { start: number; cash: number }, orders: CloudOrder[], quotes: Map<string, number>, before = new Map<string, number>()) {
   const held = new Map<string, { qty: number; cost: number }>();
   for (const o of orders.filter((o) => !o.symbol.startsWith("US:")).filter((o) => o.status === "filled").sort((a, b) => a.filled_at!.localeCompare(b.filled_at!))) {
     const h = held.get(o.symbol) ?? { qty: 0, cost: 0 };
@@ -43,7 +43,8 @@ export function accountView(account: { start: number; cash: number }, orders: Cl
   }
   const holdings = [...held].map(([symbol, h]) => {
     const price = quotes.get(symbol) ?? h.cost / h.qty;
-    return { symbol, qty: h.qty, paid: h.cost / h.qty, price, value: price * h.qty, gain: price * h.qty - h.cost };
+    const prev = before.get(symbol); // the last close, for today's move
+    return { symbol, qty: h.qty, paid: h.cost / h.qty, price, value: price * h.qty, gain: price * h.qty - h.cost, day: prev && quotes.has(symbol) ? (price / prev - 1) * 100 : null };
   });
   const what = (o: CloudOrder) => (o.kind === "market" ? o.side : `${o.side} ${o.kind} at ${Number(o.trigger)}`);
   const newest = orders.filter((o) => !o.symbol.startsWith("US:")).sort((a, b) => b.id - a.id);
@@ -59,10 +60,11 @@ export async function cloudView() {
   // the database keeps prices fresh in market hours; this covers the dashboard being opened at other times
   if (Date.now() - pricedAt > 60_000) { pricedAt = Date.now(); await call("paper_refresh").catch(() => {}); }
   const client = await db();
-  const [a, o, q] = await Promise.all([client.from("paper_account").select("*").eq("id", 1).single(), client.from("paper_orders").select("*").order("id", { ascending: false }).limit(500), client.from("paper_quotes").select("symbol,price")]);
+  const [a, o, q] = await Promise.all([client.from("paper_account").select("*").eq("id", 1).single(), client.from("paper_orders").select("*").order("id", { ascending: false }).limit(500), client.from("paper_quotes").select("symbol,price,prev")]);
   const error = a.error ?? o.error ?? q.error;
   if (error) throw new Error(error.message);
-  return accountView(a.data as { start: number; cash: number }, o.data as CloudOrder[], new Map((q.data as { symbol: string; price: number }[]).map((x) => [x.symbol, Number(x.price)])));
+  const quotes = q.data as { symbol: string; price: number; prev: number | null }[];
+  return accountView(a.data as { start: number; cash: number }, o.data as CloudOrder[], new Map(quotes.map((x) => [x.symbol, Number(x.price)])), new Map(quotes.filter((x) => x.prev != null).map((x) => [x.symbol, Number(x.prev)])));
 }
 
 let known: string[] = [];
