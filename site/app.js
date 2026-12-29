@@ -406,7 +406,7 @@ function screenRows() {
   let list = data.stocks;
   if (t) list = list.filter((r) => tick(r[0]).includes(t) || r[1].toUpperCase().includes(t));
   // the ranked lists stay with the shares the computer researches; search, the watchlist and warnings cover every listed share
-  else if (screen.sort !== "watch" && screen.sort !== "flag") list = list.filter((r) => !data.listedOnly.has(r[0]));
+  else if (screen.sort !== "watch" && screen.sort !== "flag") list = list.filter((r) => !data.listedOnly?.has(r[0]));
   if (screen.sort === "watch") list = list.filter((r) => acct.watch.includes(r[0]));
   if (screen.sort === "flag") list = list.filter((r) => flagsOf(r[0])[0]?.[0] === "high");
   return [...list].sort((a, b) => ((a[col] ?? 1e9 * dir) - (b[col] ?? 1e9 * dir)) * dir).slice(0, 40);
