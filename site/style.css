@@ -129,6 +129,40 @@ table.score td.wrap,table.score th.wrap{text-align:left;font-family:var(--ui)}
 #view input,#view select{font:13px var(--ui);padding:6px 9px;border:1px solid var(--line2);border-radius:2px;background:#fff;color:var(--ink)}
 
 /* website */
-#login{max-width:420px;margin:60px auto}
-#login input{font:14px var(--ui);padding:8px 10px;border:1px solid var(--line2);width:100%;margin:8px 0}
-.stat .num{font-size:20px}
+[hidden]{display:none!important}
+#login{max-width:420px;margin:40px auto;display:flex;flex-direction:column;gap:8px}
+#login input{font:16px var(--ui);padding:11px 12px;border:1px solid var(--line2);border-radius:2px;width:100%}
+#login button{justify-content:center;padding:11px}
+.tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.story li span:last-child{min-width:0;overflow-wrap:anywhere}
+.story .when{width:70px;flex:none}
+p.src{margin:4px 0}
+table.score td{text-align:left;font-family:var(--ui);vertical-align:top}
+a{color:var(--accent)}
+.rail a{color:#aab3c2}
+@media (max-width:820px){
+  body{display:block;font-size:14px}
+  /* tabs sit at the bottom, under the thumb */
+  .rail{display:flex;position:fixed;top:auto;bottom:0;left:0;right:0;width:auto;height:auto;padding:0 0 env(safe-area-inset-bottom);z-index:10;overflow:visible}
+  .brand,.rail-foot{display:none}
+  nav{flex-direction:row;width:100%}
+  nav a{flex:1;justify-content:center;padding:15px 4px;border-left:0;border-top:3px solid transparent;font-size:13px}
+  nav a.on{border-top-color:#5b9bff}
+  main{padding:12px 10px calc(76px + env(safe-area-inset-bottom))}
+  .top{flex-wrap:nowrap;align-items:center}
+  #signout{padding:9px 12px;white-space:nowrap}
+  .grid,.g2{grid-template-columns:1fr}
+  .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat .num{font-size:18px}
+  .card{padding:10px}
+  table{font-size:12px}
+  th,td{padding:7px 6px}
+  td.sym{white-space:nowrap}
+  /* the scorecard reads as a list on a narrow screen */
+  table.score tr:first-child{display:none}
+  table.score tr,table.score td{display:block;border:0}
+  table.score tr{border-bottom:1px solid var(--line);padding:8px 0}
+  table.score td{padding:2px 0}
+  table.score td:first-child{font-weight:600}
+  .pill{white-space:normal}
+}

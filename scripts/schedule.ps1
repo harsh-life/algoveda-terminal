@@ -1,25 +1,38 @@
-# Sets up (or with -Remove, deletes) the Windows task that runs the evening job every day.
-#   npm run schedule                                   19:00 every day
-#   powershell -File scripts\schedule.ps1 -At 20:30    another time
-param([string]$At = "19:00", [switch]$Remove)
+# Sets up (or with -Remove, deletes) the Windows tasks that keep Algoveda and its website up to date.
+#   npm run schedule                                   set up, or set up again
+#   powershell -File scripts\schedule.ps1 -At 20:30    another time for the evening job
+#   -IfMissing only adds what is not there yet. The tasks run while you are signed in.
+param([string]$At = "19:00", [switch]$Remove, [switch]$IfMissing)
 $ErrorActionPreference = "Stop"
-$name = "Algoveda evening job"
+$root = Split-Path -Parent $PSScriptRoot
+$names = "Algoveda evening job", "Algoveda news database", "Algoveda website sync"
 
 if ($Remove) {
-  if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {
-    Unregister-ScheduledTask -TaskName $name -Confirm:$false
-    Write-Output "Removed the task '$name'."
-  } else { Write-Output "There is no task '$name'." }
+  foreach ($name in $names) {
+    if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {
+      Unregister-ScheduledTask -TaskName $name -Confirm:$false
+      Write-Output "Removed the task '$name'."
+    }
+  }
   return
 }
 
-$root = Split-Path -Parent $PSScriptRoot
 $node = (Get-Command node).Source
-# conhost --headless keeps a console window from appearing
-$action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" -Argument "--headless `"$node`" --import tsx src\jobs\evening.ts" -WorkingDirectory $root
-$trigger = New-ScheduledTaskTrigger -Daily -At $At
-# StartWhenAvailable: a run missed because the PC was off happens at the next chance
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 1)
-Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Settings $settings -Description "Algoveda: fresh prices and headlines. Log in $root\logs" -Force | Out-Null
-$next = (Get-ScheduledTaskInfo -TaskName $name).NextRunTime
-Write-Output "Scheduled '$name' daily at $At. Next run: $next. It runs while you are signed in."
+function Add-Task($name, $script, $trigger, $about) {
+  if ($IfMissing -and (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue)) { return }
+  # conhost --headless keeps a console window from appearing
+  $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" -Argument "--headless `"$node`" --import tsx $script" -WorkingDirectory $root
+  # StartWhenAvailable: a run missed because the PC was off happens at the next chance
+  $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 1)
+  Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Settings $settings -Description $about -Force | Out-Null
+  Write-Output "Scheduled '$name'. Next run: $((Get-ScheduledTaskInfo -TaskName $name).NextRunTime)"
+}
+
+Add-Task "Algoveda evening job" "src\jobs\evening.ts" (New-ScheduledTaskTrigger -Daily -At $At) "Algoveda: fresh prices, headlines, forecasts, practice portfolios. Log in $root\logs"
+# these two need the Supabase keys
+$env_ = Join-Path $root ".env"
+if ((Test-Path $env_) -and (Select-String -Path $env_ -Pattern "^SUPABASE_SERVICE_ROLE_KEY=." -Quiet)) {
+  Add-Task "Algoveda news database" "src\pulse\main.ts" (New-ScheduledTaskTrigger -Daily -At "08:00") "Algoveda: news, prices and digest into Supabase"
+  $every = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Minutes 30)
+  Add-Task "Algoveda website sync" "src\sync\snapshot.ts --unless-dashboard" $every "Algoveda: refreshes the website while the dashboard is closed"
+}

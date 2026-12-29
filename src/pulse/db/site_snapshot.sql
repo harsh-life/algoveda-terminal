@@ -1,5 +1,5 @@
--- The website's copy of the dashboard. It is encrypted on your computer, so anyone may fetch the row
--- but only someone with SITE_PASSWORD can read it. Writing needs the secret key.
+-- The website's copy of the dashboard, encrypted on your computer. Only the signed-in website account
+-- (marked site_viewer, which only the secret key can set) may fetch it. Writing needs the secret key.
 create table if not exists site_snapshot (
   id int primary key default 1 check (id = 1),
   updated_at timestamptz not null default now(),
@@ -9,5 +9,8 @@ create table if not exists site_snapshot (
 );
 alter table site_snapshot enable row level security;
 drop policy if exists site_snapshot_read on site_snapshot;
-create policy site_snapshot_read on site_snapshot for select to anon using (true);
+create policy site_snapshot_read on site_snapshot for select to authenticated
+  using (coalesce((auth.jwt() -> 'app_metadata' ->> 'site_viewer')::boolean, false));
+-- row level security already refuses these; taking the rights away too means one mistake is not enough
+revoke insert, update, delete, truncate on all tables in schema public from anon, authenticated;
 NOTIFY pgrst, 'reload schema';

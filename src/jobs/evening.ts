@@ -85,6 +85,9 @@ if (fs.existsSync(".env") && /^GEMINI_API_KEY=./m.test(fs.readFileSync(".env", "
     steps.push({ name: "Model views", ok: false, detail: (err as Error).message.slice(0, 200) });
   }
 }
+// the website too, so it is current even when the dashboard is closed
+const site = await run(["src/sync/snapshot.ts"], 5);
+steps.push({ name: "Website", ok: site.code === 0, detail: lastLine(site.out) });
 fs.writeFileSync("state/evening.json", JSON.stringify({ startedAt: started.toISOString(), finishedAt: new Date().toISOString(), steps }, null, 1));
 for (const s of steps) note(`${s.ok ? "OK    " : "FAILED"} ${s.name}: ${s.detail}\n`);
 process.exit(steps.every((s) => s.ok) ? 0 : 1);

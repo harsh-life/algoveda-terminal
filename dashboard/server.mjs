@@ -65,6 +65,16 @@ function summary() {
   };
 }
 
+// ---- website ----
+let sendTimer = null;
+const sendSnapshot = () => pushSnapshot().catch((e) => console.error(`website sync: ${e.message}`));
+/** Soon after something changes; several changes close together are sent once. */
+function sendSoon() {
+  if (!canSync()) return;
+  clearTimeout(sendTimer);
+  sendTimer = setTimeout(sendSnapshot, 5000);
+}
+
 // ---- background jobs (one at a time) ----
 const jobs = new Map();
 let running = null;
@@ -100,7 +110,7 @@ function startJob(name, custom) {
   const add = (b) => { job.log = (job.log + b.toString()).slice(-6000); };
   const steps = def.steps();
   const next = (i) => {
-    if (i >= steps.length) { job.status = "done"; job.ended = Date.now(); running = null; return; }
+    if (i >= steps.length) { job.status = "done"; job.ended = Date.now(); running = null; sendSoon(); return; }
     const st = steps[i];
     add(`\n> ${st.cmd} ${st.args.join(" ")}\n`);
     const child = spawn(st.cmd, st.args, { cwd: root, env, shell: process.platform === "win32" });
@@ -116,7 +126,7 @@ function startJob(name, custom) {
 // ---- paper testing ----
 const profiles = () => Object.entries(read("config/profiles.json") ?? {}).filter(([k]) => !k.startsWith("_")).map(([name, p]) => ({ name, about: p.description, strategy: p.strategy }));
 const sessionFile = (name) => path.join(root, "state", `paper_${name}.json`);
-const latestDay = () => { try { const t = fs.readFileSync(path.join(DATA, "NIFTY50.csv"), "utf8").trimEnd(); return t.slice(t.lastIndexOf("\n") + 1).split(",")[0]; } catch { return null; } };
+const latestDay = () => { try { const t = fs.readFileSync(path.join(DATA, "NIFTY50.csv"), "utf8").trimEnd(); const d = t.slice(t.lastIndexOf("\n") + 1).split(",")[0]; return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null; } catch { return null; } };
 
 // names and amounts reach a command line, so only what matches exactly is accepted
 function paperAction(b) {
@@ -168,7 +178,7 @@ function handle(req, res) {
   if (url.pathname === "/api/paper" && req.method === "POST") {
     let body = "";
     req.on("data", (c) => (body = (body + c).slice(0, 2000)));
-    req.on("end", () => { try { send(200, JSON.stringify(paperAction(JSON.parse(body || "{}")))); } catch (e) { send(200, JSON.stringify({ error: e.message })); } });
+    req.on("end", () => { try { send(200, JSON.stringify(paperAction(JSON.parse(body || "{}")))); sendSoon(); } catch (e) { send(200, JSON.stringify({ error: e.message })); } });
     return;
   }
   if (url.pathname === "/api/paper") {
@@ -183,7 +193,7 @@ function handle(req, res) {
   if (url.pathname === "/api/summary") return send(200, JSON.stringify(summary()));
   if (url.pathname === "/api/job" && req.method === "POST") {
     let body = "";
-    req.on("data", (c) => (body += c));
+    req.on("data", (c) => (body = (body + c).slice(0, 2000)));
     req.on("end", () => { try { send(200, JSON.stringify(startJob(JSON.parse(body || "{}").name))); } catch { send(400, JSON.stringify({ error: "Bad request" })); } });
     return;
   }
@@ -211,9 +221,8 @@ http.createServer((req, res) => {
 }).listen(PORT, "127.0.0.1", () => {
   // the website gets a fresh encrypted copy every 5 minutes, if .env is set up for it
   if (canSync()) {
-    const send = () => pushSnapshot().catch((e) => console.error(`website sync: ${e.message}`));
-    setTimeout(send, 60_000);
-    setInterval(send, 5 * 60_000);
+    setTimeout(sendSnapshot, 60_000);
+    setInterval(sendSnapshot, 5 * 60_000);
   }
   // headlines are gathered every minute while the dashboard runs, whichever page is open
   setInterval(() => { try { liveNews(); } catch (e) { console.error(`news: ${e.message}`); } }, 60_000);

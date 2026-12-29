@@ -44,6 +44,9 @@ if errorlevel 1 (
   echo.
 )
 
+rem daily jobs and website sync; adds only what is missing. Remove with: powershell -File scripts\schedule.ps1 -Remove
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\schedule.ps1 -IfMissing
+
 echo   Price folder: %ALGOVEDA_DATA%
 echo   Opening the dashboard in your browser...
 echo   Close this window to stop Algoveda.

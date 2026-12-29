@@ -1,4 +1,9 @@
-# the website is only the files in site/; the rest runs on your computer
-/*
-!/site
-!/vercel.json
+# only site/ is published; the rest runs on your computer
+/research_py
+/src
+/dashboard
+/test
+/config
+/docs
+/scripts
+*.bat

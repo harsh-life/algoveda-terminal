@@ -19,7 +19,7 @@ export function zScores(values: number[]): number[] {
 export const nseMomentum: StrategyDef = {
   name: "nse_momentum",
   description: "NSE momentum index method: 6m and 12m volatility adjusted z-scores, rank buffer, optional low volatility blend and market gate.",
-  defaults: { topN: 20, holdRank: 40, rebalance: "monthly", short: 126, long: 252, skip: 0, wLowVol: 0, regime: false, regimeN: 200, stopAtr: 0, atrN: 20, startOn: "", target: 0, maxHold: 126 },
+  defaults: { topN: 20, holdRank: 40, rebalance: "monthly", short: 126, long: 252, skip: 0, wLowVol: 0, regime: false, regimeN: 200, stopAtr: 0, atrN: 20, startOn: "", target: 0, maxHold: 126, day: 0 },
   grid: { topN: [15, 20, 30], holdRank: [30, 45, 60], wLowVol: [0, 0.25, 0.5] },
   validate: (p) => num(p, "holdRank") >= num(p, "topN") && num(p, "short") < num(p, "long"),
   create(p: Params, universe: Universe, benchmark?: Bar[]) {
@@ -27,7 +27,7 @@ export const nseMomentum: StrategyDef = {
       const c = closes(b);
       return { c, vol: realisedVol(c, num(p, "long")), a: atr(b, num(p, "atrN")) };
     });
-    const isRebalance = rebalanceDays(universe, p.rebalance);
+    const isRebalance = rebalanceDays(universe, p.rebalance, num(p, "day"));
     const bc = benchmark ? closes(benchmark) : [];
     const bSma = benchmark ? sma(bc, num(p, "regimeN")) : [];
     return {

@@ -106,7 +106,9 @@ export async function refreshNews() {
   }
   const cutoff = new Date(Date.now() - KEEP_DAYS * 864e5).toISOString();
   const kept = [...byLink.values()].filter((s) => s.at >= cutoff).sort((a, b) => (a.at < b.at ? 1 : -1));
-  fs.writeFileSync(path.resolve("state/news.json"), JSON.stringify(kept));
+  // write then rename: the dashboard and a scheduled run may both be reading it
+  fs.writeFileSync(path.resolve(`state/news.json.${process.pid}`), JSON.stringify(kept));
+  fs.renameSync(path.resolve(`state/news.json.${process.pid}`), path.resolve("state/news.json"));
   console.log(`news: ${kept.length} stored (${byLink.size - before} new), ${failed} of ${due.length} feeds failed. Company names known: ${Object.keys(companyNames()).length}`);
 }
 

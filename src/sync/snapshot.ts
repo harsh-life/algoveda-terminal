@@ -24,7 +24,9 @@ export function seal(value: unknown, password: string) {
 }
 
 /** The website makes the same string from what is typed, so both must be right to open the data. */
-export const siteSecret = (user: string, password: string) => `${user}\n${password}`;
+export const siteSecret = (user: string, password: string) => `${user.trim().toLowerCase()}\n${password}`;
+/** Supabase signs people in by email address, so the username is given one that can receive nothing. */
+export const loginEmail = (user: string) => `${user.trim().toLowerCase()}@algoveda.example.com`;
 
 export const canSync = () => {
   dotenv.config({ path: path.resolve(".env"), quiet: true });
@@ -45,8 +47,13 @@ export async function pushSnapshot() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   // headlines, filings and the briefing load in the background, so ask once and give them time
+  // the scheduled task leaves it to the dashboard when that is running
+  if (process.argv.includes("--unless-dashboard")) {
+    const up = await fetch(`http://localhost:${process.env.ALGOVEDA_PORT ?? 4177}/api/list`, { signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false);
+    if (up) process.exit(0);
+  }
   process.env.ALGOVEDA_DATA ??= "data500";
-  canSync();
+  if (!canSync()) { console.log("website not set up in .env, nothing sent"); process.exit(0); }
   liveNews();
   events();
   setTimeout(() => pushSnapshot().then(() => { console.log("website data sent"); process.exit(0); }, (e) => { console.error(e.message); process.exit(1); }), 45_000);

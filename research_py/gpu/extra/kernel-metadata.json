@@ -1,0 +1,12 @@
+{
+  "id": "levitatelabs/algoveda-gpu-extra",
+  "title": "algoveda-gpu-extra",
+  "code_file": "train.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": false,
+  "dataset_sources": ["levitatelabs/algoveda-panel3"],
+  "machine_shape": "NvidiaTeslaT4"
+}

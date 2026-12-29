@@ -286,4 +286,6 @@ The news pipeline (`npm run pulse`) writes to Supabase. In a new project, run th
 
 ## Website
 
-Everything runs on your computer. `site/` is a read-only page that Vercel serves (`vercel.json`), showing a copy your computer sends to Supabase every 5 minutes while the dashboard runs, or on `npm run sync`. The copy is encrypted with `SITE_USERNAME` and `SITE_PASSWORD` from `.env`, and the page asks you to sign in with them. Create the table once with `src/pulse/db/site_snapshot.sql`.
+Everything runs on your computer. `site/` is a read-only page that Vercel serves (`vercel.json`), showing a copy your computer sends to Supabase every 5 minutes while the dashboard runs, or on `npm run sync`. The copy is encrypted with `SITE_USERNAME` and `SITE_PASSWORD` from `.env`, and the page asks you to sign in with them. Set it up once: run `src/pulse/db/site_snapshot.sql` in Supabase, then `npm run site-login`.
+
+`Start_Algoveda.bat` also adds Windows tasks for the evening job (19:00), the news database (08:00) and a website refresh every 30 minutes while the dashboard is closed. Remove them with `powershell -File scripts\schedule.ps1 -Remove`. Portfolios are stored on the computer that runs them, so run this on one computer only.
