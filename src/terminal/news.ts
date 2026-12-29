@@ -7,7 +7,12 @@ import { pathToFileURL } from "node:url";
 import Parser from "rss-parser";
 import { companyNames, readJson } from "./market.js";
 
-export interface Story { source: string; title: string; link: string; at: string }
+/** `about` is the feed's summary, or a round-up's whole text: the companies it names are often only there. */
+export interface Story { source: string; title: string; link: string; at: string; about?: string }
+
+/** Names the news uses that the exchange's list does not: [symbol, name, what must not follow it]. */
+const ALIASES = JSON.parse(fs.readFileSync(new URL("./aliases.json", import.meta.url), "utf8")) as [string, string, string?][];
+const ROUNDUP = /stocks? (to watch|in (the )?(news|focus)|that will)|buzzing stocks/i;
 
 const KEEP_DAYS = 30;
 const NAMES_URL = "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv";
@@ -29,9 +34,11 @@ export function matching(all: Story[], symbol: string, name?: string): Story[] {
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const tests: RegExp[] = [];
   if (symbol.length >= 3) tests.push(new RegExp(`\\b${esc(symbol)}\\b`));
-  const core = (name ?? "").replace(/\b(limited|ltd\.?)\s*$/i, "").trim();
+  const core = (name ?? "").replace(/\b(limited|ltd\.?)\s*$/i, "").replace(/^the\s+/i, "").trim();
   if (core.length >= 4) tests.push(new RegExp(`\\b${esc(core)}\\b`, "i"));
-  return all.filter((s) => tests.some((t) => t.test(s.title)));
+  // as written, capitals and all, so that the dye indigo is not the airline
+  for (const [to, alias, not] of ALIASES) if (to === symbol) tests.push(new RegExp(`\\b${esc(alias)}(?![A-Za-z0-9&])${not ? `(?!${not})` : ""}`));
+  return all.filter((s) => tests.some((t) => t.test(s.title) || (!!s.about && t.test(s.about))));
 }
 
 function getText(url: string): Promise<string> {
@@ -96,7 +103,8 @@ export async function refreshNews() {
         if (link?.startsWith("https://news.google.com/")) title = title.replace(/ - [^-]+$/, "");
         if (!link || !title || !/^https?:\/\//i.test(link)) continue;
         const at = item.isoDate ?? byLink.get(link)?.at ?? new Date().toISOString();
-        byLink.set(link, { source: feed.source, title, link, at });
+        const about = byLink.get(link)?.about ?? decode((item.contentSnippet ?? "").trim()).slice(0, 500);
+        byLink.set(link, { source: feed.source, title, link, at, ...(about && about !== title ? { about } : {}) });
       }
     } catch (e) {
       failed++;
@@ -104,6 +112,14 @@ export async function refreshNews() {
       console.warn(`${feed.source} failed: ${e instanceof Error ? e.message : e}`);
     }
   }
+  // a few round-ups at a time: the page carries the article's text, which names every company in it
+  const fresh = [...byLink.values()].filter((s) => ROUNDUP.test(s.title) && (s.about?.length ?? 0) < 600 && !s.link.startsWith("https://news.google.com/") && Date.parse(s.at) > Date.now() - 36 * 3600e3).slice(0, 6);
+  await Promise.all(fresh.map(async (s) => {
+    try {
+      const body = /"articleBody"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(await getText(s.link))?.[1];
+      if (body) byLink.set(s.link, { ...s, about: decode(JSON.parse(body) as string).slice(0, 6000) });
+    } catch { /* the headline and summary still count */ }
+  }));
   const cutoff = new Date(Date.now() - KEEP_DAYS * 864e5).toISOString();
   const kept = [...byLink.values()].filter((s) => s.at >= cutoff).sort((a, b) => (a.at < b.at ? 1 : -1));
   // write then rename: the dashboard and a scheduled run may both be reading it

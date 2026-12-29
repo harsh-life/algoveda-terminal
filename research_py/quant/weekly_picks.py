@@ -177,6 +177,18 @@ def account(log, close, opens, nifty):
     return {"curve": curve, "worth": worth, "drop": drop, "nifty": float(nifty.loc[:days[-1]].iloc[-1] / base - 1) * 100, "positions": marks, "lists": len(lists)}
 
 
+def waiting(entry, close):
+    """The list as orders: an equal share of the money for each, at the close of the day it was made."""
+    upto, part = close.loc[:entry["date"]], START / len(entry["picks"])
+    out = []
+    for s in entry["picks"]:
+        seen = upto[s].dropna() if s in upto else []
+        price = float(seen.iloc[-1]) if len(seen) else None
+        qty = int(part // price) if price else 0
+        out.append({"symbol": s, "side": "buy", "decidedOn": entry["date"], "price": price, "qty": qty, "value": qty * price if price else None, "reason": "One of the model's 20 picks this week"})
+    return out
+
+
 def score():
     log = json.loads(LOG.read_text()) if LOG.exists() else []
     if not log:
@@ -188,7 +200,7 @@ def score():
     # until the first list is bought the test shows as waiting
     session = {"name": "model", "startedOn": log[0]["date"], "lastDate": str(close.index[-1].date()), "start": START, "equity": START, "ret": 0,
                "nifty": 0, "worst": 0, "curve": [], "days": 0, "positions": [], "cash": START, "trades": 0,
-               "pending": [{"symbol": s, "side": "buy"} for s in log[-1]["picks"]]}
+               "pending": waiting(log[-1], close)}
     if a:
         entered = pd.Timestamp(log[-1]["recorded"]) < close.index[-1]
         session.update(startedOn=str(a["curve"][0][0].date()), equity=round(a["worth"]), ret=(a["worth"] / START - 1) * 100, nifty=a["nifty"],

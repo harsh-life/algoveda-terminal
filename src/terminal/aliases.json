@@ -1,0 +1,8 @@
+[
+ ["INDIGO","IndiGo"],["GESHIP","GE Shipping"],["GESHIP","Great Eastern Shipping"],["IOLCP","IOL Chemicals"],["LICI","LIC"," (?!Housing|MF|Mutual)"],
+ ["SBIN","SBI"," (?!Life|Card|Mutual|MF|Funds?|General|Securities|Research)"],["LT","L&T"," (?!Tech|Finance)"],["M&M","M&M"," (?!Financial|Fin)"],["M&M","Mahindra and Mahindra"],
+ ["HINDUNILVR","HUL"],["HINDUNILVR","Hindustan Unilever"],["RELIANCE","RIL"],["MARUTI","Maruti"],["PAYTM","Paytm"],["NYKAA","Nykaa"],["ETERNAL","Zomato"],["POLICYBZR","Policybazaar"],["NAUKRI","Info Edge"],["DMART","DMart"],
+ ["BHARTIARTL","Airtel"," (?!Africa|Payments)"],["DRREDDY","Dr Reddy"],["DRREDDY","Dr. Reddy"],["SUNPHARMA","Sun Pharma"," (?!Advanced)"],["ADANIPORTS","Adani Ports"],["ULTRACEMCO","UltraTech"],["MAZDOCK","Mazagon Dock"],["COCHINSHIP","Cochin Shipyard"],["GRSE","Garden Reach"],
+ ["ONGC","Oil and Natural Gas"],["IOC","IndianOil"],["IOC","Indian Oil"," (?!India)"],["BPCL","Bharat Petroleum"],["HINDPETRO","HPCL"],["HINDPETRO","Hindustan Petroleum"],["SAIL","Steel Authority"],["POWERGRID","Power Grid"],["IRCTC","IRCTC"],["RVNL","Rail Vikas"],["IRFC","Indian Railway Finance"],
+ ["PNB","Punjab National Bank"," (?!Housing|Gilts|MetLife)"],["BANKBARODA","BoB"],["KOTAKBANK","Kotak Bank"],["AXISBANK","Axis Bank"],["INDUSINDBK","IndusInd Bank"],["CGPOWER","CG Power"],["TMPV","Tata Motors PV"],["HCLTECH","HCLTech"],["HCLTECH","HCL Tech"],["TECHM","Tech Mahindra"],["TCS","Tata Consultancy"],["VEDL","Vedanta"," (?!Aluminium|Power|Oil|Iron)"],["CREDITACC","CreditAccess Grameen"]
+]

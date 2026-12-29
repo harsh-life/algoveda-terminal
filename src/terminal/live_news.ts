@@ -8,6 +8,8 @@ import { liveFilings } from "./filings.js";
 const STALE_MS = 55_000; // about once a minute
 let running = false;
 let tried = 0;
+const aliases = new Map<string, string[]>();
+for (const [symbol, alias] of JSON.parse(fs.readFileSync(new URL("./aliases.json", import.meta.url), "utf8")) as [string, string][]) aliases.set(symbol, [...(aliases.get(symbol) ?? []), alias]);
 // which companies each headline names; worked out once per headline, since there are thousands of companies
 const found = new Map<string, string[]>();
 function namedIn(list: Story[], names: Record<string, string>) {
@@ -17,7 +19,8 @@ function namedIn(list: Story[], names: Record<string, string>) {
   for (const [symbol, name] of Object.entries(names)) {
     // a cheap look for the symbol or the first word of the name, before the exact test
     const first = name.split(" ")[0].toLowerCase();
-    const maybe = fresh.filter((s) => s.title.includes(symbol) || s.title.toLowerCase().includes(first));
+    const other = aliases.get(symbol) ?? [];
+    const maybe = fresh.filter((s) => { const t = `${s.title} ${s.about ?? ""}`; return t.includes(symbol) || t.toLowerCase().includes(first === "the" ? name.split(" ")[1]?.toLowerCase() ?? first : first) || other.some((a) => t.includes(a)); });
     if (maybe.length) for (const s of matching(maybe, symbol, name)) found.get(s.link)!.push(symbol);
   }
 }
@@ -38,7 +41,7 @@ function build() {
   return {
     market: { count: recent.length, tone: tones.reduce((a, b) => a + b, 0) / (tones.length || 1), good: tones.filter((t) => t > 0.15).length, bad: tones.filter((t) => t < -0.15).length },
     companies: companies.sort((a, b) => b.count - a.count).slice(0, 12),
-    stories: shown.map((s) => ({ ...s, tone: tone(s.title), symbols: (found.get(s.link) ?? []).slice(0, 4) })),
+    stories: shown.map((s) => ({ ...s, tone: tone(s.title), symbols: (found.get(s.link) ?? []).slice(0, 30) })),
   };
 }
 

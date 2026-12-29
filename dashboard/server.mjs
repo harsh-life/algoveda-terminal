@@ -88,7 +88,8 @@ const globals = { cmd: py, args: ["-u", "-m", "quant.global_data"], optional: tr
 const paperSteps = () => {
   const state = path.join(root, "state");
   const names = (fs.existsSync(state) ? fs.readdirSync(state) : []).flatMap((f) => /^paper_(?!demo)(.+)\.json$/.exec(f)?.[1] ?? []);
-  return names.length ? names.map((n) => tsx("paper", "run", n)) : [tsx("paper", "init", "practice", "--profile", "shield"), tsx("paper", "run", "practice")];
+  // each test has its own file, so they can run side by side (a list inside the list)
+  return names.length ? [names.map((n) => tsx("paper", "run", n))] : [tsx("paper", "init", "practice", "--profile", "shield"), tsx("paper", "run", "practice")];
 };
 const JOBS = {
   news: { label: "Getting headlines", steps: () => [{ cmd: "npx", args: ["tsx", "src/terminal/news.ts"] }] },
@@ -112,13 +113,26 @@ function startJob(name, custom) {
   const steps = def.steps();
   const next = (i) => {
     if (i >= steps.length) { job.status = "done"; job.ended = Date.now(); running = null; sendSoon(); return; }
-    const st = steps[i];
-    add(`\n> ${st.cmd} ${st.args.join(" ")}\n`);
+    together([steps[i]].flat()).then((ok) => (ok ? next(i + 1) : (job.status = "failed", job.ended = Date.now(), running = null)));
+  };
+  // one program, its output kept in one piece; true unless a needed one failed
+  const one = (st) => new Promise((done) => {
+    let out = `\n> ${st.cmd} ${st.args.join(" ")}\n`;
     const child = spawn(st.cmd, st.args, { cwd: root, env, shell: process.platform === "win32" });
-    child.stdout.on("data", add);
-    child.stderr.on("data", add);
-    child.on("close", (code) => (code === 0 || st.optional ? next(i + 1) : (job.status = "failed", job.ended = Date.now(), running = null)));
-    child.on("error", (e) => { add(`\n${e.message}`); if (!st.optional) { job.status = "failed"; running = null; } });
+    const take = (b) => { out += b.toString(); };
+    child.stdout.on("data", take);
+    child.stderr.on("data", take);
+    child.on("error", (e) => take(`\n${e.message}`));
+    child.on("close", (code) => { add(out); done(code === 0 || !!st.optional); });
+  });
+  // four at a time, so the computer stays usable
+  const together = async (list) => {
+    let ok = true;
+    let at = 0;
+    const worker = async () => { while (at < list.length) ok = (await one(list[at++])) && ok; };
+    if (list.length > 1) add(`\nRunning ${list.length} at once, four at a time\n`);
+    await Promise.all(Array.from({ length: Math.min(4, list.length) }, worker));
+    return ok;
   };
   next(0);
   return { id };

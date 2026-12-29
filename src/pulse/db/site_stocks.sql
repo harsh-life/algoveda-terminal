@@ -90,6 +90,65 @@ create or replace function stocks_plain(t text) returns text language sql immuta
   select ' ' || trim(regexp_replace(regexp_replace(upper(coalesce(t, '')), '\s+(LIMITED|LTD\.?)(?![A-Z])', ' ', 'g'), '[^A-Z0-9&]+', ' ', 'g')) || ' '
 $$;
 
+-- names the news uses that the exchange's list does not (the same list as src/terminal/aliases.json)
+create table if not exists stock_alias (symbol text not null, name text not null, primary key (symbol, name));
+alter table stock_alias enable row level security;
+revoke all on stock_alias from anon, authenticated;
+insert into stock_alias values
+  ('INDIGO', 'IndiGo'),
+  ('GESHIP', 'GE Shipping'),
+  ('GESHIP', 'Great Eastern Shipping'),
+  ('IOLCP', 'IOL Chemicals'),
+  ('LICI', 'LIC'),
+  ('SBIN', 'SBI'),
+  ('LT', 'L&T'),
+  ('M&M', 'M&M'),
+  ('M&M', 'Mahindra and Mahindra'),
+  ('HINDUNILVR', 'HUL'),
+  ('HINDUNILVR', 'Hindustan Unilever'),
+  ('RELIANCE', 'RIL'),
+  ('MARUTI', 'Maruti'),
+  ('PAYTM', 'Paytm'),
+  ('NYKAA', 'Nykaa'),
+  ('ETERNAL', 'Zomato'),
+  ('POLICYBZR', 'Policybazaar'),
+  ('NAUKRI', 'Info Edge'),
+  ('DMART', 'DMart'),
+  ('BHARTIARTL', 'Airtel'),
+  ('DRREDDY', 'Dr Reddy'),
+  ('DRREDDY', 'Dr. Reddy'),
+  ('SUNPHARMA', 'Sun Pharma'),
+  ('ADANIPORTS', 'Adani Ports'),
+  ('ULTRACEMCO', 'UltraTech'),
+  ('MAZDOCK', 'Mazagon Dock'),
+  ('COCHINSHIP', 'Cochin Shipyard'),
+  ('GRSE', 'Garden Reach'),
+  ('ONGC', 'Oil and Natural Gas'),
+  ('IOC', 'IndianOil'),
+  ('IOC', 'Indian Oil'),
+  ('BPCL', 'Bharat Petroleum'),
+  ('HINDPETRO', 'HPCL'),
+  ('HINDPETRO', 'Hindustan Petroleum'),
+  ('SAIL', 'Steel Authority'),
+  ('POWERGRID', 'Power Grid'),
+  ('IRCTC', 'IRCTC'),
+  ('RVNL', 'Rail Vikas'),
+  ('IRFC', 'Indian Railway Finance'),
+  ('PNB', 'Punjab National Bank'),
+  ('BANKBARODA', 'BoB'),
+  ('KOTAKBANK', 'Kotak Bank'),
+  ('AXISBANK', 'Axis Bank'),
+  ('INDUSINDBK', 'IndusInd Bank'),
+  ('CGPOWER', 'CG Power'),
+  ('TMPV', 'Tata Motors PV'),
+  ('HCLTECH', 'HCLTech'),
+  ('HCLTECH', 'HCL Tech'),
+  ('TECHM', 'Tech Mahindra'),
+  ('TCS', 'Tata Consultancy'),
+  ('VEDL', 'Vedanta'),
+  ('CREDITACC', 'CreditAccess Grameen')
+on conflict do nothing;
+
 -- files each headline and filing under the companies it names
 create or replace function stocks_news() returns int language plpgsql security definer set search_path = public as $$
 declare added int; more int;
@@ -99,6 +158,7 @@ begin
     select symbol, stocks_plain(name) as n from stock_list where name <> symbol and length(trim(stocks_plain(name))) >= 5 and trim(stocks_plain(name)) not in
       ('INDIA', 'CAPITAL', 'GLOBAL', 'POWER', 'STEEL', 'TRENT', 'FOCUS', 'SHARE', 'MARKET', 'ENERGY', 'DYNAMIC', 'UNITED', 'UNION', 'ORIENT', 'PRIME', 'SUPREME', 'CENTURY', 'MODERN', 'VISION', 'IMPACT', 'ACCURACY', 'BALANCE', 'SIGNATURE',
        'CONSUMER', 'DEFENCE', 'DIVIDEND', 'METAL', 'CHEMICAL', 'HEALTHCARE', 'INTERNET', 'MOMENTUM', 'SILVER', 'VALUE', 'ALPHA', 'PREMIER', 'SYMPHONY', 'TRIDENT', 'ETERNAL', 'CUPID', 'SONAM', 'SURAJ', 'VIPUL')
+    union all select symbol, stocks_plain(name) from stock_alias
   ), headlines as (
     select left(encode(sha256(convert_to(i ->> 'url', 'utf8')), 'hex'), 16) as id, (i ->> 'published_utc')::timestamptz as at, i ->> 'title' as title, i ->> 'url' as url, i ->> 'source' as source,
       replace(stocks_plain(i ->> 'title'), ' RESERVE BANK OF INDIA ', ' RBI ') as t

@@ -69,11 +69,14 @@ try {
 } catch (err) {
   steps.push({ name: "Headline record", ok: false, detail: (err as Error).message.slice(0, 200) });
 }
-for (const f of fs.readdirSync("state")) {
-  const session = /^paper_(?!demo)(.+)\.json$/.exec(f)?.[1];
-  if (!session) continue;
-  const ran = await run(["src/cli.ts", "paper", "run", session], 15);
-  steps.push({ name: `Paper ${session}`, ok: ran.code === 0, detail: /Processed .*/.exec(ran.out)?.[0] ?? lastLine(ran.out) });
+// each test has its own file, so four run side by side
+const sessions = fs.readdirSync("state").flatMap((f) => /^paper_(?!demo)(.+)\.json$/.exec(f)?.[1] ?? []);
+for (let i = 0; i < sessions.length; i += 4) {
+  const done = await Promise.all(sessions.slice(i, i + 4).map(async (session) => {
+    const ran = await run(["src/cli.ts", "paper", "run", session], 15);
+    return { name: `Paper ${session}`, ok: ran.code === 0, detail: /Processed .*/.exec(ran.out)?.[0] ?? lastLine(ran.out) };
+  }));
+  steps.push(...done);
 }
 // only if a key is present; the record it builds is what SCORE measures
 if (fs.existsSync(".env") && /^GEMINI_API_KEY=./m.test(fs.readFileSync(".env", "utf8"))) {
