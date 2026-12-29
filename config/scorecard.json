@@ -54,6 +54,18 @@
       "result": "No signal that held in both test periods after costs.",
       "verdict": "Not used",
       "tone": "r"
+    },
+    {
+      "what": "Stocks that beat the typical stock over a month (GPU model)",
+      "result": "Top 5 a day right about 59% of the time. A monthly top 20 of easily traded ones beat the Nifty on average in each of 2023 to 2026 in backtests, but some start days lost, doubled costs removed much of the lead, and taxes are not counted.",
+      "verdict": "Best lead yet, not proven",
+      "tone": "a"
+    },
+    {
+      "what": "The same idea as a small model that runs on your computer",
+      "result": "Ahead of the Nifty in 2024 and 2026, behind it in 2023 and 2025.",
+      "verdict": "Not good enough",
+      "tone": "r"
     }
   ]
 }

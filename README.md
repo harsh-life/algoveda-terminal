@@ -314,3 +314,8 @@ Run `src/pulse/db/site_trading.sql` once in the database. Orders (market, limit,
 
 `.github/workflows/site-news.yml` refreshes the site's news, briefing and filings about every 10 minutes from GitHub. Add these under the repository's Settings, Secrets and variables, Actions, using the values in your `.env`: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SITE_USERNAME`, `SITE_PASSWORD` and, for the briefing, `GEMINI_API_KEY`. Portfolios and prices update only from your computer. NSE may refuse GitHub's servers, and GitHub pauses scheduled runs in a public repository after 60 days without a commit.
 
+## Pass or fail test, and the current lead
+
+A strategy gets real money only after six months of practice trading, ahead of the Nifty after charges, never more than 15% below its best (`src/terminal/scoreboard.ts`; shown on the website). `split-1` to `split-4` are the stock picker in four parts trading in different weeks: from 2023 it backtests at 11.9% a year against 8.7% for the Nifty price index, with the same worst drop (15.8%).
+
+Current lead: a GPU ensemble ranking stocks by their chance of beating the typical stock over 21 days (`research_py/gpu/extra`, checked with `quant.picks_account`). It is a lead, not proof: many variants were looked at, 2023-26 has been seen before, and drops were measured only at the end of each holding period. The smaller local version (`quant.model_picks`) did not hold up. The research price folder has stocks only to 18 December 2026.

@@ -160,6 +160,30 @@ const holdingsTable = (b) => table(["Stock", "Shares", "Avg cost", "Price", "Tod
 const summary = (b) => `<div class="grid g4">${stat("Account value", rs(b.worth), `<span class="${cls(b.worth - b.start)}">${rs(b.worth - b.start)} (${pct((b.worth / b.start - 1) * 100)})</span> since ${rs(b.start)}`)}${stat("Today on holdings", `<span class="${cls(b.today)}">${rs(b.today)}</span>`, `${b.holdings.length} stock${b.holdings.length === 1 ? "" : "s"} held`)}${stat("Cash", rs(b.cash), `${rs(b.invested)} invested`)}${stat("Closed trades", b.sales.length ? `${Math.round((b.wins / b.sales.length) * 100)}% won` : "none", b.sales.length ? `${b.wins} of ${b.sales.length}, <span class="${cls(b.realised)}">${rs(b.realised)}</span>` : "nothing sold yet")}</div>`;
 
 const BOTS = { stocks: ["Momentum stock picker", "Holds the steadiest strong risers, changes them monthly."], mix: ["Stocks, gold and cash mix", "Part momentum stocks, part gold, the rest cash."], lowloss: ["Low-loss mix", "Mostly cash and gold, to keep drops small."], highwin: ["Small-gain seller", "Sells at +5%. Wins often, but the losses are bigger."] };
+BOTS.split = ["Four-day split picker", "The momentum picker in four equal parts, each trading on a different week, so one lucky or unlucky day matters less."];
+const VERDICT = { pass: ["Passed", "g"], fail: ["Failed", "r"], testing: ["Testing", "a"] };
+/** News calls are judged by day, since calls made on one day tend to be right or wrong together. */
+function newsScore() {
+  const days = new Map();
+  for (const c of acct.calls) {
+    if (c.later == null || !(Number(c.price) > 0) || Number(c.later) === Number(c.price)) continue;
+    const d = days.get(c.at.slice(0, 10)) ?? [0, 0];
+    d[0] += Math.sign(c.later - c.price) === c.dir ? 1 : 0; d[1]++;
+    days.set(c.at.slice(0, 10), d);
+  }
+  const rates = [...days.values()].map(([r, n]) => r / n), calls = [...days.values()].reduce((s, d) => s + d[1], 0);
+  const mean = rates.reduce((a, b) => a + b, 0) / (rates.length || 1);
+  const se = rates.length > 1 ? Math.sqrt(rates.reduce((a, r) => a + (r - mean) ** 2, 0) / (rates.length - 1) / rates.length) : 1;
+  const enough = calls >= 300 && rates.length >= 30;
+  return { calls, days: rates.length, mean: mean * 100, verdict: !enough ? "testing" : mean - 2 * se > 0.5 ? "pass" : "fail" };
+}
+function scoreboard(sessions) {
+  const pill = (v) => `<span class="pill ${VERDICT[v][1]}">${VERDICT[v][0]}</span>`;
+  const n = newsScore();
+  return `<h2>Pass or fail</h2><p class="hint">Before real money, a strategy needs 6 months of practice trading, to be ahead of the Nifty after charges, and never more than 15% below its best.</p>
+    <div class="card">${table(["Strategy", "Return", "Nifty", "Worst drop", "So far", "Verdict"], sessions.filter((s) => s.score).map((s) => `<tr><td>${esc(botName(s.name))}</td><td class="${cls(s.ret)}">${pct(s.ret)}</td><td>${pct(s.nifty)}</td><td>${num(s.worst, 1)}%</td><td class="why">${esc(s.score.why)}</td><td>${pill(s.score.verdict)}</td></tr>`).concat(
+      `<tr><td>News calls</td><td>${n.calls ? Math.round(n.mean) + "% right" : "n/a"}</td><td>coin: 50%</td><td></td><td class="why">${n.calls} of 300 calls, ${n.days} of 30 days</td><td>${pill(n.verdict)}</td></tr>`))}</div>`;
+}
 const botName = (n) => BOTS[n]?.[0] ?? `Strategy test: ${n}`;
 
 /* ---------- trading ---------- */
@@ -292,7 +316,7 @@ const PAGES = {
   }],
   bots: ["Strategies", () => {
     const o = data.overview;
-    return `<p class="hint">Rules the computer follows with its own practice money. Copy one into your account to try it yourself.</p>
+    return `${scoreboard(o.sessions.filter((s) => s.name !== "practice"))}<h2>Strategies</h2><p class="hint">Rules the computer follows with its own practice money. Copy one into your account to try it yourself.</p>
       <div class="grid g2">${o.sessions.filter((s) => s.name !== "practice").map((s) => `<div class="card"><h3>${esc(botName(s.name))}</h3><div class="mute small">${esc(BOTS[s.name]?.[1] ?? "")}</div>
         <div class="row between"><div class="big">${rs(s.equity)} <span class="${cls(s.ret)}">${pct(s.ret)}</span></div><div class="mute small">Nifty ${pct(s.nifty)} · worst drop ${num(s.worst, 1)}%<br>since ${esc(s.startedOn)}</div></div>
         ${chart("b:" + s.name, s.curve, rs)}

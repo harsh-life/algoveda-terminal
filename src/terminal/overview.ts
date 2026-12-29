@@ -4,6 +4,7 @@ import { readBars } from "../data/store.js";
 import { closes, sma } from "../indicators.js";
 import type { Bar } from "../types.js";
 import { liveNews } from "./live_news.js";
+import { combine, score } from "./scoreboard.js";
 import { BENCH, dataDir } from "./market.js";
 
 const read = (f: string) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return null; } };
@@ -20,38 +21,52 @@ function market() {
   return { asOf: bars[i].t, close: c[i], day: (c[i] / c[i - 1] - 1) * 100, vsAvg: (c[i] / avg - 1) * 100 };
 }
 
+type Position = { symbol: string; qty: number; entryPrice: number };
+type Pending = { symbol: string; side: string; qty: number; decidedOn: string };
+
 function sessions() {
   const nifty = barsFor(BENCH);
   const files = fs.existsSync("state") ? fs.readdirSync("state").filter((f) => /^paper_(?!demo).+\.json$/.test(f)) : [];
-  return files.flatMap((f) => {
+  const all = files.flatMap((f) => {
     const s = read(`state/${f}`);
-    const curve: { t: string; equity: number }[] = s?.state?.equityCurve ?? [];
+    return s?.state?.equityCurve?.length ? [s] : [];
+  });
+  // split-1, split-2 ... are parts of one strategy and are shown and judged as one
+  const groups = new Map<string, typeof all>();
+  for (const s of all) {
+    const name = String(s.name).replace(/-\d$/, "");
+    groups.set(name, [...(groups.get(name) ?? []), s]);
+  }
+  return [...groups].flatMap(([name, parts]) => {
+    const curve = combine(parts.map((s) => s.state.equityCurve as { t: string; equity: number }[]));
     if (!curve.length) return [];
     const start = curve[0].equity;
     const equity = curve[curve.length - 1].equity;
     let peak = start, worst = 0;
     for (const p of curve) { peak = Math.max(peak, p.equity); worst = Math.min(worst, (p.equity / peak - 1) * 100); }
-    const from = nifty.filter((b) => b.t <= s.startedOn).at(-1)?.c;
-    const to = nifty.filter((b) => b.t <= s.state.lastDate).at(-1)?.c;
-    const positions = Object.values(s.state.positions as Record<string, { symbol: string; qty: number; entryPrice: number }>).map((p) => {
+    const startedOn = curve[0].t, lastDate = curve[curve.length - 1].t;
+    const from = nifty.filter((b) => b.t <= startedOn).at(-1)?.c;
+    const to = nifty.filter((b) => b.t <= lastDate).at(-1)?.c;
+    const positions = parts.flatMap((s) => Object.values(s.state.positions as Record<string, Position>)).map((p) => {
       const price = barsFor(p.symbol).at(-1)?.c ?? p.entryPrice;
       return { symbol: p.symbol, qty: p.qty, bought: p.entryPrice, price, gain: (price - p.entryPrice) * p.qty, gainPct: (price / p.entryPrice - 1) * 100 };
     });
-    const pending = (s.state.pending as { symbol: string; side: string; qty: number; decidedOn: string }[]).map((o) => {
+    const pending = parts.flatMap((s) => (s.state.pending as Pending[]).map((o) => {
       const price = barsFor(o.symbol).at(-1)?.c ?? null;
       const qty = o.side === "buy" ? o.qty : (s.state.positions[o.symbol]?.qty ?? 0);
       return { symbol: o.symbol, side: o.side, qty, price, value: price == null ? null : price * qty, decidedOn: o.decidedOn };
-    });
+    }));
+    const ret = (equity / start - 1) * 100, niftyRet = from && to ? (to / from - 1) * 100 : null;
     return [{
       curve: curve.slice(-250).map((x) => [x.t, Math.round(x.equity)]),
-      name: s.name as string, startedOn: s.startedOn as string, lastDate: s.state.lastDate as string,
-      start, equity, ret: (equity / start - 1) * 100, nifty: from && to ? (to / from - 1) * 100 : null,
-      worst, cash: s.state.cash as number, trades: s.state.trades.length as number, positions, pending,
+      name, startedOn, lastDate, start, equity, ret, nifty: niftyRet, worst,
+      score: score(curve.length - 1, ret, niftyRet, worst),
+      cash: parts.reduce((sum, s) => sum + (s.state.cash as number), 0), trades: parts.reduce((sum, s) => sum + (s.state.trades.length as number), 0), positions, pending,
     }];
   });
 }
 
-const ORDER = ["stocks", "mix"];
+const ORDER = ["split", "stocks", "mix"];
 const rank = (n: string) => (ORDER.includes(n) ? ORDER.indexOf(n) : ORDER.length);
 
 export function overview() {
