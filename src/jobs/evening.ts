@@ -90,6 +90,9 @@ if (fs.existsSync("state/weekly_pending.json")) {
   const collected = await run(["-u", "-m", "quant.weekly_picks", "collect"], 20, process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8", ALGOVEDA_DATA: "data_bhav" });
   steps.push({ name: "Weekly model", ok: collected.code === 0, detail: lastLine(collected.out) });
 }
+// company figures for the website's stock pages, a slice a night so all are renewed each week
+const facts = await run(["src/sync/stocks.ts"], 40);
+steps.push({ name: "Company figures", ok: facts.code === 0, detail: lastLine(facts.out) });
 // every dataset, fund prices and the headline archive
 const library = await run(["src/sync/library.ts"], 60);
 steps.push({ name: "Data library", ok: library.code === 0, detail: lastLine(library.out) });

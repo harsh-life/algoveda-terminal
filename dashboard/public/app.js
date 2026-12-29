@@ -47,24 +47,24 @@ function empty(msg, action) {
 const CH = [];
 const LW = 760, LH = 230, LPAD = { l: 54, r: 12, t: 12, b: 22 };
 
-function lineSvg(points, base, fmt) {
+function lineSvg(points, base, fmt, W = LW) {
   if (!points.length) return "";
   const vals = points.flatMap((p) => (p.v2 != null ? [p.v, p.v2] : [p.v]));
   let lo = Math.min(...vals, base ?? Infinity), hi = Math.max(...vals, base ?? -Infinity);
   if (hi === lo) { hi += 1; lo -= 1; }
-  const x = (i) => LPAD.l + (i / Math.max(1, points.length - 1)) * (LW - LPAD.l - LPAD.r);
+  const x = (i) => LPAD.l + (i / Math.max(1, points.length - 1)) * (W - LPAD.l - LPAD.r);
   const y = (v) => LPAD.t + (1 - (v - lo) / (hi - lo)) * (LH - LPAD.t - LPAD.b);
-  const grid = [0, 0.5, 1].map((q) => { const v = lo + (hi - lo) * q; return `<line x1="${LPAD.l}" x2="${LW - LPAD.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e3e6ea"/><text x="4" y="${y(v) + 4}">${fmt(v)}</text>`; }).join("");
-  const baseLine = base != null ? `<line x1="${LPAD.l}" x2="${LW - LPAD.r}" y1="${y(base)}" y2="${y(base)}" stroke="#8a93a0" stroke-dasharray="4 4"/>` : "";
+  const grid = [0, 0.5, 1].map((q) => { const v = lo + (hi - lo) * q; return `<line x1="${LPAD.l}" x2="${W - LPAD.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e3e6ea"/><text x="4" y="${y(v) + 4}">${fmt(v)}</text>`; }).join("");
+  const baseLine = base != null ? `<line x1="${LPAD.l}" x2="${W - LPAD.r}" y1="${y(base)}" y2="${y(base)}" stroke="#8a93a0" stroke-dasharray="4 4"/>` : "";
   const path = (key) => { let pen = "M"; return points.map((p, i) => { if (p[key] == null) return ""; const cmd = `${pen}${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`; pen = "L"; return cmd; }).join(""); };
   const d = path("v");
   const second = points.some((p) => p.v2 != null) ? `<path d="${path("v2")}" fill="none" stroke="#8a93a0" stroke-width="1.3" stroke-linejoin="round"/>` : "";
   const area = `${d}L${x(points.length - 1).toFixed(1)},${y(Math.max(lo, Math.min(hi, base ?? lo)))}L${x(0).toFixed(1)},${y(Math.max(lo, Math.min(hi, base ?? lo)))}Z`;
-  return `<svg class="chart" viewBox="0 0 ${LW} ${LH}" width="100%" style="touch-action:none;cursor:crosshair">${grid}${baseLine}
+  return `<svg class="chart" viewBox="0 0 ${W} ${LH}" width="100%" style="touch-action:none;cursor:crosshair">${grid}${baseLine}
     <path d="${area}" fill="#1d4f8f" opacity=".07"/>${second}<path d="${d}" fill="none" stroke="#1d4f8f" stroke-width="1.6" stroke-linejoin="round"/>
     <rect class="sel" x="0" y="${LPAD.t}" width="0" height="${LH - LPAD.t - LPAD.b}" fill="#1d4f8f" opacity=".15"/>
     <g class="cross" style="display:none"><line y1="${LPAD.t}" y2="${LH - LPAD.b}" stroke="#15191f" stroke-width="1" stroke-dasharray="3 3"/><circle r="4" fill="#fff" stroke="#1d4f8f" stroke-width="2"/></g>
-    <text x="${LPAD.l}" y="${LH - 5}">${points[0].t ?? ""}</text><text x="${LW - LPAD.r - 66}" y="${LH - 5}">${points[points.length - 1].t ?? ""}</text></svg>`;
+    <text x="${LPAD.l}" y="${LH - 5}">${points[0].t ?? ""}</text><text x="${W - LPAD.r - 66}" y="${LH - 5}">${points[points.length - 1].t ?? ""}</text></svg>`;
 }
 
 /** Line chart with hover readout, range buttons and drag to zoom. A point may carry v2 for a second grey line.
@@ -72,23 +72,30 @@ function lineSvg(points, base, fmt) {
 function lineChart(points, { base = null, fmt = (v) => v.toFixed(1), val = (v) => v.toFixed(2), unit = "", tip = null, legend = null, ranges = true } = {}) {
   if (!points.length) return "";
   const id = CH.push({ kind: "line", points, base, fmt, val, unit, tip, from: 0, to: points.length }) - 1;
-  const btn = (label, n) => `<button data-range="${n}" type="button">${label}</button>`;
+  const btn = (label, n) => (n < points.length ? `<button data-range="${n}" type="button">${label}</button>` : ""); // a range longer than the data is the same as All
   const lg = legend ? `<span><i class="lg" style="background:#1d4f8f"></i>${esc(legend[0])} <i class="lg" style="background:#8a93a0;margin-left:10px"></i>${esc(legend[1])}</span>` : `<span class="mute">Hover to read, drag to zoom, double click to reset</span>`;
   return `<div class="cbox" data-cid="${id}"><div class="ctools">${lg}${ranges ? `<span>${btn("3M", 63)}${btn("6M", 126)}${btn("1Y", 252)}${btn("All", 0)}</span>` : ""}</div><div class="cplot"></div></div>`;
 }
 
+const widths = new ResizeObserver((entries) => entries.forEach(({ target }) => {
+  const c = CH[+target.dataset.cid], w = Math.round(target.querySelector(".cplot").clientWidth);
+  if (c && w > 320 && Math.abs(w - c.width) > 8) drawLine(target);
+}));
+
 function drawLine(box) {
+  widths.observe(box);
   const c = CH[+box.dataset.cid];
   const pts = c.points.slice(c.from, c.to);
   const plot = box.querySelector(".cplot");
-  plot.innerHTML = lineSvg(pts, c.base, c.fmt) + '<div class="ctip" style="display:none"></div>';
+  const W = c.width = Math.max(320, Math.round(plot.clientWidth) || LW);
+  plot.innerHTML = lineSvg(pts, c.base, c.fmt, W) + '<div class="ctip" style="display:none"></div>';
   const svg = plot.querySelector("svg"), tip = plot.querySelector(".ctip"), cross = svg.querySelector(".cross"), sel = svg.querySelector(".sel");
   box.querySelectorAll("[data-range]").forEach((b) => b.classList.toggle("on", (+b.dataset.range === 0 && c.from === 0 && c.to === c.points.length) || (+b.dataset.range > 0 && c.points.length - c.from === +b.dataset.range && c.to === c.points.length)));
   const vals = pts.flatMap((p) => (p.v2 != null ? [p.v, p.v2] : [p.v]));
   const lo0 = Math.min(...vals, c.base ?? Infinity), hi0 = Math.max(...vals, c.base ?? -Infinity), lo1 = lo0 === hi0 ? lo0 - 1 : lo0, hi1 = lo0 === hi0 ? hi0 + 1 : hi0;
-  const xOf = (i) => LPAD.l + (i / Math.max(1, pts.length - 1)) * (LW - LPAD.l - LPAD.r);
+  const xOf = (i) => LPAD.l + (i / Math.max(1, pts.length - 1)) * (W - LPAD.l - LPAD.r);
   const yOf = (v) => LPAD.t + (1 - (v - lo1) / (hi1 - lo1)) * (LH - LPAD.t - LPAD.b);
-  const idxAt = (ev) => { const r = svg.getBoundingClientRect(); const xv = ((ev.clientX - r.left) / r.width) * LW; return Math.max(0, Math.min(pts.length - 1, Math.round(((xv - LPAD.l) / (LW - LPAD.l - LPAD.r)) * (pts.length - 1)))); };
+  const idxAt = (ev) => { const r = svg.getBoundingClientRect(); const xv = ((ev.clientX - r.left) / r.width) * W; return Math.max(0, Math.min(pts.length - 1, Math.round(((xv - LPAD.l) / (W - LPAD.l - LPAD.r)) * (pts.length - 1)))); };
   let drag = null;
   svg.addEventListener("mousemove", (ev) => {
     const i = idxAt(ev), p = pts[i];
@@ -102,7 +109,7 @@ function drawLine(box) {
       const dd = (p.v / peak - 1) * 100, since = (p.v / first - 1) * 100, day = (p.v / prev - 1) * 100;
       tip.innerHTML = `<b>${esc(p.t ?? "")}</b><div>${c.val(p.v)}${c.unit}</div><div class="${cls(since)}">${pct(since, 1)} since ${esc(pts[0].t ?? "start")}</div><div class="${cls(day)}">${pct(day, 2)} that day</div><div class="${cls(dd)}">${pct(dd, 1)} from the peak</div>${p.v2 != null ? `<div class="mute">Average stock: ${c.val(p.v2)}</div>` : ""}`;
     }
-    const r = svg.getBoundingClientRect(), left = (xOf(i) / LW) * r.width;
+    const r = svg.getBoundingClientRect(), left = (xOf(i) / W) * r.width;
     tip.style.left = (left > r.width * 0.62 ? left - tip.offsetWidth - 12 : left + 12) + "px"; tip.style.top = "6px";
     if (drag !== null) { const a = Math.min(drag, i), b = Math.max(drag, i); sel.setAttribute("x", xOf(a)); sel.setAttribute("width", xOf(b) - xOf(a)); }
   });
@@ -305,7 +312,7 @@ function viewLearning() {
   </div>
   <h2>How well it ranks stocks</h2><p class="hint">Rolling 60 day rank score. Above zero means the stocks it liked most really did open higher than the ones it liked least.</p>
   <div class="card">${lineChart(F.series.map((r, i, a) => { const w = a.slice(Math.max(0, i - 59), i + 1); return { t: r.t, v: w.reduce((x, y) => x + y.ic, 0) / w.length }; }).slice(59), { base: 0, fmt: (v) => v.toFixed(2), tip: (p) => `<b>${esc(p.t)}</b><div class="${cls(p.v)}">${num(p.v, 3)} rank score</div><div class="mute">0 is a coin toss</div>` })}</div>
-  <div class="grid g2"><div><h2>What it got wrong, and why</h2><p class="hint">Reasons it gives for its worst misses.</p><div class="card">${barChart(sm.reasons.slice(0, 6).map(([r, n]) => ({ label: r.split(",")[0].split(" ").slice(0, 2).join(" "), v: n, color: "#8a5a00", full: r })), { bottom: true, tip: (it) => `<b>${esc(it.full)}</b><div>${it.v} misses</div>` })}<table style="margin-top:8px"><tr><th>Reason</th><th>Times</th></tr>${reasons}</table></div></div>
+  <div class="grid g2"><div><h2>What it got wrong, and why</h2><p class="hint">How its worst misses group by what price and volume showed beforehand. The table beside it says what actually happened.</p><div class="card">${barChart(sm.reasons.slice(0, 6).map(([r, n]) => ({ label: r.split(",")[0].split(" ").slice(0, 3).join(" "), v: n, color: "#8a5a00", full: r })), { bottom: true, tip: (it) => `<b>${esc(it.full)}</b><div>${it.v} misses</div>` })}<table style="margin-top:8px"><tr><th>Reason</th><th>Times</th></tr>${reasons}</table></div></div>
   <div><h2>Latest misses</h2><p class="hint">Largest recent gaps between forecast and result.</p><div class="card"><table><tr><th>Day</th><th>Stock</th><th>Kind</th><th>Said</th><th>Got</th><th>Reason</th></tr>${misses}</table></div></div></div>` : ""}
   ${diary(S.gap.learning, "Tree models: how they changed their mind, opening forecasts")}
   ${diary(S.learning, "Tree models: same day trades")}

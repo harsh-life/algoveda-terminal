@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { Forecaster, type Forecast, type GlobalSeries } from "./forecaster.js";
@@ -185,6 +186,8 @@ export function writePredictOutputs(res: ReturnType<typeof predictBacktest>, o: 
     misses: res.forecaster.misses.slice(-12).reverse(),
   };
   fs.writeFileSync(path.resolve("state/forecast_eval.json"), JSON.stringify(evalOut));
+  // the reasons for the big misses, from filings, headlines, deals and dividends rather than price alone
+  spawnSync(process.platform === "win32" ? "python" : "python3", ["-u", "-m", "quant.why_misses"], { stdio: "inherit", env: { ...process.env, PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" } });
   fs.writeFileSync(path.resolve("signals/rls_gap.csv"), res.dump.join("\n"));
   fs.writeFileSync(path.resolve("state/forecaster.json"), JSON.stringify(res.forecaster.save()));
   const costOf = (sym: string) => { const b = res.universe.get(sym)!; return tripCost(b, b.length - 1, o); };

@@ -88,9 +88,8 @@ body.term .top{margin-bottom:8px;padding-bottom:8px}
 .pbody a:hover{text-decoration:underline}
 .tnote{color:var(--ink2);margin:4px 0 10px;font-size:12.5px}
 .tnote.neg{color:var(--loss)}
-.tstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin-bottom:10px}
-.tstats div{border:1px solid var(--line);padding:7px 9px;display:flex;flex-direction:column}
-.pbody .cbox{max-width:860px}
+.tstats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tstats div{flex:1 1 150px;border:1px solid var(--line);padding:7px 9px;display:flex;flex-direction:column}
 .pbody td{white-space:nowrap}
 .tstats span{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--ink2)}
 .tstats b{font:600 16px var(--num)}

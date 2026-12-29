@@ -158,7 +158,8 @@ export const READING: Fn[] = [
 export async function recordEvening(count = 15): Promise<string> {
   const all = snapshot();
   const date = latestDate(all);
-  const pool = all.filter((x) => x.date === date).sort((a, b) => b.turnover - a.turnover).slice(0, 200).map((x) => x.symbol);
+  // a share listed a few weeks ago has too little history for a view
+  const pool = all.filter((x) => x.date === date && (bars(x.symbol, 320)?.length ?? 0) >= 60).sort((a, b) => b.turnover - a.turnover).slice(0, 200).map((x) => x.symbol);
   let seed = [...date].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
   const picks: string[] = [];
   while (picks.length < Math.min(count, pool.length)) {

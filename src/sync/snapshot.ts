@@ -83,7 +83,8 @@ export async function pushSnapshot() {
     intel: await intel(),
   };
   const db = database();
-  const { impacts, seen } = await updateImpacts(db, new Set(snapshot.stocks.map((r) => String(r[0]))));
+  const listed = ((await db.rpc("stocks_all")).data ?? []) as string[][];
+  const { impacts, seen } = await updateImpacts(db, new Set([...snapshot.stocks, ...listed].map((r) => String(r[0]))));
   Object.assign(snapshot, { impacts, seen });
   const { error } = await db.from("site_snapshot").upsert({ id: 1, updated_at: new Date().toISOString(), ...seal(snapshot, siteSecret(process.env.SITE_USERNAME!, process.env.SITE_PASSWORD!)) });
   if (error) throw new Error(error.message);

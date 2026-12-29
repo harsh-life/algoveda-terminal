@@ -31,9 +31,12 @@ create or replace function paper_us(s text) returns boolean language sql immutab
 create or replace function paper_ok(s text) returns boolean language sql immutable as $$
   select coalesce(s ~ '^([A-Z0-9&-]{1,20}|US:[A-Z0-9.-]{1,10})$', false)
 $$;
--- the name Yahoo knows it by
-create or replace function paper_yahoo(s text) returns text language sql immutable as $$
-  select case when s like 'US:%' then replace(substr(s, 4), '.', '-') else replace(s, '&', '%26') || '.NS' end
+-- every share NSE lists, main board and SME (filled by site_stocks.sql)
+create table if not exists stock_list (symbol text primary key, name text not null, series text, close numeric, prev numeric, volume bigint, turnover_cr numeric, deliv_pct numeric, day date);
+-- the name Yahoo knows it by; it files SME shares under SYMBOL-SM
+create or replace function paper_yahoo(s text) returns text language sql stable security definer set search_path = public as $$
+  select case when s like 'US:%' then replace(substr(s, 4), '.', '-')
+    else replace(s, '&', '%26') || case when exists (select 1 from stock_list l where l.symbol = s and l.series in ('SM', 'ST')) then '-SM' else '' end || '.NS' end
 $$;
 
 -- what the news reading said would rise or fall, kept so it can be checked against what happened
@@ -169,6 +172,22 @@ begin
     join jsonb_array_elements_text(res -> 'indicators' -> 'quote' -> 0 -> 'close') with ordinality c(v, i) using (i) where c.v is not null), '[]');
 end $$;
 
+-- five years of closes and volumes for the stock page
+create or replace function paper_bars(s text) returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare r extensions.http_response; res jsonb;
+begin
+  perform paper_viewer();
+  if not paper_ok(upper(s)) then raise exception 'Unknown stock'; end if;
+  perform http_set_curlopt('CURLOPT_TIMEOUT_MS', '6000');
+  r := http(('GET', 'https://query1.finance.yahoo.com/v8/finance/chart/' || paper_yahoo(upper(s)) || '?interval=1d&range=5y', array[http_header('User-Agent', 'Mozilla/5.0')], null, null)::http_request);
+  if r.status <> 200 then return '[]'; end if;
+  res := r.content::jsonb -> 'chart' -> 'result' -> 0;
+  return coalesce((select jsonb_agg(jsonb_build_array(to_char(to_timestamp(t.v::bigint) at time zone 'Asia/Kolkata', 'YYYY-MM-DD'), round(c.v::numeric, 2), coalesce(v.v::numeric, 0)) order by t.i)
+    from jsonb_array_elements_text(res -> 'timestamp') with ordinality t(v, i)
+    join jsonb_array_elements_text(res -> 'indicators' -> 'quote' -> 0 -> 'close') with ordinality c(v, i) using (i)
+    join jsonb_array_elements_text(res -> 'indicators' -> 'quote' -> 0 -> 'volume') with ordinality v(v, i) using (i) where c.v is not null), '[]');
+end $$;
+
 create or replace function paper_place(p_symbol text, p_side text, p_qty int, p_kind text default 'market', p_trigger numeric default null, p_stop numeric default null, p_target numeric default null)
 returns text language plpgsql security definer set search_path = public as $$
 declare q paper_quotes; oid bigint; o paper_orders;
@@ -227,7 +246,7 @@ begin
     execute format('revoke execute on function %s from public, anon, authenticated', f);
   end loop;
 end $$;
-grant execute on function paper_refresh(), paper_quote(text), paper_chart(text), paper_place(text, text, int, text, numeric, numeric, numeric), paper_cancel(bigint), paper_reset(numeric, text), paper_star(text, boolean) to authenticated;
+grant execute on function paper_refresh(), paper_quote(text), paper_chart(text), paper_bars(text), paper_place(text, text, int, text, numeric, numeric, numeric), paper_cancel(bigint), paper_reset(numeric, text), paper_star(text, boolean) to authenticated;
 
 -- every minute of the Indian and the US trading day (times here are UTC; US hours cover summer and winter time)
 select cron.schedule('algoveda-paper', '* 3-10 * * 1-5', 'select public.paper_run(40)');

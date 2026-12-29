@@ -4,6 +4,9 @@ create table if not exists digest_settings (id int primary key check (id = 1), a
 alter table digest_settings add column if not exists sender text not null default 'Algoveda <onboarding@resend.dev>';
 alter table digest_settings add column if not exists gemini_key text;
 create table if not exists digest_log (day date primary key, sent_at timestamptz not null default now(), note text);
+alter table digest_log add column if not exists slot int not null default 6;
+alter table digest_log drop constraint if exists digest_log_pkey;
+alter table digest_log add constraint digest_log_pkey primary key (day, slot);
 alter table digest_settings enable row level security;
 alter table digest_log enable row level security;
 revoke all on digest_settings, digest_log from anon, authenticated;
@@ -34,16 +37,17 @@ create or replace function digest_section(title text, items text) returns text l
     case when coalesce(items, '') = '' then '<p>Nothing to report.</p>' else '<ol style="padding-left:22px;margin:0">' || items || '</ol>' end
 $$;
 
-create or replace function digest_news(categories text, n int) returns text language plpgsql security definer set search_path = public as $$
+drop function if exists digest_news(text, int), digest_filings(int), digest_build(), digest_run(boolean);
+create or replace function digest_news(categories text, n int, hours int) returns text language plpgsql security definer set search_path = public as $$
 declare out text;
 begin
   select string_agg('<li style="margin-bottom:6px">' || digest_link(i ->> 'url', i ->> 'title') || ' <small>' || digest_safe(i ->> 'source') || '</small><!--x' || digest_safe(left(coalesce(i ->> 'snippet', i ->> 'summary', ''), 250)) || 'x--></li>', '' order by ord) into out
-  from jsonb_array_elements(digest_get('https://api.tigzig.com/v1/news?since=24&sort=best&snippets=true&limit=' || n || '&category=' || categories)::jsonb -> 'items') with ordinality as t(i, ord);
+  from jsonb_array_elements(digest_get('https://api.tigzig.com/v1/news?since=' || hours || '&sort=best&snippets=true&limit=' || n || '&category=' || categories)::jsonb -> 'items') with ordinality as t(i, ord);
   return out;
 end $$;
 
 -- the exchange's latest announcements, the ones that move prices first, one per company
-create or replace function digest_filings(n int) returns text language plpgsql security definer set search_path = public as $$
+create or replace function digest_filings(n int, hours int) returns text language plpgsql security definer set search_path = public as $$
 declare out text;
 begin
   with items as (
@@ -60,7 +64,7 @@ begin
       when what ~* 'pledge|encumbrance|credit rating|penalty|litigation|dispute|usfda|approval' then 50
       when what ~* 'resignation|appointment' then 15
       else 0 end as score
-    from items where at > now() - interval '24 hours' and what !~* 'trading window|newspaper|duplicate|loss of (share )?certificate|analyst|investor meet|postal ballot'
+    from items where at > now() - make_interval(hours => hours) and what !~* 'trading window|newspaper|duplicate|loss of (share )?certificate|analyst|investor meet|postal ballot'
   ), best as (select distinct on (company) * from scored where score > 0 order by company, score desc, at desc)
   select string_agg('<li style="margin-bottom:6px"><b>' || digest_safe(company) || '</b> ' || digest_link(url, left(split_part(regexp_replace(what, '^.*?has informed the Exchange (about|regarding) |\s*\(Sub-para[^)]*\)', '', 'gi'), '|SUBJECT', 1), 150)) || '<!--x' || digest_safe(left(what, 600)) || 'x--></li>', '' order by score desc, at desc) into out
   from (select * from best order by score desc, at desc limit n) t;
@@ -153,48 +157,50 @@ begin
   return top || regexp_replace(array_to_string(chunks, '</li>'), '<!--x.*?x-->', '', 'g');
 end $$;
 
--- the whole mail; a source that fails leaves a note and the rest still goes
-create or replace function digest_build() returns text language plpgsql security definer set search_path = public as $$
-declare part record; body text := ''; items text;
+-- the mail for one time of day (India): 6, 12, 15, 18 or 21. A source that fails leaves a note and the rest still goes
+create or replace function digest_build(slot int default 6) returns text language plpgsql security definer set search_path = public as $$
+declare part record; body text := ''; items text; hours int := case slot when 6 then 9 when 12 then 6 else 3 end;
 begin
   for part in select * from (values
-    (1, 'Your practice shares', 'select digest_holdings()'),
-    (2, 'India business news', 'select digest_news(''india_business'', 12)'),
-    (3, 'World and market news', 'select digest_news(''global_fin,central_bank,commodities,world'', 8)'),
-    (4, 'Company filings, last 24 hours', 'select digest_filings(20)'),
-    (5, 'Largest bulk and block deals', 'select digest_deals(20)'),
-    (6, 'United States: the 5 that matter most', 'select digest_news(''us_markets,tech'', 5)')) v(i, title, ask) order by i
+    (1, 'Your practice shares', 'select digest_holdings()', true),
+    (2, 'India business news', format('select digest_news(''india_business'', 10, %s)', hours), true),
+    (3, 'World and market news', format('select digest_news(''global_fin,central_bank,commodities,world'', 6, %s)', hours), true),
+    (4, 'Company filings', format('select digest_filings(15, %s)', hours), true),
+    (5, 'Largest bulk and block deals', 'select digest_deals(15)', slot in (6, 21)), -- the exchange publishes them once, in the evening
+    (6, 'United States: the 5 that matter most', format('select digest_news(''us_markets,tech'', 5, %s)', hours), true)) v(i, title, ask, wanted) where wanted order by i
   loop
     begin
       execute part.ask into items;
       body := body || digest_section(part.title, items);
     exception when others then
-      body := body || digest_section(part.title, '<li>⚠️ Could not be read this morning: ' || digest_safe(sqlerrm) || '</li>');
+      body := body || digest_section(part.title, '<li>⚠️ Could not be read just now: ' || digest_safe(sqlerrm) || '</li>');
     end;
   end loop;
   return '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.4;max-width:640px">' || digest_explain(body) ||
-    '<p style="font-size:12px;margin-top:24px">🟢 good news or bought · 🔴 bad news or sold · ⚪ mixed or unclear.<br>Collected automatically; not advice. <a href="https://algoveda-terminal.vercel.app">Open Algoveda</a></p></div>';
+    '<p style="font-size:12px;margin-top:24px">🟢 good news or bought · 🔴 bad news or sold · ⚪ mixed or unclear.<br>News and filings of the last ' || hours || ' hours. Collected automatically; not advice. <a href="https://algoveda-terminal.vercel.app">Open Algoveda</a></p></div>';
 end $$;
 
--- once a day, one mail to each address, so that one refused address does not stop the others; refused ones are tried again
+-- one mail to each address per time of day; the later runs only try again what was refused
 create or replace function digest_run(force boolean default false) returns text language plpgsql security definer set search_path = public, extensions as $$
-declare c digest_settings; r extensions.http_response; today date := (now() at time zone 'Asia/Kolkata')::date; html text; who text; done text; report text := '';
+declare c digest_settings; r extensions.http_response; india timestamp := now() at time zone 'Asia/Kolkata'; today date; slot int; html text; who text; done text; report text := '';
 begin
   select * into c from digest_settings where id = 1;
   if c.id is null then return 'no mail key stored'; end if;
-  select coalesce(note, '') into done from digest_log where day = today;
+  today := india::date;
+  slot := case when extract(hour from india) >= 21 then 21 when extract(hour from india) >= 18 then 18 when extract(hour from india) >= 15 then 15 when extract(hour from india) >= 12 then 12 else 6 end;
+  select coalesce(note, '') into done from digest_log l where l.day = today and l.slot = digest_run.slot;
   done := case when force then '' else coalesce(done, '') end;
   for who in select trim(a) from unnest(string_to_array(c.send_to, ',')) a where trim(a) <> '' loop
     if position(who in done) > 0 then continue; end if;
-    html := coalesce(html, digest_build());
+    html := coalesce(html, digest_build(slot));
     perform http_set_curlopt('CURLOPT_TIMEOUT_MS', '30000');
     r := http(('POST', 'https://api.resend.com/emails', array[http_header('Authorization', 'Bearer ' || c.api_key)], 'application/json',
-      jsonb_build_object('from', c.sender, 'to', jsonb_build_array(who), 'subject', 'Morning brief, ' || to_char(today, 'DD Mon'), 'html', html)::text)::http_request);
+      jsonb_build_object('from', c.sender, 'to', jsonb_build_array(who), 'subject', case slot when 6 then 'Morning brief' when 12 then 'Midday brief' when 15 then 'Afternoon brief' when 18 then 'Closing brief' else 'Night brief' end || ', ' || to_char(today, 'DD Mon'), 'html', html)::text)::http_request);
     if r.status < 300 then done := done || who || ' '; report := report || who || ': sent. ';
     else report := report || who || ': refused (' || r.status || ') ' || left(r.content, 250) || ' '; end if;
   end loop;
-  if done <> '' then insert into digest_log (day, note) values (today, done) on conflict (day) do update set sent_at = now(), note = excluded.note; end if;
-  return coalesce(nullif(report, ''), 'already sent today');
+  if done <> '' then insert into digest_log as l (day, slot, note) values (today, digest_run.slot, done) on conflict on constraint digest_log_pkey do update set sent_at = now(), note = excluded.note; end if;
+  return coalesce(nullif(report, ''), 'already sent');
 end $$;
 
 do $$ declare f regprocedure; begin
@@ -203,8 +209,8 @@ do $$ declare f regprocedure; begin
     execute format('grant execute on function %s to service_role', f);
   end loop;
 end $$;
--- 00:30 UTC is 6:00 in India; the two later runs only matter if the first failed
-select cron.schedule('algoveda-digest', '30,40,50 0 * * *', 'set statement_timeout = ''5min''; select digest_run()');
+-- 6:00, 12:00, 15:00, 18:00 and 21:00 in India (UTC here); the runs 10 and 20 minutes later only matter if the first failed
+select cron.schedule('algoveda-digest', '30,40,50 0,6,9,12,15 * * *', 'set statement_timeout = ''5min''; select digest_run()');
 -- writing the explanations takes a while: let the server-only key (npm run digest) wait for it
 alter role service_role set statement_timeout = '180s';
 NOTIFY pgrst, 'reload config';

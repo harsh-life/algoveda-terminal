@@ -12,7 +12,7 @@ import { overview } from "../src/terminal/overview.ts";
 import { events } from "../src/terminal/events.ts";
 import { canSync, pushSnapshot } from "../src/sync/snapshot.ts";
 import { manualView, placeOrder, cancelOrder, resetManual } from "../src/terminal/manual.ts";
-import { cloudAction, cloudView, hasCloudAccount } from "../src/sync/account.ts";
+import { cloudAction, cloudSymbols, cloudView, hasCloudAccount } from "../src/sync/account.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
@@ -164,6 +164,12 @@ function handle(req, res) {
   if (req.method === "POST" && req.headers.origin && req.headers.origin !== `http://${req.headers.host}`) return send(403, "Forbidden", "text/plain");
   // another website must not be able to make this computer run functions, even without reading the answer
   if (url.pathname.startsWith("/api/") && req.headers["sec-fetch-site"] === "cross-site") return send(403, "Forbidden", "text/plain");
+  // so that the website's pages, opened from this dashboard, need no typing. Only this dashboard's own page may
+  // ask: other sites and other local pages are refused (the Host check above stops renamed addresses)
+  if (url.pathname === "/api/weblogin") {
+    if (req.headers["sec-fetch-site"] !== "same-origin" || !hasCloudAccount()) return send(403, "Forbidden", "text/plain");
+    return send(200, JSON.stringify({ user: process.env.SITE_USERNAME.trim().toLowerCase(), password: process.env.SITE_PASSWORD }));
+  }
   if (url.pathname === "/api/list") return send(200, JSON.stringify({ symbols: symbolList(), functions: functionList() }));
   if (url.pathname === "/api/fn") {
     runCommand(url.searchParams.get("q") ?? "", url.searchParams.get("sym") || undefined)
@@ -194,7 +200,7 @@ function handle(req, res) {
     return;
   }
   if (url.pathname === "/api/paper") {
-    Promise.resolve().then(async () => ({ manual: hasCloudAccount() ? await cloudView() : manualView(), shared: hasCloudAccount(), profiles: profiles(), symbols: symbolList() }))
+    Promise.resolve().then(async () => ({ manual: hasCloudAccount() ? await cloudView() : manualView(), shared: hasCloudAccount(), profiles: profiles(), symbols: [...new Set([...symbolList(), ...(hasCloudAccount() ? await cloudSymbols() : [])])].sort() }))
       .then((r) => send(200, JSON.stringify(r)), (e) => send(200, JSON.stringify({ error: e.message })));
     return;
   }

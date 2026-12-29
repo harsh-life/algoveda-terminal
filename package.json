@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node --import tsx dashboard/server.mjs",
     "us": "tsx src/sync/us.ts",
+    "stocks": "tsx src/sync/stocks.ts",
     "digest": "tsx src/sync/digest.ts",
     "library": "tsx src/sync/library.ts",
     "sync": "tsx src/sync/snapshot.ts",

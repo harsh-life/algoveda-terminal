@@ -332,9 +332,9 @@ Every Saturday (`scripts/weekly_picks.cmd`, set up by `npm run schedule`) `quant
 
 `npm run library` (also part of the evening job) condenses every TigZig dataset into one encrypted row for the website's Data and Funds pages and the company records on each stock page, and adds new headlines to the `news_archive` table. Run `src/pulse/db/site_library.sql` once first. Any mutual fund can be searched and charted live through the database.
 
-### 6 AM email (works with the PC off)
+### Email briefs (works with the PC off)
 
-The database sends one mail a day at 6:00 IST: your practice shares, 20 news stories, 20 exchange filings and the 20 largest bulk and block deals of the last trading day. With `GEMINI_API_KEY` in `.env`, each item gets one plain sentence saying what happened and why it could matter, and the mail opens with one line on the day.
+The database sends a mail at 6:00, 12:00, 15:00, 18:00 and 21:00 IST, each with the news and filings since the one before: your practice shares, 20 news stories, 20 exchange filings and the 20 largest bulk and block deals of the last trading day. With `GEMINI_API_KEY` in `.env`, each item gets one plain sentence saying what happened and why it could matter, and the mail opens with one line on the day.
 
 1. Run `src/pulse/db/site_digest.sql` once.
 2. Make a free key at resend.com, signing up with the address that should receive the mail (without your own domain Resend only delivers to that address).
@@ -349,3 +349,7 @@ Set up: run `src/pulse/db/site_trading.sql` and `src/pulse/db/site_us.sql`, add 
 ### News with the PC off
 
 `src/pulse/db/site_live.sql` makes the database itself collect headlines and exchange filings every 15 minutes and read new headlines with Gemini twice an hour. It replaces the earlier GitHub Actions job, so no repository secrets are needed.
+
+### Every listed share, and company pages
+
+`src/pulse/db/site_stocks.sql` keeps the whole NSE list (main board and SME) with the last day's prices, refreshed by the database each evening, and files headlines and filings under the companies they name. `npm run stocks` adds company figures and quarterly results from Yahoo (part of the evening job; `-- --all` for everything at once). The stock page shows these with five years of prices and volume, trend measures, and companies in the same business.

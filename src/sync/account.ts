@@ -65,6 +65,13 @@ export async function cloudView() {
   return accountView(a.data as { start: number; cash: number }, o.data as CloudOrder[], new Map((q.data as { symbol: string; price: number }[]).map((x) => [x.symbol, Number(x.price)])));
 }
 
+let known: string[] = [];
+/** Every listed share, so the dashboard's order form knows them all. */
+export async function cloudSymbols() {
+  if (!known.length) known = ((await call("stocks_all").catch(() => [])) as string[][]).map((r) => r[0]);
+  return known;
+}
+
 /** An order, cancel or reset asked for on the dashboard. Returns what to tell the person. */
 export async function cloudAction(b: Record<string, unknown>): Promise<string> {
   if (b.action === "order") return String(await call("paper_place", { p_symbol: String(b.symbol ?? ""), p_side: String(b.side), p_qty: Math.floor(Number(b.qty)) }));

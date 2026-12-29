@@ -380,7 +380,8 @@ async function headlines(symbol: string): Promise<{ items: ReturnType<typeof sto
     const [google, yahoo] = await Promise.allSettled([googleNews(query), yahooNews(`${nseSymbol(symbol)}.NS`)]);
     if (google.status === "rejected" && yahoo.status === "rejected") throw google.reason;
     // the same story often comes from both, so each title is kept once
-    const fresh = [google, yahoo].flatMap((r) => (r.status === "fulfilled" ? r.value : [])).filter((x) => !seen.has(x.title.toLowerCase()) && !!seen.add(x.title.toLowerCase()));
+    // both searches also return stories that merely sit near the company; only those naming it are shown
+    const fresh = matching([google, yahoo].flatMap((r) => (r.status === "fulfilled" ? r.value : [])), symbol, name).filter((x) => !seen.has(x.title.toLowerCase()) && !!seen.add(x.title.toLowerCase()));
     return { items: [...mine, ...fresh].sort((a, b) => (a.at < b.at ? 1 : -1)) };
   } catch (e) {
     return { items: mine, note: `Stored headlines only. ${(e as Error).message}` };

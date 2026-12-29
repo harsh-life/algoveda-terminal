@@ -27,7 +27,7 @@ const riskList = (s) => flagsOf(s).map(([level, text]) => `<li class="${level}">
 // kept only in this page's memory: closing or reloading the page signs you out
 let data = null, sets = {}, sentAt = null, newsAt = null, version = "", login = null, token = "", busy = false, toast = "";
 let acct = { account: null, orders: [], quotes: {}, history: [], watch: [], calls: [] };
-const charts = {}, live = {};
+const charts = {};
 const WRONG = "Wrong username or password.";
 
 /* ---------- database ---------- */
@@ -61,6 +61,8 @@ async function api(path, body) {
 }
 const rpc = (fn, args = {}) => api(`rpc/${fn}`, args);
 
+/** The last trading day the computer's own figures can be from. */
+const row_day = (r) => new Date(Date.parse(r.updated_at) - 24 * 3600000).toISOString().slice(0, 10);
 async function loadSnapshot() {
   const head = await api("site_snapshot?select=id,updated_at&order=id");
   // the database's own news moves every 15 minutes
@@ -97,13 +99,23 @@ async function loadSnapshot() {
       };
     } catch { /* sent with an older password */ }
   }
-  // newer headlines, filings and readings the database collected while the computer was off
-  const feed = await rpc("live_feed").catch(() => null);
+  // every listed share, from the exchange's own files, with what is known about each company
+  const listed = await rpc("stocks_all").catch(() => []);
+  next.listedOnly = new Set();
+  for (const [sym, name, close, day, m1, m6, y1, high, mcap, pe, sector, deliv, turnover, on, industry] of listed) {
+    const have = next.by.get(sym), extra = [mcap, pe, sector, deliv, turnover, on, industry];
+    if (!have) { const made = [sym, name, close, day, m1, m6, y1, high, ...extra]; next.stocks.push(made); next.by.set(sym, made); next.listedOnly.add(sym); continue; }
+    if (close != null && on > row_day(row)) { have[2] = close; have[3] = day; }
+    [m1, m6, y1, high].forEach((v, i) => { have[4 + i] ??= v; });
+    have.splice(8, extra.length, ...extra);
+  }
+  // what the database collected, used only while the computer is off: otherwise its own news stands as it is
+  const off = Date.now() - Date.parse(row.updated_at) > 40 * 60000;
+  const feed = off ? await rpc("live_feed").catch(() => null) : null;
   if (feed) {
     const listed = (i) => ({ ...i, up: i.up.filter((e) => next.by.has(e.symbol)), down: i.down.filter((e) => next.by.has(e.symbol)) });
     const all = new Map([...feed.impacts.map(listed).filter((i) => i.up.length || i.down.length), ...next.impacts].map((i) => [i.id, i]));
     next.impacts = [...all.values()].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 60);
-    next.latest = feed.news;
     if (Date.parse(feed.at) > Date.parse(row.updated_at) && feed.filings.length) {
       const plainName = (n) => n.replace(/\s+(Limited|Ltd\.?)$/i, "").toUpperCase();
       const bySymbol = new Map(next.stocks.map((r) => [plainName(r[1]), r[0]]));
@@ -309,6 +321,71 @@ async function act(fn, args, done) {
   render(true);
 }
 
+/* ---------- one company in detail ---------- */
+const bars = {}, facts = {}, mentions = {};
+let span = "6M";
+const SPANS = { "1M": 21, "6M": 126, "1Y": 252, "5Y": 1300 };
+function loadDetail(s) {
+  if (!data.by.has(s)) return;
+  const q = encodeURIComponent(s);
+  const fetch_ = (store, ask) => { if (s in store) return; store[s] = null; ask().then((x) => { store[s] = x; render(); }, () => { delete store[s]; }); };
+  fetch_(bars, () => rpc("paper_bars", { s }));
+  fetch_(facts, () => api(`stock_facts?symbol=eq.${q}&select=at,body`).then((r) => r[0] ?? false));
+  fetch_(mentions, () => api(`stock_news?symbol=eq.${q}&select=at,kind,title,url,source&order=at.desc&limit=30`));
+}
+const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+/** Price chart with volume under it, and the measures worked out from the same daily figures. */
+function priceBlock(s) {
+  const all = bars[s];
+  const tabs = `<div class="tabs">${Object.keys(SPANS).map((k) => `<button type="button" class="${span === k ? "on" : ""}" data-span="${k}">${k}</button>`).join("")}</div>`;
+  if (!all) return `<h2>Price</h2><div class="card">${tabs}<p class="mute">Loading the chart…</p></div>`;
+  if (all.length < 2) return `<h2>Price</h2><div class="card"><p class="mute">No price history for this share.</p></div>`;
+  const part = all.slice(-SPANS[span]), step = Math.ceil(part.length / 120);
+  const volumes = Array.from({ length: Math.ceil(part.length / step) }, (_, i) => mean(part.slice(i * step, (i + 1) * step).map((b) => b[2])));
+  const top = Math.max(...volumes, 1), w = 600 / volumes.length;
+  const close = all.map((b) => b[1]), last = close.at(-1);
+  const since = (n) => (close.length > n ? (last / close.at(-1 - n) - 1) * 100 : null);
+  const avg = (n) => (close.length >= n ? mean(close.slice(-n)) : null);
+  const moves = close.slice(-15).map((v, i, a) => (i ? v - a[i - 1] : 0)).slice(1);
+  const up = mean(moves.map((m) => Math.max(m, 0))), down = mean(moves.map((m) => Math.max(-m, 0))), rsi = up + down ? (up / (up + down)) * 100 : 50;
+  const daily = close.slice(-253).map((v, i, a) => (i ? v / a[i - 1] - 1 : 0)).slice(1);
+  const swing = Math.sqrt(mean(daily.map((d) => (d - mean(daily)) ** 2)) * 252) * 100;
+  const year = close.slice(-252), lo = Math.min(...year), hi = Math.max(...year);
+  const usual = mean(all.slice(-21, -1).map((b) => b[2])), today = all.at(-1)[2];
+  const against = (n) => { const a = avg(n); return a == null ? stat(`${n} day average`, "n/a", "not enough history") : stat(`${n} day average`, num(a), `price is <span class="${cls(last - a)}">${pct((last / a - 1) * 100, 1)}</span> from it`); };
+  return `<h2>Price</h2><div class="card">${tabs}${chart("s:" + s + span, part.map((b) => [b[0], b[1]]))}
+      <div class="small mute">Shares traded</div><svg class="vol" viewBox="0 0 600 40" preserveAspectRatio="none">${volumes.map((v, i) => `<rect x="${(i * w).toFixed(1)}" width="${(w * 0.8).toFixed(1)}" y="${(40 - (v / top) * 40).toFixed(1)}" height="${((v / top) * 40).toFixed(1)}"/>`).join("")}</svg></div>
+    <h2>How it has moved</h2><div class="card">${table(["1 week", "1 month", "3 months", "6 months", "1 year", "3 years", "5 years"], [`<tr>${[5, 21, 63, 126, 252, 756, 1250].map((n) => { const v = since(n); return `<td class="${cls(v)}">${pct(v, 1)}</td>`; }).join("")}</tr>`])}</div>
+    <h2>Trend measures</h2><div class="grid g4">${against(50)}${against(200)}
+      ${stat("Strength (RSI, 14 days)", num(rsi, 0), rsi > 70 ? "has risen fast lately" : rsi < 30 ? "has fallen fast lately" : "neither stretched up nor down")}
+      ${stat("Yearly swing", num(swing, 0) + "%", swing > 45 ? "very jumpy" : swing > 30 ? "jumpy" : "steadier than most")}
+      ${stat("52 week range", `${num(lo, 0)} to ${num(hi, 0)}`, `now ${num(((last - lo) / (hi - lo || 1)) * 100, 0)}% of the way up`)}
+      ${stat("Volume, last day", num(today, 0), usual ? `${num(today / usual, 1)} times the usual` : "")}
+      ${row(s)[11] != null ? stat("Taken for delivery", num(row(s)[11], 0) + "%", "of shares traded on the last day") : ""}
+      ${row(s)[12] != null ? stat("Traded, last day", "Rs " + num(row(s)[12], 1) + " cr", row(s)[12] < 1 ? "thin: hard to buy or sell" : "") : ""}</div>
+    <p class="hint">These describe what the price has done. None of them has been shown to say what it will do.</p>`;
+}
+/** Size, valuation, profits and quarterly results. */
+function companyBlock(s) {
+  const f = facts[s];
+  if (f === null || f === undefined) return "";
+  if (f === false) return '<h2>The company</h2><div class="card"><p class="mute">Company figures for this share have not been collected yet.</p></div>';
+  const b = f.body, us = isUS();
+  const money = (v) => (v == null ? null : us ? big(v) : `Rs ${num(v / 1e7, 0)} cr`);
+  const share = (v) => (v == null ? null : pct(v * 100, 1));
+  const items = [["Market value", money(b.marketCap)], ["Price to earnings", b.trailingPE && num(b.trailingPE, 1)], ["Expected price to earnings", b.forwardPE && num(b.forwardPE, 1)], ["Price to book", b.priceToBook && num(b.priceToBook, 2)],
+    ["Profit per share", b.trailingEps != null && num(b.trailingEps)], ["Dividend a year", b.dividendYield != null && num(b.dividendYield, 2) + "%"], ["Return on owners' money", share(b.returnOnEquity)], ["Profit on sales", share(b.profitMargins)],
+    ["Sales growth", share(b.revenueGrowth)], ["Profit growth", share(b.earningsGrowth)], ["Debt to owners' money", b.debtToEquity != null && num(b.debtToEquity, 0) + "%"], ["Cash", money(b.totalCash)], ["Debt", money(b.totalDebt)],
+    ["Held by insiders", share(b.heldPercentInsiders)], ["Held by institutions", share(b.heldPercentInstitutions)], ["Analysts' average target", b.targetMeanPrice && `${num(b.targetMeanPrice)} (${b.numberOfAnalystOpinions ?? "?"} analysts)`]].filter(([, v]) => v);
+  const peers = data.stocks.filter((r) => r[0] !== s && (us ? data.us.sectorOf[r[0]] === data.us.sectorOf[s] && data.us.sectorOf[s] : b.industry && r[14] === b.industry)).sort((x, y) => (y[8] ?? 0) - (x[8] ?? 0)).slice(0, 8);
+  return `<h2>The company</h2><div class="card">${b.about ? `<p>${esc(b.about)}${b.about.length >= 700 ? "…" : ""}</p>` : ""}<p class="mute small">${[b.sector, b.industry, b.fullTimeEmployees && `${num(b.fullTimeEmployees, 0)} staff`].filter(Boolean).map(esc).join(" · ")} ${b.website ? "· " + link(b.website, "website") : ""}</p></div>
+    <div class="grid g4">${items.map(([k, v]) => stat(k, esc(v))).join("")}</div>
+    ${b.results?.length ? `<h2>Quarterly results</h2><div class="card">${table(["Quarter to", ...b.quarters.map(esc)], b.results.map(([label, v]) => `<tr><td>${esc(label)}</td>${v.map((x) => `<td>${x == null ? "" : label === "Profit per share" ? num(x) : money(x)}</td>`).join("")}</tr>`))}</div>` : ""}
+    ${peers.length ? `<h2>Others in the same ${us ? "sector" : "business"}</h2><div class="card">${table(["Stock", "Price", "Day", "Year"], peers.map((r) => `<tr><td class="sym">${symLink(r[0])}<br><small class="mute">${esc(r[1].slice(0, 28))}</small></td><td>${num(priceOf(r[0]))}</td><td class="${cls(r[3])}">${pct(r[3], 1)}</td><td class="${cls(r[6])}">${pct(r[6], 1)}</td></tr>`))}</div>` : ""}
+    <p class="hint">Company figures from Yahoo Finance, collected ${ago(f.at)}. Check the company's own filings before relying on one.</p>`;
+}
+const namedBlock = (s) => (mentions[s]?.length ? `<h2>Headlines and filings that name it</h2><div class="card scroll"><ul class="story">${mentions[s].map((m) => `<li><span class="mute when">${ago(m.at)}</span><span>${m.kind === "filing" ? "<b>Filing:</b> " : ""}${link(m.url, m.title)} <span class="mute small">${esc(m.source)}</span></span></li>`).join("")}</ul></div>` : "");
+
 /* ---------- pages ---------- */
 let screen = { text: "", sort: "day" };
 const SORTS = { day: ["Today's risers", 3, -1], fall: ["Today's fallers", 3, 1], month: ["1 month", 4, -1], half: ["6 months", 5, -1], year: ["1 year", 6, -1], high: ["Near 52 week high", 7, -1] };
@@ -317,9 +394,11 @@ function screenRows() {
   const [, col, dir] = SORTS[screen.sort] ?? SORTS.day;
   let list = data.stocks;
   if (t) list = list.filter((r) => tick(r[0]).includes(t) || r[1].toUpperCase().includes(t));
+  // the ranked lists stay with the shares the computer researches; search, the watchlist and warnings cover every listed share
+  else if (screen.sort !== "watch" && screen.sort !== "flag") list = list.filter((r) => !data.listedOnly.has(r[0]));
   if (screen.sort === "watch") list = list.filter((r) => acct.watch.includes(r[0]));
   if (screen.sort === "flag") list = list.filter((r) => flagsOf(r[0])[0]?.[0] === "high");
-  return [...list].sort((a, b) => ((a[col] ?? -1e9 * dir) - (b[col] ?? -1e9 * dir)) * dir).slice(0, 40);
+  return [...list].sort((a, b) => ((a[col] ?? 1e9 * dir) - (b[col] ?? 1e9 * dir)) * dir).slice(0, 40);
 }
 const screenTable = () => table(["Stock", "Price", "Day", "Month", "6 months", "Year", "From high", ""], screenRows().map((r) => `<tr><td class="sym">${symLink(r[0])}<br><small class="mute">${esc(r[1].slice(0, 28))}</small></td><td>${num(priceOf(r[0]))}</td>${[3, 4, 5, 6, 7].map((i) => `<td class="${cls(r[i])}">${pct(r[i], 1)}</td>`).join("")}<td>${buttons(r[0])}</td></tr>`), screen.sort === "watch" ? "Press Watch on a stock to add it here." : "No stock matches.");
 
@@ -390,9 +469,10 @@ function usStockPage(s) {
   const about = data.impacts.flatMap((i) => [...i.up.map((e) => ({ i, e, up: true })), ...i.down.map((e) => ({ i, e, up: false }))]).filter((x) => x.e.symbol === s);
   return `<div class="card"><div class="row between"><div><h3>${esc(tick(s))}</h3><div class="mute">${esc(r[1])}${data.us.sectorOf[s] ? ` · ${esc(data.us.sectorOf[s])}` : ""}</div></div><div class="big">$${num(priceOf(s))} <span class="${cls(dayMove(s))}">${pct(dayMove(s))}</span></div></div>${buttons(s)}</div>
     <div class="grid g4">${[["1 month", r[4]], ["6 months", r[5]], ["1 year", r[6]], ["From 52 week high", r[7]]].map(([k, v]) => stat(k, `<span class="${cls(v)}">${pct(v, 1)}</span>`)).join("")}</div>
-    <h2>Price, 6 months</h2><div class="card">${live[s] ? chart("s:" + s, live[s]) : '<p class="mute">Loading the chart…</p>'}</div>
+    ${priceBlock(s)}
     ${l >= 0 ? `<div class="note-box">Number ${l + 1} of ${data.leaders.ranked} on the momentum ranking.</div>` : ""}
     <h2>News that could move it</h2><div class="card">${about.length ? `<ul class="story">${about.map((x) => `<li><span class="${x.up ? "pos" : "neg"} when">${x.up ? "&#9650; up" : "&#9660; down"}</span><span><a href="#news/${x.i.id}">${esc(x.i.title)}</a><br><span class="mute">${esc(x.e.why)}</span></span></li>`).join("")}</ul>` : '<p class="mute">Nothing in the last day.</p>'}</div>
+    ${companyBlock(s)}
     ${secBlock(s)}
     <h2>Past headlines</h2><div class="card">${pastNews[s] ? archiveList(pastNews[s]) : '<p class="mute">Searching…</p>'}</div>`;
 }
@@ -427,13 +507,14 @@ function stockPage(s) {
   const r = row(s), l = data.leaders.rows.findIndex((x) => x.symbol === s);
   const about = data.impacts.flatMap((i) => [...i.up.map((e) => ({ i, e, up: true })), ...i.down.map((e) => ({ i, e, up: false }))]).filter((x) => x.e.symbol === s);
   const filings = data.filings.filter((f) => f.symbol === s);
-  const c = live[s];
   return `<div class="card"><div class="row between"><div><h3>${esc(s)}</h3><div class="mute">${esc(r[1])}</div></div><div class="big">${num(priceOf(s))} <span class="${cls(dayMove(s))}">${pct(dayMove(s))}</span></div></div>${buttons(s)}</div>
     <h2>Risk checks</h2><div class="card">${flagsOf(s).length ? `<ul class="risks">${riskList(s)}</ul>` : `<p class="mute">${data.intel ? "No surveillance, pledge, rating or serious filing flag found. That is not a guarantee it is safe." : "Risk data has not arrived yet."}</p>`}</div>
     ${data.intel?.funds.stocks[s] ? `<h2>Mutual funds</h2><div class="card">${((f) => `${f[0]} of ${data.intel.funds.funds} share funds tracked held it on ${esc(data.intel.funds.month)}${f[1] == null ? "" : `; shares held ${f[1] > 0 ? "up" : f[1] < 0 ? "down" : "unchanged"}${f[1] ? ` ${Math.abs(f[1])}%` : ""} from the month before`}${f[2] ? `, about <span class="${cls(f[2])}">Rs ${num(Math.abs(f[2]), 0)} crore ${f[2] > 0 ? "bought" : "sold"}</span>` : ""}.`)(data.intel.funds.stocks[s])}</div>` : ""}
     <div class="grid g4">${[["1 month", r[4]], ["6 months", r[5]], ["1 year", r[6]], ["From 52 week high", r[7]]].map(([k, v]) => stat(k, `<span class="${cls(v)}">${pct(v, 1)}</span>`)).join("")}</div>
-    <h2>Price, 6 months</h2><div class="card">${c ? chart("s:" + s, c) : '<p class="mute">Loading the chart…</p>'}</div>
+    ${priceBlock(s)}
     ${l >= 0 ? `<div class="note-box">Number ${l + 1} of ${data.leaders.ranked} on the momentum ranking the stock picker buys from.</div>` : ""}
+    ${companyBlock(s)}
+    ${namedBlock(s)}
     <h2>News that could move it</h2><div class="card">${about.length ? `<ul class="story">${about.map((x) => `<li><span class="${x.up ? "pos" : "neg"} when">${x.up ? "&#9650; up" : "&#9660; down"}</span><span><a href="#news/${x.i.id}">${esc(x.i.title)}</a><br><span class="mute">${esc(x.e.why)}</span></span></li>`).join("")}</ul>` : '<p class="mute">Nothing in the last day.</p>'}</div>
     <h2>Company records</h2><div class="card">${records(s)}${heldBy(s)}</div>
     <h2>Past headlines</h2><div class="card">${pastNews[s] ? archiveList(pastNews[s]) : '<p class="mute">Searching…</p>'}</div>
@@ -444,16 +525,10 @@ function loadPast(s) {
   pastNews[s] = null;
   archive(shortName(s), 25).then((rows) => { pastNews[s] = rows; render(); }, () => { delete pastNews[s]; });
 }
-function loadChart(s) {
-  if (live[s] || !data.by.has(s)) return;
-  live[s] = null;
-  Promise.all([rpc("paper_chart", { s }), rpc("paper_quote", { s }).catch(() => null)]).then(([c, q]) => { live[s] = c; if (q) acct.quotes[s] = q; render(); }, () => { delete live[s]; });
-}
-
 const PAGES = {
   home: ["Home", () => {
     const b = book(), o = data.overview, m = o.market;
-    const movers = (dir) => [...data.stocks].filter((r) => r[3] != null).sort((x, y) => (y[3] - x[3]) * dir).slice(0, 5).map((r) => `<tr><td class="sym">${symLink(r[0])}</td><td>${num(r[2])}</td><td class="${cls(r[3])}">${pct(r[3], 1)}</td><td><button type="button" class="buy" data-buy="${esc(r[0])}">Buy</button></td></tr>`);
+    const movers = (dir) => [...data.stocks].filter((r) => r[3] != null && (r[12] == null || r[12] >= 5)).sort((x, y) => (y[3] - x[3]) * dir).slice(0, 5).map((r) => `<tr><td class="sym">${symLink(r[0])}</td><td>${num(r[2])}</td><td class="${cls(r[3])}">${pct(r[3], 1)}</td><td><button type="button" class="buy" data-buy="${esc(r[0])}">Buy</button></td></tr>`);
     const mine = new Set(b.holdings.map((h) => h.symbol));
     return `${[...mine].filter((s) => flagsOf(s)[0]?.[0] === "high").map((s) => `<div class="note-box bad"><b>${esc(s)}:</b> ${esc(flagsOf(s).map((f) => f[1]).join(". "))}</div>`).join("")}${data.filings.filter((f) => mine.has(f.symbol) && f.kind.startsWith("Warning")).map((f) => `<div class="note-box bad"><b>${esc(f.symbol)}: ${esc(f.kind)}.</b> ${esc(f.text)}</div>`).join("")}
       ${summary(b)}
@@ -483,7 +558,6 @@ const PAGES = {
     return `<div class="card form"><input id="past-search" placeholder="Search past headlines: a company, a country, a topic" value="${esc(pastText)}" autocomplete="off"></div>
       <div class="card scroll" id="past-rows"${pastRows ? "" : " hidden"}>${pastRows ? archiveList(pastRows) : ""}</div>
       <p class="hint">Press a story to see which shares it could lift or hurt, and why. ${recordLine()}</p>
-      ${data.latest ? `<h2>Latest headlines</h2><div class="card scroll"><ul class="story">${data.latest.map((n) => `<li><span class="mute when">${ago(n.published_utc)}</span><span>${link(n.url, n.title)} <span class="mute small">${esc(n.source)}</span></span></li>`).join("")}</ul></div><h2>Could move shares</h2>` : ""}
       <div class="grid g3">${data.impacts.map(newsCard).join("") || '<p class="mute">No story has been read yet.</p>'}</div>
       ${e.brief ? `<h2>Briefing</h2><div class="grid g2">${e.brief.items.map((i) => `<div class="card"><b>${esc(i.event)}</b><p>${esc(i.happened)}</p><p><b>Could mean:</b> ${esc(i.effect)}</p><p><span class="pos">May help:</span> ${esc(i.helped)}<br><span class="neg">May hurt:</span> ${esc(i.hurt)}</p><p><b>Experts:</b> ${esc(i.experts)}</p>${i.sources.map((s) => `<p class="src">${link(s.link, s.title)}</p>`).join("")}</div>`).join("")}</div>` : ""}
       <h2>Company filings</h2><div class="card scroll"><ul class="story">${data.filings.map((f) => `<li><span class="mute when">${ago(f.at)}</span><span><b>${data.by.has(f.symbol) ? symLink(f.symbol) : esc(f.symbol)}</b> ${esc(f.kind)}: ${link(f.link, f.text)}</span></li>`).join("")}</ul></div>
@@ -581,7 +655,7 @@ function render(force) {
     return;
   }
   const s = page === "stock" ? decodeURIComponent(id) : "";
-  if (s && ours(s)) { loadChart(s); loadPast(s); if (isUS()) loadSec(s); }
+  if (s && ours(s)) { loadDetail(s); loadPast(s); if (isUS()) loadSec(s); }
   if (!isUS() && (s || page === "funds") || page === "data") needLibrary();
   $("#title").textContent = tick(s) || (page === "news" && id ? "Story" : PAGES[page][0]);
   $("#view").innerHTML = s ? stockPage(s) : page === "news" && id ? newsDetail(id) : PAGES[page][1](decodeURIComponent(id));
@@ -633,7 +707,7 @@ async function switchMarket(to) {
   localStorage.setItem("market", to);
   data = sets[to];
   Object.assign(ticket, { symbol: "", qty: "", trigger: "" });
-  Object.assign(screen, { text: "", sort: "day" });
+  Object.assign(screen, { text: "", sort: "day", sector: "" });
   pastText = ""; pastRows = null; toast = "";
   if (route().page === "stock" || route().id) location.hash = "#home";
   await loadAccount(false).catch((err) => { toast = err.message; });
@@ -642,13 +716,14 @@ async function switchMarket(to) {
 document.addEventListener("click", (e) => {
   if (e.target.dataset?.market) return void switchMarket(e.target.dataset.market);
   if (e.target.id === "toast") { toast = ""; e.target.hidden = true; return; }
-  const b = e.target.closest("button[data-buy], button[data-sell], button[data-cancel], button[data-star], button[data-sort], button[data-set]");
+  const b = e.target.closest("button[data-buy], button[data-sell], button[data-cancel], button[data-star], button[data-sort], button[data-set], button[data-span]");
   if (!b) return;
   const d = b.dataset;
   if (d.buy) openTicket(d.buy, "buy");
   else if (d.sell) openTicket(d.sell, "sell");
   else if (d.set) { ticket[d.set] = d.value; if (d.set === "by") ticket.qty = ""; render(true); }
   else if (d.sort) { screen.sort = d.sort; render(true); }
+  else if (d.span) { span = d.span; render(true); }
   else if (d.star) act("paper_star", { p_symbol: d.star, p_on: !acct.watch.includes(d.star) });
   else if (d.cancel && confirm("Cancel this order?")) act("paper_cancel", { p_id: Number(d.cancel) }, "Order cancelled.");
 });
@@ -683,6 +758,8 @@ document.addEventListener("input", (e) => {
   else ticket[field] = e.target.value;
   if (field === "kind") render(true);
   else if ($("#quote")) $("#quote").innerHTML = quoteHtml();
+});
+document.addEventListener("change", (e) => {
 });
 document.addEventListener("submit", (e) => {
   if (e.target.id === "login") return;
@@ -733,3 +810,15 @@ document.addEventListener("visibilitychange", () => {
   else refresh();
 });
 setInterval(() => { if (!document.hidden) refresh(); }, 20000);
+
+// opened from the dashboard on this computer: it already knows the login
+if (["localhost", "127.0.0.1"].includes(location.hostname) && location.pathname.startsWith("/web")) {
+  fetch("/api/weblogin").then((r) => (r.ok ? r.json() : null)).then((known) => {
+    if (!known) return;
+    login = known;
+    $("#login").hidden = true;
+    $("#signout").style.display = "none";
+    $("#message").textContent = "Opening...";
+    refresh();
+  }).catch(() => {});
+}

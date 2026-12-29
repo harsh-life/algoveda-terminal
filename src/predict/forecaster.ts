@@ -293,14 +293,14 @@ export class Forecaster {
     return { symbol: sym, asOf: date, close: 0, gapPct: p.gap, gapBand: 0, r1Pct: p.r1, r5Pct: p.r5, r5Band: 1.28 * p.sigW, probUp: normCdf(p.r5 / p.sigW), hitRate: null, entry: 0, stop: 0, target: 0, expProfitPct: p.r5, riskPct: 0, rewardRisk: 0 };
   }
 
-  private explain(sym: string, i: number, actual: number, kind: "gap" | "week"): string {
+  private explain(sym: string, i: number, actual: number, _kind: "gap" | "week"): string {
     const x = this.ind.get(sym)!;
     const spike = x.volSpike[i];
-    if (Math.abs(actual) > 8) return kind === "gap" ? "Large overnight gap, probably company news" : "Very large move, probably company news";
+    if (Math.abs(actual) > 8) return "Move over 8%";
     if (Math.abs(this.bench.r1[this.bench.idx.get(this.universe.get(sym)![i].t) ?? 0] ?? 0) > 1.5) return "Whole market moved sharply";
-    if (spike > 1.5) return "Heavy volume came in before the move";
+    if (spike > 1.5) return "Volume jumped before it";
     if (x.stretch[i] > 2) return "Stock was already stretched above its average";
-    return "No clear cause, treated as noise";
+    return "Nothing in price or volume beforehand";
   }
 
   /** Summary numbers for the dashboard and reports. */
