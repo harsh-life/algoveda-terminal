@@ -12,6 +12,7 @@ import { overview } from "../src/terminal/overview.ts";
 import { events } from "../src/terminal/events.ts";
 import { canSync, pushSnapshot } from "../src/sync/snapshot.ts";
 import { manualView, placeOrder, cancelOrder, resetManual } from "../src/terminal/manual.ts";
+import { cloudAction, cloudView, hasCloudAccount } from "../src/sync/account.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
@@ -173,16 +174,29 @@ function handle(req, res) {
     try { return send(200, JSON.stringify(liveNews())); } catch (e) { return send(200, JSON.stringify({ error: e.message })); }
   }
   if (url.pathname === "/api/overview") {
-    try { return send(200, JSON.stringify(overview())); } catch (e) { return send(200, JSON.stringify({ error: e.message })); }
+    // the account is the one the website trades, so what was bought on a phone shows here
+    (hasCloudAccount() ? cloudView().catch(() => null) : Promise.resolve(null))
+      .then((mine) => send(200, JSON.stringify({ ...overview(), mine })), (e) => send(200, JSON.stringify({ error: e.message })));
+    return;
   }
   if (url.pathname === "/api/paper" && req.method === "POST") {
     let body = "";
     req.on("data", (c) => (body = (body + c).slice(0, 2000)));
-    req.on("end", () => { try { send(200, JSON.stringify(paperAction(JSON.parse(body || "{}")))); sendSoon(); } catch (e) { send(200, JSON.stringify({ error: e.message })); } });
+    req.on("end", async () => {
+      try {
+        const b = JSON.parse(body || "{}");
+        // orders go to the website's account when there is one; starting and removing tests stays on this computer
+        const answer = hasCloudAccount() && ["order", "cancel", "reset"].includes(b.action) ? { note: await cloudAction(b) } : paperAction(b);
+        send(200, JSON.stringify(answer));
+        sendSoon();
+      } catch (e) { send(200, JSON.stringify({ error: e.message })); }
+    });
     return;
   }
   if (url.pathname === "/api/paper") {
-    try { return send(200, JSON.stringify({ manual: manualView(), profiles: profiles(), symbols: symbolList() })); } catch (e) { return send(200, JSON.stringify({ error: e.message })); }
+    Promise.resolve().then(async () => ({ manual: hasCloudAccount() ? await cloudView() : manualView(), shared: hasCloudAccount(), profiles: profiles(), symbols: symbolList() }))
+      .then((r) => send(200, JSON.stringify(r)), (e) => send(200, JSON.stringify({ error: e.message })));
+    return;
   }
   if (url.pathname === "/api/events") {
     try { return send(200, JSON.stringify(events())); } catch (e) { return send(200, JSON.stringify({ error: e.message })); }

@@ -431,6 +431,7 @@ function viewHome() {
   <div class="grid g4">
     ${m ? stat(I.results, "Nifty 50", m.close.toLocaleString("en-IN", { maximumFractionDigits: 0 }), `<span class="${cls(m.day)}">${pct(m.day)}</span> on ${esc(m.asOf)}`) : ""}
     ${m ? stat(down ? I.warn : I.today, "Market filter", `<span class="${down ? "neg" : "pos"}">${down ? "Cash" : "Invest"}</span>`, `Nifty is ${num(Math.abs(m.vsAvg), 1)}% ${down ? "below" : "above"} its 200 day average`) : ""}
+    ${HOME.mine ? stat(I.wallet, "Your account (same as your phone)", rupees(HOME.mine.equity), `<span class="${cls(HOME.mine.equity - HOME.mine.start)}">${pct((HOME.mine.equity / HOME.mine.start - 1) * 100)}</span>. <a href="#paper">${HOME.mine.holdings.length ? esc(HOME.mine.holdings.map((h) => `${h.qty} ${h.symbol}`).join(", ")) : "Nothing held"}</a>`) : ""}
     ${sessionStats}
     ${stat(I.data, "News mood, 24 hours", `<span class="${cls(HOME.mood.tone)}">${HOME.mood.tone > 0.05 ? "Positive" : HOME.mood.tone < -0.05 ? "Negative" : "Mixed"}</span>`, `${HOME.mood.count} headlines. Not a price signal`)}
     ${stat(I.calendar, "Last evening run", ev ? ago(ev.at) : "never", "Scheduled daily at 7 pm")}
@@ -461,13 +462,13 @@ function viewPaper() {
   const done = m.done.map((d) => `<tr><td>${esc(d.date)}</td><td class="sym">${esc(d.symbol)}</td><td>${esc(d.side)}</td><td>${d.qty}</td><td>${d.price == null ? esc(d.note ?? "") : num(d.price)}</td></tr>`).join("");
   const tests = (S?.paper ?? []).filter((p) => p.name !== "demo").map((p) => `<tr><td class="sym">${esc(p.name)}</td><td>${esc(p.strategy)}</td><td>${esc(p.startedOn)}</td><td>${inr(p.equity)}</td><td class="${cls(p.equity / p.start - 1)}">${pct((p.equity / p.start - 1) * 100)}</td><td><button type="button" data-remove="${esc(p.name)}">Remove</button></td></tr>`).join("");
   return `
-  ${ptNote ? `<div class="note-box bad">${esc(ptNote)}</div>` : ""}
+  ${ptNote ? `<div class="note-box">${esc(ptNote)}</div>` : ""}
   <h2>Your own trades</h2>
-  <p class="hint">Pretend money. An order fills at the opening price of the next trading day, with 0.15% cost on each side. It fills after that day's prices are downloaded.</p>
+  <p class="hint">${PT.shared ? "Pretend money. This is the same account as on the website: trades made on your phone show here. An order fills at the live price when the market is open, otherwise soon after it next opens." : "Pretend money. An order fills at the opening price of the next trading day, with 0.15% cost on each side. It fills after that day's prices are downloaded."}</p>
   <div class="grid g4">${stat(I.wallet, "Worth now", rupees(m.equity), `<span class="${cls(ret)}">${pct(ret)}</span> on ${rupees(m.start)}`)}${stat(I.cash, "Cash", rupees(m.cash), "Not invested")}</div>
   <div class="card" style="margin-top:10px"><form id="pt-order" class="row"><input name="symbol" list="pt-symbols" placeholder="Stock symbol" required autocomplete="off"><select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select><input name="qty" type="number" min="1" step="1" placeholder="Shares" required><button class="primary">Place order</button></form><datalist id="pt-symbols">${PT.symbols.map((s) => `<option value="${esc(s.symbol ?? s)}">`).join("")}</datalist></div>
   <div class="grid g2" style="margin-top:10px">
-    <div class="card"><b>Holding</b>${held ? `<table><tr><th>Stock</th><th>Shares</th><th>Paid</th><th>Last close</th><th>Value</th><th>Gain</th></tr>${held}</table>` : '<p class="mute">Nothing held.</p>'}</div>
+    <div class="card"><b>Holding</b>${held ? `<table><tr><th>Stock</th><th>Shares</th><th>Paid</th><th>Price</th><th>Value</th><th>Gain</th></tr>${held}</table>` : '<p class="mute">Nothing held.</p>'}</div>
     <div class="card"><b>Waiting</b>${open ? `<table><tr><th>Stock</th><th>Order</th><th>Shares</th><th>Last close</th><th>Placed</th><th></th></tr>${open}</table>` : '<p class="mute">No orders waiting.</p>'}</div>
   </div>
   ${done ? `<div class="card" style="margin-top:10px"><b>Past orders</b><table><tr><th>Filled</th><th>Stock</th><th>Order</th><th>Shares</th><th>Price</th></tr>${done}</table></div>` : ""}
@@ -484,7 +485,7 @@ async function loadPaper() {
 }
 async function paperPost(body) {
   const r = await (await fetch("/api/paper", { method: "POST", body: JSON.stringify(body) })).json();
-  ptNote = r.error ?? "";
+  ptNote = r.error ?? r.note ?? "";
   if (r.id) return watchJob(r.id);
   await load();
   await loadPaper();
@@ -502,6 +503,7 @@ document.addEventListener("click", (e) => {
   if (remove && confirm(`Remove the test "${remove.dataset.remove}"? Its file is kept in state/removed.`)) paperPost({ action: "remove", name: remove.dataset.remove });
 });
 window.addEventListener("hashchange", () => { if (location.hash === "#paper") loadPaper(); });
+setInterval(() => { if (location.hash === "#paper" && !document.activeElement?.closest("form")) loadPaper(); }, 20000);
 
 const VIEWS = {
   paper: ["Paper testing", "Try trades and strategies with pretend money", viewPaper, ["paper"]],
