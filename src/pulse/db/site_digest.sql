@@ -8,6 +8,10 @@ alter table digest_settings enable row level security;
 alter table digest_log enable row level security;
 revoke all on digest_settings, digest_log from anon, authenticated;
 
+-- earlier, longer US sections
+drop function if exists digest_us_quotes(text[], text[], boolean), digest_us_filings(int);
+drop table if exists us_members;
+
 create or replace function digest_get(url text) returns text language plpgsql security definer set search_path = public, extensions as $$
 declare r extensions.http_response;
 begin
@@ -96,61 +100,6 @@ begin
   return out;
 end $$;
 
--- ---- the United States ----
-create table if not exists us_members (cik int primary key, symbol text not null);
-alter table us_members enable row level security;
-revoke all on us_members from anon, authenticated;
-
--- one line for each symbol with its latest move; with `movers`, only the five that rose and fell most
-create or replace function digest_us_quotes(names text[], symbols text[], movers boolean) returns text language plpgsql security definer set search_path = public as $$
-declare out text; q paper_quotes; i int; got jsonb := '[]';
-begin
-  for i in 1 .. array_length(symbols, 1) loop
-    begin
-      q := paper_fetch('US:' || symbols[i], '2 hours');
-      if q.price is not null and q.prev > 0 then got := got || jsonb_build_object('name', names[i], 'symbol', symbols[i], 'price', q.price, 'move', round((q.price / q.prev - 1) * 100, 1)); end if;
-    exception when others then null;
-    end;
-  end loop;
-  select string_agg('<li>' || case when m > 0 then '🟢 ' when m < 0 then '🔴 ' else '⚪ ' end || '<b>' || digest_safe(x ->> 'name') || '</b> ' || case when m > 0 then '+' else '' end || m || '%</li>', '' order by m desc) into out
-  from (select x, (x ->> 'move')::numeric as m, row_number() over (order by (x ->> 'move')::numeric desc) as up, row_number() over (order by (x ->> 'move')::numeric) as down from jsonb_array_elements(got) x) t
-  where not movers or up <= 5 or down <= 5;
-  return out;
-end $$;
-
--- the newest company announcements (form 8-K), S&P 500 members and serious matters first
-create or replace function digest_us_filings(n int) returns text language plpgsql security definer set search_path = public, extensions as $$
-declare out text; who text; r extensions.http_response;
-begin
-  select sec_contact into who from us_settings where id = 1;
-  perform http_set_curlopt('CURLOPT_TIMEOUT_MS', '20000');
-  r := http(('GET', 'https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K&output=atom&count=100', array[http_header('User-Agent', 'algoveda ' || who)], null, null)::http_request);
-  if r.status <> 200 then raise exception 'The SEC answered %', r.status; end if;
-  with feed as (
-    select x.title, x.url, x.summary
-    from xmltable(xmlnamespaces('http://www.w3.org/2005/Atom' as a), '/a:feed/a:entry' passing xmlparse(document regexp_replace(r.content, '^\s*<\?xml[^>]*>', ''))
-      columns title text path 'a:title', url text path 'a:link/@href', summary text path 'a:summary') x
-  ), named as (
-    select regexp_replace(title, '^8-K(/A)? - (.*) \(([0-9]+)\) \([^)]*\)$', '\2') as company, substring(title from '\(([0-9]{10})\)')::bigint as cik, url,
-      array(select distinct m[1] from regexp_matches(summary, 'Item ([0-9]\.[0-9]{2})', 'g') m) as items
-    from feed
-  ), told as (
-    select *, concat_ws(', ',
-      case when '1.03' = any(items) then 'bankruptcy' end, case when '4.02' = any(items) then 'past accounts can no longer be relied on' end, case when '3.01' = any(items) then 'warned it may be delisted' end,
-      case when '4.01' = any(items) then 'auditor changed' end, case when '5.01' = any(items) then 'control of the company changed' end, case when '2.06' = any(items) then 'assets written down' end,
-      case when '2.02' = any(items) then 'results published' end, case when '2.01' = any(items) then 'purchase or sale completed' end, case when '1.01' = any(items) then 'major new agreement signed' end,
-      case when '1.02' = any(items) then 'major agreement ended' end, case when '2.05' = any(items) then 'restructuring costs' end, case when '2.03' = any(items) then 'new borrowing' end,
-      case when '5.02' = any(items) then 'directors or officers changed' end, case when '8.01' = any(items) or '7.01' = any(items) then 'other announcement' end) as what,
-      case when items && array['1.03','4.02','3.01','5.01'] then 3 when items && array['2.02','2.01','1.01','4.01','2.06'] then 2 else 1 end as weight
-    from named
-  ), best as (
-    select distinct on (company) t.*, m.symbol from told t left join us_members m on m.cik = t.cik where what <> '' order by company, weight desc
-  )
-  select string_agg('<li style="margin-bottom:6px"><b>' || digest_safe(company) || coalesce(' (' || symbol || ')', '') || '</b> ' || digest_link(url, what) || '</li>', '' order by (symbol is null), weight desc) into out
-  from (select * from best order by (symbol is null), weight desc limit n) t;
-  return out;
-end $$;
-
 -- one plain sentence under every story, filing and deal, and one for the whole day; written by Gemini in a single request
 create or replace function digest_explain(body text) returns text language plpgsql security definer set search_path = public, extensions as $$
 declare k text; chunks text[] := string_to_array(body, '</li>'); items jsonb := '[]'; li text; r extensions.http_response; answer jsonb; lines jsonb := '{}';
@@ -214,11 +163,7 @@ begin
     (3, 'World and market news', 'select digest_news(''global_fin,central_bank,commodities,world'', 8)'),
     (4, 'Company filings, last 24 hours', 'select digest_filings(20)'),
     (5, 'Largest bulk and block deals', 'select digest_deals(20)'),
-    (6, 'US market last night', $q$select digest_us_quotes(array['S&P 500','Nasdaq 100','Dow Jones','Small companies','Technology','Finance','Health care','Consumer spending','Everyday goods','Energy','Industry','Materials','Utilities','Property','Communication'],
-        array['SPY','QQQ','DIA','IWM','XLK','XLF','XLV','XLY','XLP','XLE','XLI','XLB','XLU','XLRE','XLC'], false)$q$),
-    (7, 'US large companies that moved most', $q$with s as (select array['AAPL','MSFT','NVDA','GOOGL','AMZN','META','AVGO','TSLA','BRK.B','JPM','LLY','V','UNH','XOM','MA','COST','HD','PG','JNJ','WMT','NFLX','BAC','ABBV','CRM','ORCL','CVX','MRK','KO','AMD','PEP','ADBE','CSCO','MCD','DIS','INTC','QCOM','IBM','GS','CAT','BA'] as a) select digest_us_quotes(a, a, true) from s$q$),
-    (8, 'US news', 'select digest_news(''us_markets,tech'', 10)'),
-    (9, 'US company announcements', 'select digest_us_filings(15)')) v(i, title, ask) order by i
+    (6, 'United States: the 5 that matter most', 'select digest_news(''us_markets,tech'', 5)')) v(i, title, ask) order by i
   loop
     begin
       execute part.ask into items;
