@@ -63,7 +63,8 @@ const rpc = (fn, args = {}) => api(`rpc/${fn}`, args);
 
 async function loadSnapshot() {
   const head = await api("site_snapshot?select=id,updated_at&order=id");
-  const stamp = head.map((r) => r.updated_at).join(" ");
+  // the database's own news moves every 15 minutes
+  const stamp = head.map((r) => r.updated_at).join(" ") + " " + Math.floor(Date.now() / 900000);
   if (data && stamp === version) return false;
   const rows = await api("site_snapshot?select=*&id=in.(1,2,4)&order=id");
   const row = rows.find((r) => r.id === 1), cloud = rows.find((r) => r.id === 2);
@@ -95,6 +96,20 @@ async function loadSnapshot() {
         overview: { market: u.market, mood: { tone: 0, count: u.news?.length ?? 0 }, sessions: [], scorecard: null },
       };
     } catch { /* sent with an older password */ }
+  }
+  // newer headlines, filings and readings the database collected while the computer was off
+  const feed = await rpc("live_feed").catch(() => null);
+  if (feed) {
+    const listed = (i) => ({ ...i, up: i.up.filter((e) => next.by.has(e.symbol)), down: i.down.filter((e) => next.by.has(e.symbol)) });
+    const all = new Map([...feed.impacts.map(listed).filter((i) => i.up.length || i.down.length), ...next.impacts].map((i) => [i.id, i]));
+    next.impacts = [...all.values()].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 60);
+    next.latest = feed.news;
+    if (Date.parse(feed.at) > Date.parse(row.updated_at) && feed.filings.length) {
+      const plainName = (n) => n.replace(/\s+(Limited|Ltd\.?)$/i, "").toUpperCase();
+      const bySymbol = new Map(next.stocks.map((r) => [plainName(r[1]), r[0]]));
+      next.filings = feed.filings.map((f) => ({ at: f.at, symbol: bySymbol.get(plainName(f.company)) ?? f.company, kind: "Filing", text: f.text, link: f.link })).slice(0, 60);
+    }
+    newsAt = feed.at;
   }
   data = sets[mkt] ?? next;
   if (!sets[mkt]) mkt = "in";
@@ -468,6 +483,7 @@ const PAGES = {
     return `<div class="card form"><input id="past-search" placeholder="Search past headlines: a company, a country, a topic" value="${esc(pastText)}" autocomplete="off"></div>
       <div class="card scroll" id="past-rows"${pastRows ? "" : " hidden"}>${pastRows ? archiveList(pastRows) : ""}</div>
       <p class="hint">Press a story to see which shares it could lift or hurt, and why. ${recordLine()}</p>
+      ${data.latest ? `<h2>Latest headlines</h2><div class="card scroll"><ul class="story">${data.latest.map((n) => `<li><span class="mute when">${ago(n.published_utc)}</span><span>${link(n.url, n.title)} <span class="mute small">${esc(n.source)}</span></span></li>`).join("")}</ul></div><h2>Could move shares</h2>` : ""}
       <div class="grid g3">${data.impacts.map(newsCard).join("") || '<p class="mute">No story has been read yet.</p>'}</div>
       ${e.brief ? `<h2>Briefing</h2><div class="grid g2">${e.brief.items.map((i) => `<div class="card"><b>${esc(i.event)}</b><p>${esc(i.happened)}</p><p><b>Could mean:</b> ${esc(i.effect)}</p><p><span class="pos">May help:</span> ${esc(i.helped)}<br><span class="neg">May hurt:</span> ${esc(i.hurt)}</p><p><b>Experts:</b> ${esc(i.experts)}</p>${i.sources.map((s) => `<p class="src">${link(s.link, s.title)}</p>`).join("")}</div>`).join("")}</div>` : ""}
       <h2>Company filings</h2><div class="card scroll"><ul class="story">${data.filings.map((f) => `<li><span class="mute when">${ago(f.at)}</span><span><b>${data.by.has(f.symbol) ? symLink(f.symbol) : esc(f.symbol)}</b> ${esc(f.kind)}: ${link(f.link, f.text)}</span></li>`).join("")}</ul></div>

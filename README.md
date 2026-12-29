@@ -312,7 +312,7 @@ Run `src/pulse/db/site_trading.sql` once in the database. Orders (market, limit,
 
 ### News while the computer is off
 
-`.github/workflows/site-news.yml` refreshes the site's news, briefing and filings about every 10 minutes from GitHub. Add these under the repository's Settings, Secrets and variables, Actions, using the values in your `.env`: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SITE_USERNAME`, `SITE_PASSWORD` and, for the briefing, `GEMINI_API_KEY`. Portfolios and prices update only from your computer. NSE may refuse GitHub's servers, and GitHub pauses scheduled runs in a public repository after 60 days without a commit.
+The database refreshes the site's news and filings by itself while your computer is off (see "News with the PC off" below). Portfolios and research update only from your computer.
 
 ## Pass or fail test, and the current lead
 
@@ -345,3 +345,7 @@ The database sends one mail a day at 6:00 IST: your practice shares, 20 news sto
 The website has an India / US switch. US mode has its own dollar practice account, S&P 500 shares and popular ETFs, news with the shares it could move, indices and sectors, a momentum test (flattered by using today's members, and labelled so), and on each company page its figures, filings and insider trades from the SEC. The dashboard's "US market" link opens the same pages locally.
 
 Set up: run `src/pulse/db/site_trading.sql` and `src/pulse/db/site_us.sql`, add `SEC_CONTACT=your-email` to `.env` (the SEC requires it), then `npm run us`. `npm run schedule` adds the daily US update.
+
+### News with the PC off
+
+`src/pulse/db/site_live.sql` makes the database itself collect headlines and exchange filings every 15 minutes and read new headlines with Gemini twice an hour. It replaces the earlier GitHub Actions job, so no repository secrets are needed.

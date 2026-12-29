@@ -53,6 +53,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const { error } = await db.from("us_settings").upsert({ id: 1, sec_contact: process.env.SEC_CONTACT });
     if (error) console.log(`SEC contact not stored: ${error.message}`);
   }
+  // which companies are in the S&P 500, so that the 6 AM email puts their announcements first
+  if (fs.existsSync("state/us.json")) {
+    const { ciks } = JSON.parse(fs.readFileSync("state/us.json", "utf8")) as { ciks: Record<string, number> };
+    const members = [...new Map(Object.entries(ciks).map(([symbol, cik]) => [cik, { cik, symbol: symbol.replace("US:", "") }])).values()];
+    const { error } = await db.from("us_members").upsert(members);
+    if (error) console.log(`members not stored: ${error.message}`);
+  }
   await pushUs(db);
   console.log("US data sent");
   process.exit(0);
