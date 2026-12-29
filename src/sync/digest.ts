@@ -17,7 +17,7 @@ if (process.argv[2] === "preview") {
 } else {
   const { RESEND_API_KEY: key, DIGEST_TO: to } = process.env;
   if (!key || !to) fail("add RESEND_API_KEY and DIGEST_TO to .env (see README), then run this again");
-  const saved = await db.from("digest_settings").upsert({ id: 1, api_key: key, send_to: to, sender: process.env.DIGEST_FROM || "Algoveda <onboarding@resend.dev>" });
+  const saved = await db.from("digest_settings").upsert({ id: 1, api_key: key, send_to: to, gemini_key: process.env.GEMINI_API_KEY ?? null, sender: process.env.DIGEST_FROM || "Algoveda <onboarding@resend.dev>" });
   if (saved.error) fail(saved.error.message);
   const { data, error } = await db.rpc("digest_run", { force: true });
   console.log(error ? error.message : data);

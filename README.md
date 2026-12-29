@@ -334,7 +334,7 @@ Every Saturday (`scripts/weekly_picks.cmd`, set up by `npm run schedule`) `quant
 
 ### 6 AM email (works with the PC off)
 
-The database sends one mail a day at 6:00 IST: your practice shares, 20 news stories, 20 exchange filings and the 20 largest bulk and block deals of the last trading day.
+The database sends one mail a day at 6:00 IST: your practice shares, 20 news stories, 20 exchange filings and the 20 largest bulk and block deals of the last trading day. With `GEMINI_API_KEY` in `.env`, each item gets one plain sentence saying what happened and why it could matter, and the mail opens with one line on the day.
 
 1. Run `src/pulse/db/site_digest.sql` once.
 2. Make a free key at resend.com, signing up with the address that should receive the mail (without your own domain Resend only delivers to that address).
