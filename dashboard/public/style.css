@@ -167,6 +167,9 @@ body:not(.term) th{padding:8px 12px}
 #live-held .card{max-height:330px;overflow:auto;margin-bottom:8px}
 #live-held th{position:sticky;top:-16px}
 
+.packed{columns:2 460px;column-gap:16px}
+.packed>.card{break-inside:avoid;margin-bottom:16px}
+
 /* dark, when the device asks for it */
 :root{color-scheme:light}
 @media (prefers-color-scheme:dark){

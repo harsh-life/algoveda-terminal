@@ -2,9 +2,11 @@
 // The website gets the same shape from the database function in src/pulse/db/site_map.sql.
 
 export interface IndexLine { key: string; name: string; last: number; pct: number; t: number[]; c: number[] }
-export interface MarketMap { at: string; indices: IndexLine[]; stocks: Record<string, [number, number]> }
+export interface MarketMap { at: string; indices: IndexLine[]; sectors: IndexLine[]; world: IndexLine[]; stocks: Record<string, [number, number]> }
 
-export const INDICES: [string, string][] = [["^NSEI", "Nifty 50"], ["^BSESN", "Sensex"], ["^NSEBANK", "Bank Nifty"], ["^INDIAVIX", "India VIX"]];
+export const INDICES: [string, string][] = [["^NSEI", "Nifty 50"], ["^BSESN", "Sensex"], ["^NSEBANK", "Bank Nifty"], ["NIFTY_MIDCAP_100.NS", "Midcap 100"], ["^CNXSC", "Smallcap 100"], ["^INDIAVIX", "India VIX"]];
+export const SECTORS: [string, string][] = [["^CNXIT", "IT"], ["^CNXAUTO", "Auto"], ["^CNXPHARMA", "Pharma"], ["^CNXMETAL", "Metals"], ["^CNXFMCG", "FMCG"], ["^CNXENERGY", "Energy"], ["^CNXREALTY", "Realty"], ["^CNXPSUBANK", "PSU banks"]];
+export const WORLD: [string, string][] = [["INR=X", "Dollar in rupees"], ["BZ=F", "Brent oil"], ["GC=F", "Gold, US"], ["ES=F", "S&P 500 future"], ["NQ=F", "Nasdaq future"], ["^TNX", "US 10 year yield"], ["^GDAXI", "Germany DAX"], ["^N225", "Japan Nikkei"], ["^HSI", "Hong Kong"]];
 
 export interface Spark { timestamp?: number[]; close?: (number | null)[]; fulldayPrice?: number; fulldayChangePercent?: number }
 type Fetch = (symbols: string[], interval: string) => Promise<Record<string, Spark>>;
@@ -30,11 +32,15 @@ let cache: { at: number; body: MarketMap } | null = null;
 export async function marketMap(shares: string[], get: Fetch = yahoo, now = Date.now()): Promise<MarketMap> {
   if (cache && now - cache.at < 60_000) return cache.body;
   const chunks = Array.from({ length: Math.ceil(shares.length / 20) }, (_, i) => shares.slice(i * 20, i * 20 + 20));
-  const [index, ...parts] = await Promise.all([
-    get(INDICES.map((x) => x[0]), "5m").catch(() => ({}) as Record<string, Spark>),
+  const none = () => ({}) as Record<string, Spark>;
+  const [index, other, ...parts] = await Promise.all([
+    get(INDICES.map((x) => x[0]), "5m").catch(none),
+    // sectors and the world together: twenty names is the most one request takes
+    get([...SECTORS, ...WORLD].map((x) => x[0]), "15m").catch(none),
     ...chunks.map((c) => get(c.map((s) => `${s}.NS`), "15m").catch(() => ({}) as Record<string, Spark>)),
   ]);
-  const indices = INDICES.flatMap(([key, name]) => { const l = line(index[key]); return l ? [{ key, name, ...l }] : []; });
+  const named = (list: [string, string][], from: Record<string, Spark>) => list.flatMap(([key, name]) => { const l = line(from[key]); return l ? [{ key, name, ...l }] : []; });
+  const indices = named(INDICES, index), sectors = named(SECTORS, other), world = named(WORLD, other);
   const got = Object.assign({}, ...parts) as Record<string, Spark>;
   const stocks = Object.fromEntries(shares.flatMap((s) => { const l = line(got[`${s}.NS`]); return l ? [[s, [l.last, l.pct] as [number, number]]] : []; }));
   if (!indices.length && !Object.keys(stocks).length) {
@@ -42,7 +48,7 @@ export async function marketMap(shares: string[], get: Fetch = yahoo, now = Date
     throw new Error("Live prices are not answering just now.");
   }
   const newest = Math.max(0, ...indices.flatMap((i) => i.t.slice(-1)));
-  const body = { at: new Date(newest ? newest * 1000 : now).toISOString(), indices, stocks };
+  const body = { at: new Date(newest ? newest * 1000 : now).toISOString(), indices, sectors, world, stocks };
   cache = { at: now, body };
   return body;
 }

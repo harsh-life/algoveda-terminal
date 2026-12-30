@@ -16,9 +16,10 @@ test("the live panel asks in twenties, keeps what answered and reuses it for a m
   };
   const shares = Array.from({ length: 45 }, (_, i) => `S${i}`);
   const first = await marketMap(shares, get, 1_000_000);
-  assert.deepEqual(asked, [4, 20, 20, 5]);
+  assert.deepEqual(asked, [6, 17, 20, 20, 5]);
   assert.equal(Object.keys(first.stocks).length, 44);
-  assert.equal(first.indices.length, 4);
+  assert.equal(first.indices.length, 6);
+  assert.equal(first.sectors.length + first.world.length, 17);
   assert.equal(await marketMap(shares, get, 1_030_000), first);
-  assert.equal(asked.length, 4);
+  assert.equal(asked.length, 5);
 });

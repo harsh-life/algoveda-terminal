@@ -545,7 +545,7 @@ function viewHome() {
   </div>
   <h2>Practice portfolios</h2>
   <p class="hint">Pretend money. Prices are the latest daily close, not live.</p>
-  <div class="grid g2">${HOME.sessions.map(session).join("") || '<div class="card empty">No practice portfolio yet.</div>'}</div>
+  <div class="packed">${HOME.sessions.map(session).join("") || '<div class="card empty">No practice portfolio yet.</div>'}</div>
   <h2>How well can it predict?</h2>
   <p class="hint">What testing showed, as of ${esc(HOME.scorecard?.asOf ?? "n/a")}. History results are not a promise, and many ideas were tried on the same years, so expect less.</p>
   <div class="card tscroll"><table class="score"><tr><th>Idea</th><th class="wrap">What happened</th><th>Verdict</th></tr>${score}</table></div>`;
