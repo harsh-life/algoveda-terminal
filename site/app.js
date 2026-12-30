@@ -30,6 +30,37 @@ let acct = { account: null, orders: [], quotes: {}, history: [], watch: [], call
 const charts = {};
 const WRONG = "Wrong username or password.";
 
+/* ---------- the sign-in screen ---------- */
+const gated = () => document.body.classList.contains("gate");
+/** What the sign-in is doing, or why it stopped. */
+function progress(text, bad = false) {
+  if (!gated()) return;
+  const box = $("#message"), working = !bad && text !== "";
+  box.textContent = text;
+  box.className = `status${bad ? " bad" : working ? " busy" : ""}`;
+  for (const id of ["#username", "#password", "#go", "#reveal"]) $(id).disabled = working;
+}
+/** A request that gives up: one that hangs would leave the screen on "signing in" for good. */
+async function ask(url, options, seconds) {
+  try {
+    return await fetch(url, { ...options, signal: AbortSignal.timeout(seconds * 1000) });
+  } catch (e) {
+    throw new Error(e.name === "TimeoutError" ? "The server took too long to answer. Try again." : "Could not reach the server. Check the internet connection.");
+  }
+}
+function dayClock() {
+  if (!gated()) return;
+  const t = new Date(Date.now() + 19800000), mins = t.getUTCHours() * 60 + t.getUTCMinutes();
+  $("#clock").textContent = t.toISOString().slice(11, 16);
+  $("#clockday").textContent = `${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][t.getUTCDay()]} in Mumbai`;
+  // 390 minutes from 9:00 to 15:30, one unit each
+  const x = Math.min(390, Math.max(0, mins - 540));
+  $("#nowmark").setAttribute("x1", x);
+  $("#nowmark").setAttribute("x2", x);
+}
+dayClock();
+setInterval(dayClock, 20000);
+
 /* ---------- database ---------- */
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 async function unlock(row, secret = dataKey) {
@@ -41,7 +72,8 @@ async function unlock(row, secret = dataKey) {
 
 async function signIn() {
   const { url, key } = window.ALGOVEDA;
-  const res = await fetch(`${url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: key, "Content-Type": "application/json" }, body: JSON.stringify({ email: `${login.user}@algoveda.example.com`, password: login.password }) });
+  progress("Checking your login");
+  const res = await ask(`${url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: key, "Content-Type": "application/json" }, body: JSON.stringify({ email: `${login.user}@algoveda.example.com`, password: login.password }) }, 20);
   if (res.status === 429) throw new Error("Too many tries. Wait a minute.");
   if (res.status === 400 || res.status === 401) throw new Error(WRONG);
   if (!res.ok) throw new Error(`Sign in answered ${res.status}.`);
@@ -49,6 +81,7 @@ async function signIn() {
   token = answer.access_token;
   // an added account carries the data's key, sealed with its own login (src/sync/add_login.ts)
   const own = `${login.user}\n${login.password}`, sealed = answer.user?.app_metadata?.key;
+  progress("Unlocking your data. This takes a few seconds");
   try { dataKey = sealed ? await unlock(sealed, own) : own; } catch { throw new Error(WRONG); }
 }
 
@@ -56,7 +89,7 @@ async function signIn() {
 async function api(path, body) {
   const { url, key } = window.ALGOVEDA;
   if (!token) await signIn();
-  const send = () => fetch(`${url}/rest/v1/${path}`, { method: body ? "POST" : "GET", cache: "no-store", headers: { apikey: key, Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const send = () => ask(`${url}/rest/v1/${path}`, { method: body ? "POST" : "GET", cache: "no-store", headers: { apikey: key, Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }, 60);
   let res = await send();
   if (res.status === 401) { await signIn(); res = await send(); }
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `The database answered ${res.status}.`);
@@ -72,6 +105,7 @@ async function loadSnapshot() {
   // the database's own news moves every 15 minutes
   const stamp = head.map((r) => r.updated_at).join(" ") + " " + Math.floor(Date.now() / 900000);
   if (data && stamp === version) return false;
+  progress("Fetching the research");
   const rows = await api("site_snapshot?select=*&id=in.(1,2,4)&order=id");
   const row = rows.find((r) => r.id === 1), cloud = rows.find((r) => r.id === 2);
   if (!row) throw new Error("Nothing has been sent yet. Start the dashboard on your computer once.");
@@ -752,6 +786,7 @@ const fundList = () => table(["Fund", "Kind", "Since"], fundHits.map((h) => `<tr
 function render(force) {
   if (!data) return;
   const { page, id } = route();
+  document.body.classList.remove("gate");
   $("#login").hidden = true;
   $("#signout").hidden = false;
   $("#subtitle").textContent = isUS() ? `US market, prices to ${data.us.asOf}, research ${ago(data.us.at)}` : `Research from your computer ${ago(sentAt)}${newsAt ? `, news ${ago(newsAt)}` : ""}`;
@@ -790,13 +825,15 @@ async function refresh() {
     const first = !data;
     if (first || turns % 3 === 0) await loadSnapshot();
     // while the market is open the prices of what is held are asked for every time, not once a minute
-    await loadAccount(!first && (turns % 3 === 0 || marketOpen()));
+    progress("Loading your account");
+    // the research is worth showing even when the account cannot be read just now
+    await loadAccount(!first && (turns % 3 === 0 || marketOpen())).catch((e) => { if (!first) throw e; toast = `Your account could not be read: ${e.message}`; });
     turns++;
     render();
     if (first) { enter(); rpc("paper_refresh").then(() => loadAccount(false)).then(() => render(), () => {}); }
   } catch (e) {
-    if (data) $("#subtitle").textContent = `Could not refresh: ${e.message}`;
-    else { $("#message").textContent = e.message; login = null; token = ""; }
+    if (!gated()) $("#subtitle").textContent = `Could not refresh: ${e.message}`;
+    else { data = null; version = ""; login = null; token = ""; $("#login").hidden = false; progress(e.message, true); $("#password").focus(); }
   }
   busy = false;
 }
@@ -944,11 +981,20 @@ async function copyBot(name, amount) {
 const signOut = () => location.reload();
 $("#login").addEventListener("submit", (e) => {
   e.preventDefault();
-  login = { user: $("#username").value.trim().toLowerCase(), password: $("#password").value };
+  const user = $("#username").value.trim().toLowerCase(), password = $("#password").value;
+  if (!user || !password) { progress("Enter the username and the password.", true); $(user ? "#password" : "#username").focus(); return; }
+  login = { user, password };
   $("#password").value = "";
-  $("#message").textContent = "Opening...";
+  progress("Checking your login");
   refresh();
 });
+$("#reveal").addEventListener("click", () => {
+  const box = $("#password"), show = box.type === "password";
+  box.type = show ? "text" : "password";
+  $("#reveal").textContent = show ? "Hide" : "Show";
+  $("#reveal").setAttribute("aria-pressed", String(show));
+});
+for (const kind of ["keydown", "keyup"]) $("#password").addEventListener(kind, (e) => { $("#caps").hidden = !e.getModifierState?.("CapsLock"); });
 $("#signout").addEventListener("click", signOut);
 window.addEventListener("hashchange", () => { toast = ""; document.activeElement?.blur(); render(); enter(); window.scrollTo(0, 0); });
 // a phone left in a pocket should not stay signed in
@@ -966,9 +1012,8 @@ if (["localhost", "127.0.0.1"].includes(location.hostname) && location.pathname.
   fetch("/api/weblogin").then((r) => (r.ok ? r.json() : null)).then((known) => {
     if (!known) return;
     login = known;
-    $("#login").hidden = true;
     $("#signout").style.display = "none";
-    $("#message").textContent = "Opening...";
+    progress("Signing in with this computer's login");
     refresh();
   }).catch(() => {});
 }

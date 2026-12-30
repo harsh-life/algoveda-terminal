@@ -3,13 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1b2230">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#e9ebee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0d13" media="(prefers-color-scheme: dark)">
 <meta name="robots" content="noindex">
 <title>Algoveda</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="gate">
+<div id="cover">
+  <p class="mark">Algoveda</p>
+  <div>
+    <h1>NSE research,<br>practised before it is paid for.</h1>
+    <ul>
+      <li>Prices, filings and delivery from the exchange's own files</li>
+      <li>Every list we publish is scored against what happened</li>
+      <li>Practice money only. Nothing here places a real order</li>
+    </ul>
+  </div>
+  <div class="day">
+    <p><b id="clock">--:--</b> <span id="clockday">Mumbai</span></p>
+    <svg viewBox="0 0 390 34" role="img" aria-label="The trading day: pre-open 9:00, open 9:15, close 15:30">
+      <rect class="pre" x="0" y="8" width="15" height="6"/><rect class="live" x="15" y="8" width="375" height="6"/>
+      <line id="nowmark" x1="0" x2="0" y1="2" y2="20"/>
+      <text x="0" y="31">9:00</text><text x="375" y="31" text-anchor="end">15:30</text><text x="195" y="31" text-anchor="middle">regular session</text>
+    </svg>
+  </div>
+</div>
 <aside class="rail">
   <div class="brand"><span>Algoveda</span></div>
   <nav id="nav"></nav>
@@ -20,12 +41,16 @@
     <div><h1 id="title">Algoveda</h1><p class="sub" id="subtitle">Practice trading and research</p></div>
     <div class="actions"><span id="localjobs" hidden></span><div id="market" class="seg market" hidden></div><button id="signout" type="button" hidden>Sign out</button></div>
   </header>
-  <form id="login" class="card">
-    <b>Sign in</b>
-    <input id="username" placeholder="Username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
-    <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
-    <button class="primary">Sign in</button>
-    <p class="hint" id="message"></p>
+  <form id="login" novalidate>
+    <h2>Sign in</h2>
+    <label for="username">Username</label>
+    <input id="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    <label for="password">Password</label>
+    <div class="pw"><input id="password" type="password" autocomplete="current-password" required><button id="reveal" type="button" aria-pressed="false">Show</button></div>
+    <p class="caps" id="caps" hidden>Caps Lock is on.</p>
+    <button class="primary" id="go">Sign in</button>
+    <p class="status" id="message" role="status" aria-live="polite"></p>
+    <p class="fine">You are signed out when you close or reload the page.</p>
   </form>
   <div id="toast" class="toast" role="status" hidden></div>
   <section id="view"></section>

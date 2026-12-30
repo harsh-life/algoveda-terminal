@@ -167,7 +167,7 @@ function heatmap(daily) {
     const v = m.get(`${y}-${String(mo + 1).padStart(2, "0")}`);
     if (v === undefined) return '<td class="hm empty"></td>';
     const r = (v - 1) * 100, a = Math.min(1, Math.abs(r) / big) * 0.85 + 0.1;
-    return `<td class="hm" style="background:${r >= 0 ? `rgba(11,122,59,${a})` : `rgba(192,39,45,${a})`};color:${a > 0.55 ? "#fff" : "#15191f"}" data-tip="<b>${names[mo]} ${y}</b><div>${pct(r, 1)} for the month</div>">${r.toFixed(0)}</td>`;
+    return `<td class="hm" style="background:${r >= 0 ? `rgba(11,122,59,${a})` : `rgba(192,39,45,${a})`};color:${a > 0.7 ? "#fff" : "#15191f"}" data-tip="<b>${names[mo]} ${y}</b><div>${pct(r, 1)} for the month</div>">${r.toFixed(0)}</td>`;
   };
   return `<table class="heat"><tr><th></th>${names.map((n) => `<th>${n}</th>`).join("")}<th>Year</th></tr>${years.map((y) => {
     let tot = 1; for (let i = 0; i < 12; i++) { const v = m.get(`${y}-${String(i + 1).padStart(2, "0")}`); if (v) tot *= v; }
@@ -512,6 +512,8 @@ window.addEventListener("hashchange", () => { if (location.hash === "#leaders") 
 
 /* ---------- overview ---------- */
 let HOME = null;
+/** One figure in the market line: not a card of its own. */
+const fact = (label, value, note) => `<div><span>${esc(label)}</span><b>${value}</b><em>${note}</em></div>`;
 const rupees = (v) => (v == null ? "n/a" : (v < 0 ? "-" : "") + "Rs " + Math.abs(Math.round(v)).toLocaleString("en-IN"));
 function viewHome() {
   if (!HOME) return '<div class="card empty">Loading...</div>';
@@ -530,13 +532,15 @@ function viewHome() {
   return `
   ${HOME.warnings.map((w) => `<div class="note-box bad"><b>${esc(w.symbol)}, in a practice portfolio: ${esc(w.kind)}.</b> ${esc(w.text)}</div>`).join("")}
   ${ev?.failed?.length ? `<div class="note-box bad">The last evening run had failed steps: ${esc(ev.failed.join(", "))}.</div>` : ""}
-  <div class="grid g4">
-    ${m ? stat(I.results, "Nifty 50", m.close.toLocaleString("en-IN", { maximumFractionDigits: 0 }), `<span class="${cls(m.day)}">${pct(m.day)}</span> on ${esc(m.asOf)}`) : ""}
-    ${m ? stat(down ? I.warn : I.today, "Market filter", `<span class="${down ? "neg" : "pos"}">${down ? "Cash" : "Invest"}</span>`, `Nifty is ${num(Math.abs(m.vsAvg), 1)}% ${down ? "below" : "above"} its 200 day average`) : ""}
-    ${HOME.mine ? stat(I.wallet, "Your account (same as your phone)", rupees(HOME.mine.equity), `<span class="${cls(HOME.mine.equity - HOME.mine.start)}">${pct((HOME.mine.equity / HOME.mine.start - 1) * 100)}</span>. <a href="#paper">${HOME.mine.holdings.length ? esc(HOME.mine.holdings.map((h) => `${h.qty} ${h.symbol}`).join(", ")) : "Nothing held"}</a>`) : ""}
+  <div class="strip">
+    ${m ? fact("Nifty 50", m.close.toLocaleString("en-IN", { maximumFractionDigits: 0 }), `<span class="${cls(m.day)}">${pct(m.day)}</span> on ${esc(m.asOf)}`) : ""}
+    ${m ? fact("Market filter", `<span class="${down ? "neg" : "pos"}">${down ? "Cash" : "Invest"}</span>`, `${num(Math.abs(m.vsAvg), 1)}% ${down ? "below" : "above"} the 200 day average`) : ""}
+    ${fact("News mood, 24 hours", `<span class="${cls(HOME.mood.tone)}">${HOME.mood.tone > 0.05 ? "Positive" : HOME.mood.tone < -0.05 ? "Negative" : "Mixed"}</span>`, `${HOME.mood.count} headlines. Not a price signal`)}
+    ${fact("Last evening run", ev ? ago(ev.at) : "never", "Scheduled daily at 7 pm")}
+  </div>
+  <div class="grid money">
+    ${HOME.mine ? stat(I.wallet, "Your account", rupees(HOME.mine.equity), `<span class="${cls(HOME.mine.equity - HOME.mine.start)}">${pct((HOME.mine.equity / HOME.mine.start - 1) * 100)}</span> on ${rupees(HOME.mine.start)}. Same account as your phone.<br><a href="#paper">${HOME.mine.holdings.length ? `See your ${HOME.mine.holdings.length} holdings` : "Nothing held yet"}</a>`) : ""}
     ${sessionStats}
-    ${stat(I.data, "News mood, 24 hours", `<span class="${cls(HOME.mood.tone)}">${HOME.mood.tone > 0.05 ? "Positive" : HOME.mood.tone < -0.05 ? "Negative" : "Mixed"}</span>`, `${HOME.mood.count} headlines. Not a price signal`)}
-    ${stat(I.calendar, "Last evening run", ev ? ago(ev.at) : "never", "Scheduled daily at 7 pm")}
   </div>
   <h2>Practice portfolios</h2>
   <p class="hint">Pretend money. Prices are the latest daily close, not live.</p>
