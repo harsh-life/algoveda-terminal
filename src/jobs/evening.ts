@@ -73,6 +73,10 @@ try {
 const rated = await run(["-u", "-W", "ignore", "-m", "quant.morning", "refresh"], 30, process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
 const written = /crash risk written for [^:]+/.exec(rated.out)?.[0];
 steps.push({ name: "Risk ratings", ok: rated.code === 0 && !!written, detail: written ?? lastLine(rated.out) });
+const opening = await run(["-u", "-W", "ignore", "-m", "quant.opening"], 15, process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
+steps.push({ name: "Opening list", ok: opening.code === 0, detail: lastLine(opening.out) });
+const card = await run(["-u", "-W", "ignore", "-m", "quant.scorecard"], 10, process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
+steps.push({ name: "Scorecard", ok: card.code === 0, detail: /scorecard: .*/.exec(card.out)?.[0] ?? lastLine(card.out) });
 // each test has its own file, so four run side by side
 const sessions = fs.readdirSync("state").flatMap((f) => /^paper_(?!demo)(.+)\.json$/.exec(f)?.[1] ?? []);
 for (let i = 0; i < sessions.length; i += 4) {

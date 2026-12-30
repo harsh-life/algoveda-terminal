@@ -1,7 +1,10 @@
-"""Which stocks are likely to jump tomorrow, and does trading them pay?
+"""Which stocks are likelier to jump than to drop tomorrow, and does trading them pay?
 
 python -m quant.movers            walk-forward test by year, then today's list (signals/movers.json)
 python -m quant.movers --today    only refresh the list, keeping the stored test results
+The list is ranked by the chance of closing 4% or more up MINUS the chance of closing 4% or more down. Ranking by
+the chance of touching +5% picked the jumpiest shares, which fall as often as they rise (none of 20 closed 5% up on
+30 December 2026 and 16 fell).
 Needs ALGOVEDA_DATA pointing at daily prices. Entry is the next open. When one daily bar touches both the
 target and the stop, the STOP is assumed to have come first, because daily data cannot say which did.
 """
@@ -22,6 +25,7 @@ from .features import build_panel, feature_columns
 warnings.filterwarnings("ignore")
 COST = 0.30  # same day round trip, per cent: charges about 0.1 plus slippage both ways
 JUMP = 5.0
+MOVE = 4.0  # a close this far up or down counts as a big move
 PICKS = 5
 SPLIT = pd.Timestamp("2024-01-01")
 
@@ -30,7 +34,7 @@ def next_day(prices) -> pd.DataFrame:
     parts = []
     for sym, p in prices.items():
         o = p["o"].shift(-1)
-        parts.append(pd.DataFrame({"symbol": sym, "up": (p["h"].shift(-1) / o - 1) * 100, "down": (p["l"].shift(-1) / o - 1) * 100,
+        parts.append(pd.DataFrame({"symbol": sym, "cc": (p["c"].shift(-1) / p["c"] - 1) * 100, "up": (p["h"].shift(-1) / o - 1) * 100, "down": (p["l"].shift(-1) / o - 1) * 100,
                                    "close": (p["c"].shift(-1) / o - 1) * 100}, index=p.index))
     return pd.concat(parts).reset_index().set_index(["t", "symbol"])
 
@@ -45,20 +49,30 @@ def model() -> LGBMClassifier:
     return LGBMClassifier(n_estimators=300, learning_rate=0.03, num_leaves=31, min_child_samples=500, subsample=0.7, subsample_freq=1, colsample_bytree=0.7, reg_lambda=10.0, verbose=-1)
 
 
-def walk_forward(panel, cols, y, day, days, known, jump, ok) -> dict:
+def rank(panel, cols, y, train, test) -> pd.DataFrame:
+    """Chance of a big rise and of a big fall for the rows in `test`, from the rows in `train`."""
+    usable = train & (y["cc"].abs() < 25).values  # bigger moves are splits and bonus issues, not price moves
+    out = {}
+    for name, hit in (("rise", y["cc"] >= MOVE), ("fall", y["cc"] <= -MOVE)):
+        out[name] = model().fit(panel.loc[usable, cols], hit.values[usable]).predict_proba(panel.loc[test, cols])[:, 1]
+    p = pd.DataFrame(out, index=panel.index[test])
+    p["p"] = p["rise"] - p["fall"]
+    return p
+
+
+def walk_forward(panel, cols, y, day, days, known, ok) -> dict:
     """Each year is scored by a model that saw only earlier years."""
     scored = []
     for year in range(2021, days[-1].year + 1):
         past = days[days < pd.Timestamp(year, 1, 1)][:-2]
         train = day.isin(past[::2]) & known
         test = (day.year == year) & ok & known
-        m = model().fit(panel.loc[train, cols], jump[train])
-        scored.append(y.loc[test].assign(p=m.predict_proba(panel.loc[test, cols])[:, 1]))
+        scored.append(y.loc[test].assign(p=rank(panel, cols, y, train, test)["p"].values))
         print(f"  {year} scored", flush=True)
     s = pd.concat(scored)
     s["random"] = np.random.default_rng(0).random(len(s))
 
-    report = {"asOfCost": COST, "periods": {}}
+    report = {"asOfCost": COST, "method": "rise-minus-fall", "periods": {}}
     for label, rows in (("2021-2023", s[s.index.get_level_values("t") < SPLIT]), ("2024 on", s[s.index.get_level_values("t") >= SPLIT])):
         top = rows.sort_values("p", ascending=False).groupby(level="t").head(PICKS)
         anyday = rows.sort_values("random").groupby(level="t").head(PICKS)
@@ -67,6 +81,8 @@ def walk_forward(panel, cols, y, day, days, known, jump, ok) -> dict:
             print(f"  +{level}%   model picks {100 * (top.up >= level).mean():5.1f}%   random stocks {100 * (anyday.up >= level).mean():5.1f}%")
         print(f"  also fell 3% or more: model picks {100 * (top.down <= -3).mean():.1f}%, random {100 * (anyday.down <= -3).mean():.1f}%")
         print(f"  {'sell at':8s} {'stop':>6s} {'wins':>6s} {'per trade before cost':>22s} {'after cost':>11s}")
+        moved = {name: {"up": float(100 * (r.cc >= MOVE).mean()), "down": float(100 * (r.cc <= -MOVE).mean()), "nextDay": float(r.cc[r.cc.abs() < 25].mean())} for name, r in (("picks", top), ("random", anyday))}
+        print(f"  closed {MOVE:.0f}%+ up {moved['picks']['up']:.1f}%, down {moved['picks']['down']:.1f}% (random {moved['random']['up']:.1f}% and {moved['random']['down']:.1f}%), next day {moved['picks']['nextDay']:+.2f}%")
         rules = []
         for target in (1, 2, 3, 5):
             for stop in (None, 1, 2, 3):
@@ -74,7 +90,7 @@ def walk_forward(panel, cols, y, day, days, known, jump, ok) -> dict:
                 rules.append({"target": target, "stop": stop, "win": float(100 * (r - COST > 0).mean()), "gross": float(r.mean()), "net": float(r.mean() - COST)})
                 print(f"  +{target}%     {'none' if stop is None else f'-{stop}%':>6s} {rules[-1]['win']:5.0f}% {rules[-1]['gross']:21.3f}% {rules[-1]['net']:10.3f}%")
         report["periods"][label] = {"hit": {str(v): float(100 * (top.up >= v).mean()) for v in (1, 2, 3, 5)}, "hitRandom": {str(v): float(100 * (anyday.up >= v).mean()) for v in (1, 2, 3, 5)},
-                                    "fall3": float(100 * (top.down <= -3).mean()), "rules": rules}
+                                    "fall3": float(100 * (top.down <= -3).mean()), "rules": rules, "moved": moved}
     return report
 
 
@@ -87,22 +103,26 @@ def main():
     y = next_day({k: v for k, v in prices.items() if k != BENCH}).reindex(panel.index)
     day = panel.index.get_level_values("t")
     days = day.unique().sort_values()
-    known, jump = y["up"].notna().values, (y["up"] >= JUMP).values
+    known = y["up"].notna().values
     ok = panel["trade_ok"].values > 0
 
     out = Path("signals/movers.json")
     stored = json.loads(out.read_text()) if "--today" in sys.argv and out.exists() else None
-    report = stored or walk_forward(panel, cols, y, day, days, known, jump, ok)
+    # --today never re-tests: that takes far longer than the evening job allows. Past odds stay empty until a full run
+    if "--today" in sys.argv:
+        report = stored if stored and stored.get("method") == "rise-minus-fall" else {"asOfCost": COST, "method": "rise-minus-fall", "periods": {}}
+    else:
+        report = walk_forward(panel, cols, y, day, days, known, ok)
 
     # today's list, from a model fitted on everything with a known result
-    final = model().fit(panel.loc[day.isin(days[:-1:2]) & known, cols], jump[day.isin(days[:-1:2]) & known])
-    last = panel.loc[(day == days[-1]) & ok]
-    p = pd.Series(final.predict_proba(last[cols])[:, 1], index=last.index.get_level_values("symbol")).nlargest(20)
+    last = rank(panel, cols, y, day.isin(days[:-1:2]) & known, (day == days[-1]) & ok)
+    # 60, so that 20 are left after the page drops shares that are also on a falling or avoid list
+    best = last.droplevel("t").nlargest(60, "p")
     report["asOf"] = str(days[-1].date())
-    report["picks"] = [{"symbol": sym, "chance": round(float(100 * v), 1), "close": round(float(prices[sym]["c"].iloc[-1]), 2)} for sym, v in p.items()]
+    report["picks"] = [{"symbol": sym, "rise": round(float(100 * r.rise), 1), "fall": round(float(100 * r.fall), 1), "close": round(float(prices[sym]["c"].iloc[-1]), 2)} for sym, r in best.iterrows()]
     Path("signals").mkdir(exist_ok=True)
     out.write_text(json.dumps(report, indent=1))
-    print(f"\nMost likely to reach +{JUMP:.0f}% after {report['asOf']}: " + ", ".join(f"{x['symbol']} {x['chance']}%" for x in report["picks"][:8]))
+    print(f"\nRise list after {report['asOf']} (chance of {MOVE:.0f}% up / down): " + ", ".join(f"{x['symbol']} {x['rise']}/{x['fall']}" for x in report["picks"][:8]))
 
 
 if __name__ == "__main__":

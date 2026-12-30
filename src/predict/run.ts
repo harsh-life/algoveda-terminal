@@ -188,16 +188,19 @@ export function writePredictOutputs(res: ReturnType<typeof predictBacktest>, o: 
   fs.writeFileSync(path.resolve("state/forecast_eval.json"), JSON.stringify(evalOut));
   // the reasons for the big misses, from filings, headlines, deals and dividends rather than price alone
   spawnSync(process.platform === "win32" ? "python" : "python3", ["-u", "-m", "quant.why_misses"], { stdio: "inherit", env: { ...process.env, PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" } });
-  fs.writeFileSync(path.resolve("signals/rls_gap.csv"), res.dump.join("\n"));
   fs.writeFileSync(path.resolve("state/forecaster.json"), JSON.stringify(res.forecaster.save()));
   const costOf = (sym: string) => { const b = res.universe.get(sym)!; return tripCost(b, b.length - 1, o); };
   const withCost = (l: typeof res.lastList) => l.map((x) => ({ ...x, costPct: costOf(x.symbol), netPct: x.gapPct - costOf(x.symbol) }));
   const top = withCost(res.lastList).sort((a, b) => b.netPct - a.netPct).slice(0, 15);
   const topDay = [...res.lastList].sort((a, b) => b.r1Pct - a.r1Pct).slice(0, 15);
   const asOf = res.calendar[res.calendar.length - 1];
+  // past figures train the second model that picks the opening list; the latest day's go in forecast_all.json
+  fs.writeFileSync(path.resolve("signals/rls_gap.csv"), res.dump.join("\n"));
+  fs.writeFileSync(path.resolve("signals/forecast_all.json"), JSON.stringify({ asOf, list: withCost(res.lastList) }));
   const exp5 = top.slice(0, 5).reduce((a, x) => a + x.netPct, 0) / Math.max(1, Math.min(5, top.length));
   const call = exp5 >= GATE_PCT ? "trade" : "cash";
   fs.writeFileSync(path.resolve("signals/forecast_today.json"), JSON.stringify({ asOf, byGap: top, byDay: topDay, exp5, call, gatePct: GATE_PCT, expectedMarketGap: res.lastList.length ? res.lastList.reduce((a, x) => a + x.gapPct, 0) / res.lastList.length : 0 }));
+  spawnSync(process.platform === "win32" ? "python" : "python3", ["-u", "-W", "ignore", "-m", "quant.opening"], { stdio: "inherit", env: { ...process.env, PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" } });
   return evalOut;
 }
 

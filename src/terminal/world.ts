@@ -21,28 +21,52 @@ const FARM_BELTS: [string, number, number][] = [
 
 interface Movers {
   asOf: string;
-  picks: { symbol: string; chance: number; close: number }[];
-  periods: Record<string, { hit: Record<string, number>; hitRandom: Record<string, number>; fall3: number; rules: { target: number; stop: number | null; win: number; net: number }[] }>;
+  method?: string;
+  picks: { symbol: string; rise: number; fall: number; close: number }[];
+  periods: Record<string, { hit: Record<string, number>; hitRandom: Record<string, number>; fall3: number; rules: { target: number; stop: number | null; win: number; net: number }[]; moved: Record<"picks" | "random", { up: number; down: number; nextDay: number }> }>;
+}
+
+interface Card {
+  rows: { list: string; on: string; n: number; openedUp: number; closedUp: number; down4: number; avgDay: number; market: { avgDay: number } }[];
+  summary: { list: string; days: number; openedUp: number; closedUp: number; down4: number; avgDay: number; marketDay: number }[];
 }
 
 export const WORLD_FNS: Fn[] = [
   {
-    code: "JUMP", aliases: ["MOVERS"], usage: "JUMP", help: "Stocks most likely to jump 5% tomorrow, and what trading them has paid",
+    code: "JUMP", aliases: ["MOVERS"], usage: "JUMP", help: "Stocks likelier to jump than to drop tomorrow, and what trading them has paid",
     run: async () => {
       const m = readJson<Movers>("signals/movers.json");
-      if (!m) return { title: "Likely big movers", source: "model", blocks: [text("No list yet. Run: python -m quant.movers")] };
-      const [label, past] = Object.entries(m.periods).at(-1)!;
-      const hit = past.hit["5"];
+      if (m?.method !== "rise-minus-fall") return { title: "Rise list", source: "model", blocks: [text("No list yet. Run: python -m quant.movers")] };
+      const latest = Object.entries(m.periods).at(-1);
+      // a share this page calls a rise candidate must not be one another page warns against
+      const crash = readJson<{ third?: string[]; avoid?: string[]; next?: unknown[] }>("state/crash.json");
+      const warned = new Set([...(crash?.third ?? []), ...(crash?.avoid ?? [])]);
+      const list = m.picks.filter((p) => !warned.has(p.symbol)).slice(0, 20);
       // the plain sell at a target with no stop can be measured exactly from daily prices
-      const rules = past.rules.filter((r) => r.stop === null).map((r) => ({ rule: `Buy at the open, sell at +${r.target}% or at the close`, win: r.win, net: r.net }));
-      return { title: "Likely big movers", asOf: m.asOf, source: `model trained on NSE daily prices; odds below are from ${label}`, blocks: [
-        { type: "stats", items: [
-          { label: "Reached +5% the next day", value: `${f(hit, 0)} in 100`, note: `random stocks: ${f(past.hitRandom["5"], 0)} in 100` },
-          { label: "Fell 3% or more the same day", value: `${f(past.fall3, 0)} in 100`, tone: -1 },
-        ] },
-        text("Every exit rule tested LOST money after costs. These are very jumpy shares: use this to watch them, not as a buy list."),
-        table([col("symbol", "Stock", "sym"), col("chance", "Model chance of +5%, %"), col("close", "Last close")], m.picks),
-        table([col("rule", "Rule", "text"), col("win", "Trades that won, %"), col("net", "Average per trade after 0.3% cost, %", "pct")], rules, `What these picks paid, ${label}`),
+      const [label, past] = latest ?? ["", null];
+      const rules = (past?.rules ?? []).filter((r) => r.stop === null).map((r) => ({ rule: `Buy at the open, sell at +${r.target}% or at the close`, win: r.win, net: r.net }));
+      return { title: "Rise list", asOf: m.asOf, source: `model trained on NSE daily prices${label ? `; odds below are from ${label}` : "; past odds are not measured yet"}`, blocks: [
+        ...(past ? [{ type: "stats" as const, items: [
+          { label: "Closed 4% or more up next day", value: `${f(past.moved.picks.up, 0)} in 100`, note: `random stocks: ${f(past.moved.random.up, 0)} in 100` },
+          { label: "Closed 4% or more down", value: `${f(past.moved.picks.down, 0)} in 100`, note: `random stocks: ${f(past.moved.random.down, 0)} in 100`, tone: -1 },
+        ] }] : []),
+        text(`Ranked by the chance of a big rise minus the chance of a big fall. Shares in the riskiest third or tagged avoid are left out (${m.picks.length - m.picks.filter((p) => !warned.has(p.symbol)).length} of the top ${m.picks.length}); the past odds above were measured without that step. Buying at the open and selling the same day has LOST money after costs: this is a watch list, not a buy list.`),
+        table([col("symbol", "Stock", "sym"), col("rise", "Chance of 4% up, %"), col("fall", "Chance of 4% down, %"), col("close", "Last close")], list),
+        ...(past ? [table([col("rule", "Rule", "text"), col("win", "Trades that won, %"), col("net", "Average per trade after 0.3% cost, %", "pct")], rules, `What these picks paid, ${label}`)] : []),
+      ] };
+    },
+  },
+  {
+    code: "SCORE", usage: "SCORE", help: "What each list said and what then happened",
+    run: async () => {
+      const s = readJson<Card>("signals/scorecard.json");
+      if (!s?.rows.length) return { title: "Scorecard", source: "our own lists", blocks: [text("Nothing scored yet. It is filled by the evening job.")] };
+      const cols = [col("list", "List", "text"), col("openedUp", "Opened higher, %"), col("closedUp", "Closed up, %"), col("down4", "Fell 4%+, %"), col("avgDay", "Average day, %", "pct"), col("marketDay", "Market average, %", "pct")];
+      const rows = [...s.rows].reverse().map((r) => ({ ...r, marketDay: r.market.avgDay }));
+      return { title: "Scorecard", asOf: rows[0].on, source: "our own lists, scored against NSE's daily file", blocks: [
+        table([...cols, col("days", "Days scored", "int")], s.summary, "Average of the last 20 scored days"),
+        table([col("on", "Day", "text"), ...cols, col("n", "Shares", "int")], rows.slice(0, 60), "Day by day"),
+        text("For the lists of shares expected to fall, a low closed-up figure is the good result. A few days prove nothing either way; compare over twenty or more."),
       ] };
     },
   },
