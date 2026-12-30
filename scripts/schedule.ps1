@@ -28,7 +28,7 @@ function Add-Task($name, $script, $trigger, $about, $hours = 1) {
   Write-Output "Scheduled '$name'. Next run: $((Get-ScheduledTaskInfo -TaskName $name).NextRunTime)"
 }
 
-Add-Task "Algoveda evening job" "src\jobs\evening.ts" (New-ScheduledTaskTrigger -Daily -At $At) "Algoveda: fresh prices, headlines, forecasts, practice portfolios. Log in $root\logs" 2
+Add-Task "Algoveda evening job" "src\jobs\evening.ts" (New-ScheduledTaskTrigger -Daily -At $At) "Algoveda: fresh prices, headlines, forecasts, practice portfolios. Log in $root\logs" 4
 # these two need the Supabase keys
 $env_ = Join-Path $root ".env"
 if ((Test-Path $env_) -and (Select-String -Path $env_ -Pattern "^SUPABASE_SERVICE_ROLE_KEY=." -Quiet)) {
