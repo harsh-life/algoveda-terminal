@@ -1,7 +1,7 @@
 // One evening run at a time, whether the timer or the dashboard button started it: both write the same files.
 import fs from "node:fs";
 
-export type Holder = { pid: number; since: string };
+export type Holder = { pid: number; since: string; step?: number; total?: number; name?: string };
 
 /** Who holds the lock, or null when nobody does. A lock left behind by a run that died does not count. */
 export function holder(file: string): Holder | null {
@@ -14,6 +14,12 @@ export function holder(file: string): Holder | null {
   } catch {
     return null;
   }
+}
+
+/** How far the run has got, kept in the lock so the dashboard can show it however the run was started. */
+export function mark(file: string, step: number, total: number, name: string): void {
+  const h = holder(file);
+  if (h?.pid === process.pid) fs.writeFileSync(file, JSON.stringify({ ...h, step, total, name }));
 }
 
 /** True when the lock is now ours. */

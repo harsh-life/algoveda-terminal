@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { dataDir, bars, BENCH } from "../terminal/market.js";
-import { holder, take } from "./lock.js";
+import { holder, mark, take } from "./lock.js";
 
 process.chdir(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.."));
 fs.mkdirSync("logs", { recursive: true });
@@ -41,7 +41,10 @@ process.on("exit", () => fs.rmSync(LOCK, { force: true }));
 
 // the dashboard button reads these lines to say how far the run has got
 let reached = 0;
-const progress = (name: string) => note(`\nEvening step ${++reached}/16: ${name}\n`);
+const progress = (name: string) => {
+  mark(LOCK, ++reached, 16, name);
+  note(`\nEvening step ${reached}/16: ${name}\n`);
+};
 
 const lastLine = (s: string) => s.trim().split(/\r?\n/).at(-1)?.slice(0, 200) ?? "";
 

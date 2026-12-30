@@ -515,6 +515,13 @@ let HOME = null;
 /** One figure in the market line: not a card of its own. */
 const fact = (label, value, note) => `<div><span>${esc(label)}</span><b>${value}</b><em>${note}</em></div>`;
 const rupees = (v) => (v == null ? "n/a" : (v < 0 ? "-" : "") + "Rs " + Math.abs(Math.round(v)).toLocaleString("en-IN"));
+/** The evening run while it is going, started by the button or by the 7 pm timer. */
+function eveningBar(r) {
+  if (!r) return "";
+  const mins = Math.round((Date.now() - new Date(r.since)) / 60000);
+  const at = r.step ? `Step ${r.step} of ${r.total}: ${esc(r.name)}` : "Starting";
+  return `<div class="note-box"><b>Evening run going, ${mins} minutes so far.</b> ${at}. This page checks every 10 seconds.<progress max="${r.total || 16}" value="${r.step ? r.step - 1 : 0}" style="display:block;width:100%;margin-top:8px"></progress></div>`;
+}
 function viewHome() {
   if (!HOME) return '<div class="card empty">Loading...</div>';
   if (HOME.error) return empty(esc(HOME.error));
@@ -532,12 +539,13 @@ function viewHome() {
   return `
   ${HOME.warnings.map((w) => `<div class="note-box bad"><b>${esc(w.symbol)}, in a practice portfolio: ${esc(w.kind)}.</b> ${esc(w.text)}</div>`).join("")}
   ${ev?.failed?.length ? `<div class="note-box bad">The last evening run had failed steps: ${esc(ev.failed.join(", "))}.</div>` : ""}
+  ${eveningBar(HOME.running)}
   ${Market.html()}
   <div class="strip">
     ${m ? fact("Nifty 50", m.close.toLocaleString("en-IN", { maximumFractionDigits: 0 }), `<span class="${cls(m.day)}">${pct(m.day)}</span> on ${esc(m.asOf)}`) : ""}
     ${m ? fact("Market filter", `<span class="${down ? "neg" : "pos"}">${down ? "Cash" : "Invest"}</span>`, `${num(Math.abs(m.vsAvg), 1)}% ${down ? "below" : "above"} the 200 day average`) : ""}
     ${fact("News mood, 24 hours", `<span class="${cls(HOME.mood.tone)}">${HOME.mood.tone > 0.05 ? "Positive" : HOME.mood.tone < -0.05 ? "Negative" : "Mixed"}</span>`, `${HOME.mood.count} headlines. Not a price signal`)}
-    ${HOME.eveningSince ? fact("Evening run", "Running", `started ${ago(HOME.eveningSince)}`) : fact("Last evening run", ev ? ago(ev.at) : "never", "Scheduled daily at 7 pm")}
+    ${HOME.running ? fact("Evening run", "Running", `started ${ago(HOME.running.since)}`) : fact("Last evening run", ev ? ago(ev.at) : "never", "Scheduled daily at 7 pm")}
   </div>
   <div class="grid money">
     ${HOME.mine ? stat(I.wallet, "Your account", rupees(HOME.mine.equity), `<span class="${cls(HOME.mine.equity - HOME.mine.start)}">${pct((HOME.mine.equity / HOME.mine.start - 1) * 100)}</span> on ${rupees(HOME.mine.start)}. Same account as your phone.<br><a href="#paper">${HOME.mine.holdings.length ? `See your ${HOME.mine.holdings.length} holdings` : "Nothing held yet"}</a>`) : ""}
@@ -557,6 +565,7 @@ async function loadHome() {
 const isHome = () => !location.hash || location.hash === "#home";
 window.addEventListener("hashchange", () => { if (isHome()) loadHome(); });
 setInterval(() => { if (isHome()) loadHome(); }, 60000);
+setInterval(() => { if (isHome() && HOME?.running) loadHome(); }, 10000);
 
 /* ---------- paper testing ---------- */
 let PT = null, ptNote = "";
