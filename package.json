@@ -12,6 +12,7 @@
     "library": "tsx src/sync/library.ts",
     "sync": "tsx src/sync/snapshot.ts",
     "site-login": "tsx src/sync/setup_login.ts",
+    "site-add": "tsx src/sync/add_login.ts",
     "bot": "tsx src/cli.ts",
     "news": "tsx src/terminal/news.ts",
     "pulse": "tsx src/pulse/main.ts",

@@ -329,7 +329,7 @@ async function liveNow() {
   const quotes = await liveQuotes([...(daytrade?.orders ?? []), ...groups.flatMap((g) => [...g.holdings, ...g.waiting])].map((x) => x.symbol));
   const crash = read("state/crash.json");
   const fresh = crash && Date.now() - Date.parse(crash.asOf) < 6 * 86400_000;
-  return { ...(await marketNow()), groups, quotes, daytrade, weak: weakToday(), crash: fresh ? { third: crash.third, tenth: crash.tenth, next: crash.next ?? [] } : null };
+  return { ...(await marketNow()), groups, quotes, daytrade, weak: weakToday(), crash: fresh ? { third: crash.third, tenth: crash.tenth, next: crash.next ?? [], avoid: crash.avoid ?? [] } : null };
 }
 
 http.createServer((req, res) => {

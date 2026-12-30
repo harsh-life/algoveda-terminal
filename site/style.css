@@ -244,3 +244,15 @@ body.embed{flex-direction:column}
 body.embed .rail{position:static;width:100%;height:auto;flex-direction:row;padding:4px}
 body.embed .brand,body.embed .rail-foot{display:none}
 body.embed nav{flex-direction:row}
+
+/* the lessons */
+#learn{max-width:920px}
+#learn .lesson{margin-bottom:8px;font-size:14px;line-height:1.55}
+#learn summary{cursor:pointer;font-weight:600;padding:4px 0}
+#learn .lesson p{margin:8px 0}
+#learn code{font:12px var(--num);background:var(--bg);padding:1px 5px;border:1px solid var(--line);white-space:nowrap}
+#learn .levels{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+#learn input[type=search]{width:100%;max-width:420px;font-size:16px;padding:9px 11px;border:1px solid var(--line2);border-radius:2px}
+#learn .tick{display:flex;align-items:center;gap:8px;padding:8px 0 2px;cursor:pointer}
+#learn .tick input{width:18px;height:18px}
+#learn section{scroll-margin-top:12px}

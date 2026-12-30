@@ -25,15 +25,15 @@ const symLink = (s) => `<a href="#stock/${encodeURIComponent(s)}">${esc(tick(s))
 const riskList = (s) => flagsOf(s).map(([level, text]) => `<li class="${level}">&#9888; ${esc(text)}</li>`).join("");
 
 // kept only in this page's memory: closing or reloading the page signs you out
-let data = null, sets = {}, sentAt = null, newsAt = null, version = "", login = null, token = "", busy = false, toast = "";
+let data = null, sets = {}, sentAt = null, newsAt = null, version = "", login = null, token = "", dataKey = "", busy = false, toast = "";
 let acct = { account: null, orders: [], quotes: {}, history: [], watch: [], calls: [] };
 const charts = {};
 const WRONG = "Wrong username or password.";
 
 /* ---------- database ---------- */
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-async function unlock(row) {
-  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(`${login.user}\n${login.password}`), "PBKDF2", false, ["deriveKey"]);
+async function unlock(row, secret = dataKey) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), "PBKDF2", false, ["deriveKey"]);
   const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: bytes(row.salt), iterations: 600000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
   const zipped = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(row.iv) }, key, bytes(row.data));
   return new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
@@ -45,7 +45,11 @@ async function signIn() {
   if (res.status === 429) throw new Error("Too many tries. Wait a minute.");
   if (res.status === 400 || res.status === 401) throw new Error(WRONG);
   if (!res.ok) throw new Error(`Sign in answered ${res.status}.`);
-  token = (await res.json()).access_token;
+  const answer = await res.json();
+  token = answer.access_token;
+  // an added account carries the data's key, sealed with its own login (src/sync/add_login.ts)
+  const own = `${login.user}\n${login.password}`, sealed = answer.user?.app_metadata?.key;
+  try { dataKey = sealed ? await unlock(sealed, own) : own; } catch { throw new Error(WRONG); }
 }
 
 /** One request to the database, signing in again when the hour is up. */
@@ -569,6 +573,37 @@ function riskyPage() {
     <h2>Does the danger score work?</h2><div class="card">${outcomes("Danger score", r.bands.map((b, i) => [`${i * 20} to ${i * 20 + 20}`, b]))}</div>`;
 }
 
+/* ---------- the lessons ---------- */
+const doneLessons = () => { try { return JSON.parse(localStorage.getItem("algoveda.lessons")) ?? []; } catch { return []; } };
+const understood = (all) => `${doneLessons().filter((id) => all.some((l) => l.id === id)).length} of ${all.length} lessons understood`;
+function learnPage() {
+  const learn = (sets.in ?? data).learn;
+  if (!learn) return '<div class="card empty">Not sent yet. Start the dashboard on your computer once.</div>';
+  const all = learn.lessons, done = doneLessons();
+  const part = (label, v) => (v ? `<p><b>${label}</b> ${esc(v)}</p>` : "");
+  const card = (l) => `<details class="card lesson" data-id="${esc(l.id)}"><summary>${esc(l.title)}</summary><p>${esc(l.what)}</p>${part("How it works:", l.how)}${part("Example:", l.example)}${l.up ? `<p><span class="pill g">up</span> ${esc(l.up)}</p>` : ""}${l.down ? `<p><span class="pill r">down</span> ${esc(l.down)}</p>` : ""}${part("What we measured:", l.found)}${part("Common mistake:", l.mistake)}<p class="mute small">In the terminal on your computer: ${l.see.map((c) => `<code>${esc(c)}</code>`).join(" ")}</p><details><summary>Check yourself: ${esc(l.ask[0])}</summary><p>${esc(l.ask[1])}</p></details><label class="tick"><input type="checkbox" data-done ${done.includes(l.id) ? "checked" : ""}> I have understood this</label></details>`;
+  const levels = [...new Set(all.map((l) => l.level))];
+  return `<div id="learn"><p class="hint">Start at level 1 and go down the page. ${esc(learn.note)}</p>
+    <p><b id="progress">${understood(all)}</b></p>
+    <div class="levels">${levels.map((v, i) => `<button type="button" data-level="${i}">${esc(v)}</button>`).join("")}</div>
+    <input id="lesson-find" type="search" placeholder="Search: delivery, P/E, options..." autocomplete="off">
+    ${levels.map((v, i) => `<section id="level-${i}"><h2>Level ${esc(v)}</h2>${[...new Set(all.filter((l) => l.level === v).map((l) => l.group))].map((g) => `<div class="part"><p class="hint">${esc(g)}</p>${all.filter((l) => l.level === v && l.group === g).map(card).join("")}</div>`).join("")}</section>`).join("")}</div>`;
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-level]"); if (b) document.getElementById(`level-${b.dataset.level}`)?.scrollIntoView({ behavior: "smooth" }); });
+document.addEventListener("change", (e) => {
+  if (!e.target.matches("[data-done]")) return;
+  const id = e.target.closest("[data-id]").dataset.id;
+  const done = e.target.checked ? [...new Set([...doneLessons(), id])] : doneLessons().filter((x) => x !== id);
+  try { localStorage.setItem("algoveda.lessons", JSON.stringify(done)); } catch { /* not kept */ }
+  $("#progress").textContent = understood((sets.in ?? data).learn.lessons);
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "lesson-find") return;
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll("#learn .lesson").forEach((c) => (c.hidden = !!q && !c.textContent.toLowerCase().includes(q)));
+  document.querySelectorAll("#learn .part, #learn section").forEach((c) => (c.hidden = !c.querySelector(".lesson:not([hidden])")));
+});
+
 /* ---------- the live strip ---------- */
 let board = null;
 const india = () => new Date(Date.now() + 19800000);
@@ -690,6 +725,7 @@ const PAGES = {
     return `${Object.entries(groups).map(([app, title]) => `<h2>${title}</h2><div class="grid g3">${library.datasets.filter((d) => d.app === app).map((d) => `<a class="card news" href="#data/${encodeURIComponent(d.id)}"><b>${esc(d.title)}</b><div class="mute small">${d.total ? num(d.total, 0) + " rows" : ""} ${esc(d.covers).slice(0, 60)}</div></a>`).join("")}</div>`).join("")}
       ${library.cricket.length ? `<h2>Cricket leaders</h2><div class="grid g2">${library.cricket.map((c) => `<div class="card"><h3>${esc(c.name)}</h3>${table(["Batter", "Runs"], c.runs.map((r) => `<tr><td>${esc(r[0])}</td><td>${num(r[1], 0)}</td></tr>`))}${table(["Bowler", "Wickets"], c.wickets.map((r) => `<tr><td>${esc(r[0])}</td><td>${num(r[1], 0)}</td></tr>`))}</div>`).join("")}</div><p class="hint">From Cricsheet (ODC-BY 1.0).</p>` : ""}`;
   }],
+  learn: ["Learn", () => learnPage()],
   bots: ["Strategies", () => {
     if (isUS()) return usBots();
     const o = data.overview;
@@ -705,7 +741,7 @@ const PAGES = {
   }],
 };
 
-const TABS = ["home", "trade", "stocks", "risky", "news", "market", "funds", "data", "bots"];
+const TABS = ["home", "trade", "stocks", "learn", "risky", "news", "market", "funds", "data", "bots"];
 function route() {
   const [page, ...rest] = location.hash.slice(1).split("/");
   return { page: page === "stock" || TABS.includes(page) ? page : "home", id: rest.join("/") };
@@ -725,6 +761,8 @@ function render(force) {
   $("#nav").innerHTML = TABS.map((k) => `<a href="#${k}" class="${k === tab ? "on" : ""}">${PAGES[k][0]}</a>`).join("");
   $("#toast").textContent = toast;
   $("#toast").hidden = !toast;
+  // drawn once, so that an opened lesson stays open while the page refreshes
+  if (page === "learn" && $("#learn")) return;
   if (!force && document.activeElement?.matches?.("#view input, #view select")) {
     if ($("#quote")) $("#quote").innerHTML = quoteHtml();
     return;

@@ -17,6 +17,7 @@ import { intel } from "../sources/tigzig.js";
 import { pushUs } from "./us.js";
 import { stockTable } from "../terminal/stock_table.js";
 import { holidays } from "../terminal/live.js";
+import { HOW_TO_READ, LESSONS } from "../terminal/lessons.js";
 
 const database = () => createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
 
@@ -92,6 +93,8 @@ export async function pushSnapshot() {
     stocks: stockTable(),
     intel: await intel(),
     risky: riskyShares(),
+    // the Learn page: sent with the rest, so that our own findings are only readable after signing in
+    learn: { lessons: LESSONS, note: HOW_TO_READ },
     holidays: await holidays().catch(() => []),
   };
   const db = database();

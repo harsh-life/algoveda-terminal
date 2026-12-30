@@ -4,7 +4,8 @@
     python -m quant.crash study    which warning signs matter, and whether adding them helps (each year from earlier ones)
     python -m quant.crash check    how the lists written earlier turned out
 
-A second model rates a fall to -8% or worse on the very next day. Each list is kept in state/crash_record.csv.
+A second model rates a fall to -8% or worse on the very next day. A third rates which shares will trail the middle share
+over five days; its worst tenth is tagged "avoid for now". Each list is kept in state/crash_record.csv.
 
 The riskiest third are not newly bought by the momentum tests. It rates the danger; it cannot say which day.
 """
@@ -119,11 +120,19 @@ def write(u: pd.DataFrame) -> None:
     soon = u[((u["n_t"] - u["t"]).dt.days <= 5) & (u["n_low"] > -0.25)]
     soon = soon.assign(big=(soon["n_low"] <= -0.08).astype(float))
     nxt = pd.Series(train(soon, wide, "big").predict(last[wide]), index=last.index)
+    # which shares will trail the middle one over five days: only the worst tenth is used, as a warning (news_train.py)
+    ahead = np.expm1(u.groupby("s")["cum"].shift(-5) - u["cum"]) * 100
+    rel = (ahead - ahead.groupby(u["t"]).transform("median")).where((u["end"] - u["t"]).dt.days <= 12)
+    known = u.assign(beat=(rel > 0).astype(float))[rel.notna() & (rel.abs() < 60) & (u["t"] >= "2021-06-01")]
+    beats = pd.Series(train(known, wide, "beat").predict(last[wide]), index=last.index).rank(pct=True)
+    avoid = last.loc[beats <= 0.1, "s"]
     day = str(last["t"].iloc[0].date())
-    OUT.write_text(json.dumps({"asOf": day, "third": sorted(last[rank > 0.67]["s"]), "tenth": sorted(last[rank > 0.9]["s"]), "next": last.loc[nxt.nlargest(20).index, "s"].tolist()}))
+    OUT.write_text(json.dumps({"asOf": day, "avoid": sorted(avoid), "third": sorted(last[rank > 0.67]["s"]), "tenth": sorted(last[rank > 0.9]["s"]), "next": last.loc[nxt.nlargest(20).index, "s"].tolist()}))
     old = pd.read_csv(RECORD, dtype=str) if RECORD.exists() else pd.DataFrame(columns=["day", "list", "symbol"])
-    if day not in set(old["day"]):
-        new = [("next day", s) for s in last.loc[nxt.nlargest(20).index, "s"]] + [("five days", s) for s in last.loc[rank.nlargest(30).index, "s"]]
+    new = [("next day", s) for s in last.loc[nxt.nlargest(20).index, "s"]] + [("five days", s) for s in last.loc[rank.nlargest(30).index, "s"]] + [("avoid", s) for s in avoid]
+    written = set(old.loc[old["day"] == day, "list"])
+    new = [(k, s) for k, s in new if k not in written]
+    if new:
         pd.concat([old, pd.DataFrame([{"day": day, "list": k, "symbol": s} for k, s in new])]).to_csv(RECORD, index=False)
     print(f"crash risk written for {last['t'].iloc[0]:%d %b}: {(rank > 0.67).sum()} shares in the riskiest third", flush=True)
 
@@ -133,6 +142,16 @@ def check(u: pd.DataFrame) -> None:
     log = pd.read_csv(RECORD, parse_dates=["day"])
     for (day, name), part in log.groupby(["day", "list"]):
         rows = u[u["t"] == day]
+        if name == "avoid":
+            later = (np.expm1(u.groupby("s")["cum"].shift(-5) - u["cum"]) * 100)[u["t"] == day]
+            later.index = rows["s"]
+            later = later.dropna()
+            mine = later[later.index.isin(part["symbol"])]
+            if mine.empty:
+                print(f"{day:%d %b} {name}: not finished yet")
+                continue
+            print(f"{day:%d %b} {name}: {len(mine)} shares made {mine.mean():+.2f}% in 5 days, all shares {later.mean():+.2f}%")
+            continue
         col, hit, done = ("n_low", -0.08, rows["n_low"].notna()) if name == "next day" else ("fall", -15, rows["end"].notna())
         mine = rows[done & rows["s"].isin(part["symbol"])]
         if mine.empty:

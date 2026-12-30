@@ -33,7 +33,8 @@
         const crash = data.crash?.tenth.includes(symbol) ? ` <span class="pill r" title="The crash model puts it in the riskiest tenth for a 15% fall within five days">high crash risk</span>`
           : data.crash?.third.includes(symbol) ? ` <span class="pill a" title="The crash model puts it in the riskiest third for a 15% fall within five days">crash risk</span>` : "";
         const soon = data.crash?.next.includes(symbol) ? ` <span class="pill r" title="Among the 20 shares rated likeliest to fall 8% or more on the next trading day">may fall hard</span>` : "";
-        return `<tr><td class="sym">${esc(symbol)}${weak}${soon}${crash}</td><td>${qty}</td><td>${bought ? num(bought) : ""}${state ? ` <span class="mute">${state}</span>` : ""}</td><td>${q ? num(q.price) : "from 9:15"}</td><td class="${cls(q?.change)}">${q ? pct(q.change) : ""}</td><td class="${cls(made)}">${made == null ? "" : inr(made)}</td></tr>`;
+        const avoid = data.crash?.avoid?.includes(symbol) ? ` <span class="pill a" title="In the tenth the model expects to trail the typical share most over five days. In past testing that tenth did 0.7% to 1% worse than the average share. Not a sell order">avoid for now</span>` : "";
+        return `<tr><td class="sym">${esc(symbol)}${weak}${soon}${crash}${avoid}</td><td>${qty}</td><td>${bought ? num(bought) : ""}${state ? ` <span class="mute">${state}</span>` : ""}</td><td>${q ? num(q.price) : "from 9:15"}</td><td class="${cls(q?.change)}">${q ? pct(q.change) : ""}</td><td class="${cls(made)}">${made == null ? "" : inr(made)}</td></tr>`;
       };
       const rows = g.holdings.map((h) => line(h.symbol, h.qty, h.paid, "", price(h.symbol))).join("");
       // a test's order decided before today was filled by this morning's opening, though it is only booked at 7 pm

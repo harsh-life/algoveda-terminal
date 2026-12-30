@@ -654,3 +654,13 @@ mistake: Lowering the bar after a good month.
 see: SCORE ; PORT
 q: How long must it be practised?
 a: Six months.
+
+=== f-avoid | 6 What we found | Falls and risk | The "avoid for now" tag
+what: A tag on the tenth of shares a model expects to trail the typical share most over the next five days.
+how: Trained on NSE shares since mid 2021, each year from earlier years.
+example: Against the average share over 5 days, the tagged tenth did -0.70% (2022-23), -0.76% (2024-26) and -0.95% (last 60 days).
+found: About 4 in 10 tagged shares still beat the middle share, so it is a lean, not a certainty.
+mistake: Reading it as an order to sell. It is a reason not to buy just now.
+see: TCS LEARN ; RISKY
+q: Does the tag mean the share will fall?
+a: No. It means the group has tended to do worse than others.

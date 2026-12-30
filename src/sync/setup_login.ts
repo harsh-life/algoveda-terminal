@@ -9,8 +9,8 @@ const email = loginEmail(process.env.SITE_USERNAME!);
 const account = { email, password: process.env.SITE_PASSWORD!, email_confirm: true, app_metadata: { site_viewer: true } };
 const { data, error } = await db.auth.admin.listUsers({ perPage: 1000 });
 if (error) throw new Error(error.message);
-// any other account loses the right to view, so changing the username does not leave the old one open
-for (const u of data.users) if (u.email !== email && u.app_metadata?.site_viewer) await db.auth.admin.updateUserById(u.id, { app_metadata: { site_viewer: false } });
+// any other account, apart from those added with site-add, loses the right to view, so changing the username does not leave the old one open
+for (const u of data.users) if (u.email !== email && u.app_metadata?.site_viewer && !u.app_metadata.added) await db.auth.admin.updateUserById(u.id, { app_metadata: { site_viewer: false } });
 const old = data.users.find((u) => u.email === email);
 const done = old ? await db.auth.admin.updateUserById(old.id, account) : await db.auth.admin.createUser(account);
 if (done.error) throw new Error(done.error.message);
