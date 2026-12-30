@@ -45,11 +45,6 @@ def pumps_now() -> None:
     now()
 
 
-def crash_now() -> None:
-    from .crash import build, write
-    write(build())
-
-
 def refresh() -> None:
     """Each source on its own: one that fails leaves the older figures and is named in the log."""
     days = [dt.datetime.strptime(f.name[2:11], "%d%b%Y").date() for f in Path("bhav").glob("cm*.csv")]
@@ -61,7 +56,7 @@ def refresh() -> None:
     for name, job in [("NSE prices", lambda: run(sys.executable, "-m", "quant.bhav_download", str(start))),
                       ("delivery", lambda: run(sys.executable, "-m", "quant.delivery")),
                       ("world markets", lambda: run(sys.executable, "-m", "quant.global_data")),
-                      ("filings", lambda: fetch(update=True)), ("bulk deals", lambda: deals(update=True)), ("risky shares", pumps_now), ("crash risk", crash_now)]:
+                      ("filings", lambda: fetch(update=True)), ("bulk deals", lambda: deals(update=True)), ("risky shares", pumps_now), ("crash risk", lambda: run(sys.executable, "-m", "quant.crash"))]:
         try:
             job()
             print(f"{name}: done", flush=True)

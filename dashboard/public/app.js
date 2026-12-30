@@ -19,6 +19,7 @@ const TABS = [
   ["paper", "Paper testing", I.wallet],
   ["terminal", "Terminal", I.results],
   ["news", "Live news", I.data],
+  ["learn", "Learn", I.learn],
   ["risky", "Risky shares", I.today],
   ["leaders", "Momentum leaders", I.results],
   ["today", "Tonight", I.today],
@@ -321,6 +322,40 @@ function viewLearning() {
   <p class="hint">Every few months the tree models try several methods, test them on days they kept aside, and trust the best. They study their own past mistakes harder next round and shorten their memory if the market has changed.</p>`;
 }
 
+let LESSONS = null;
+async function drawLearn() {
+  $("#view").innerHTML = '<div id="learn" class="card empty">Loading...</div>';
+  try { LESSONS ??= await (await fetch("/api/lessons")).json(); } catch { $("#view").innerHTML = '<div class="card empty">The dashboard server did not answer.</div>'; return; }
+  if (location.hash !== "#learn") return;
+  const run = (c) => `<button type="button" data-try="${esc(c)}">${esc(c)}</button>`;
+  let done = [];
+  try { done = JSON.parse(localStorage.getItem("algoveda.lessons")) ?? []; } catch { /* start unticked */ }
+  const part = (label, v) => (v ? `<p><b>${label}</b> ${esc(v)}</p>` : "");
+  const card = (l) => `<details class="card lesson" data-id="${esc(l.id)}"><summary><b>${esc(l.title)}</b></summary><p>${esc(l.what)}</p>${part("How it works:", l.how)}${part("Example:", l.example)}${l.up ? `<p><span class="pill g">up</span> ${esc(l.up)}</p>` : ""}${l.down ? `<p><span class="pill r">down</span> ${esc(l.down)}</p>` : ""}${part("What we measured:", l.found)}${part("Common mistake:", l.mistake)}<p>Try it: ${l.see.map(run).join(" ")}</p><details><summary>Check yourself: ${esc(l.ask[0])}</summary><p>${esc(l.ask[1])}</p></details><label><input type="checkbox" data-done ${done.includes(l.id) ? "checked" : ""}> I have understood this</label></details>`;
+  const all = LESSONS.lessons;
+  const levels = [...new Set(all.map((l) => l.level))];
+  const progress = () => `${done.filter((id) => all.some((l) => l.id === id)).length} of ${all.length} lessons understood`;
+  $("#view").innerHTML = `<div id="learn"><p class="hint">Start at level 1 and go down the page. ${esc(LESSONS.note)}</p>
+    <p><b id="progress">${progress()}</b></p>
+    <form class="card" id="explain">Explain a share: <input name="s" placeholder="TCS" required autocomplete="off"> <button class="primary">Explain its readings</button></form>
+    <p><input id="find" type="search" placeholder="Search the lessons: delivery, P/E, options..." autocomplete="off"></p>
+    ${levels.map((v) => `<section><h2>Level ${esc(v)}</h2>${[...new Set(all.filter((l) => l.level === v).map((l) => l.group))].map((g) => `<div class="part"><p class="hint">${esc(g)}</p><div class="grid">${all.filter((l) => l.level === v && l.group === g).map(card).join("")}</div></div>`).join("")}</section>`).join("")}</div>`;
+  $("#learn").addEventListener("click", (e) => { const b = e.target.closest("[data-try]"); if (b) Term.command(b.dataset.try); });
+  $("#learn").addEventListener("change", (e) => {
+    if (!e.target.matches("[data-done]")) return;
+    const id = e.target.closest("[data-id]").dataset.id;
+    done = e.target.checked ? [...new Set([...done, id])] : done.filter((x) => x !== id);
+    try { localStorage.setItem("algoveda.lessons", JSON.stringify(done)); } catch { /* not kept */ }
+    $("#progress").textContent = progress();
+  });
+  $("#find").addEventListener("input", (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll("#learn .lesson").forEach((c) => (c.hidden = !!q && !c.textContent.toLowerCase().includes(q)));
+    document.querySelectorAll("#learn .part, #learn section").forEach((c) => (c.hidden = !c.querySelector(".lesson:not([hidden])")));
+  });
+  $("#explain").addEventListener("submit", (e) => { e.preventDefault(); Term.command(`${e.target.s.value.trim().toUpperCase()} LEARN`); });
+}
+
 function viewPortfolio() {
   if (!S.paper.length) return empty("No practice portfolio yet. It follows the bot's rules with pretend money so you can watch it before trusting it.", `<p><code>npm run bot -- paper init practice --profile balanced</code></p>`);
   return S.paper.map((p) => {
@@ -582,6 +617,7 @@ const VIEWS = {
   leaders: ["Momentum leaders", "The strongest steady risers among liquid stocks", viewLeaders, ["refresh"]],
   risky: ["Risky shares", "Shares that have shot up, and what happened to others like them", viewRisky, ["pumps"]],
   news: ["Live news", "Headlines as they arrive, with their tone", viewNews, []],
+  learn: ["Learn", "What each reading means, what followed it, and where to see it", null, []],
   terminal: ["Terminal", "Type a stock, then a function. HELP lists them all", null, ["daily", "refresh", "news", "forecast"]],
   today: ["Tonight", "Stocks to look at before tomorrow's open", viewToday, ["daily", "forecast", "picks"]],
   results: ["Track record", "What the picks really earned on days the bot had not trained on", viewResults, []],
@@ -600,6 +636,8 @@ function render() {
   $("#subtitle").textContent = v[1];
   $("#nav").innerHTML = TABS.map(([k, label, icon]) => `<a href="#${k}" class="${k === key ? "on" : ""}">${icon}${label}</a>`).join("");
   $("#actions").innerHTML = v[3].map((j) => `<button data-job="${j}" ${busy ? "disabled" : ""} class="${j === "daily" || j === "learn" ? "primary" : ""}">${JOB_LABEL[j][0]}${JOB_LABEL[j][1]}</button>`).join("");
+  // left alone once drawn, so an opened lesson stays open
+  if (key === "learn") { if (!$("#learn")) drawLearn(); return; }
   if (key === "terminal") { if (!$(".panels")) { CH.length = 0; Term.mount($("#view")); } return; }
   // the website's own data pages, so there is one of them to keep right. Left alone once open, so it keeps its place
   if (key === "library") { if (!$("#library")) $("#view").innerHTML = '<iframe id="library" src="/web/?embed=1#data" title="All data"></iframe>'; return; }

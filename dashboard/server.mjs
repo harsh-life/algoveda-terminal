@@ -11,6 +11,7 @@ import { leaders } from "../src/terminal/leaders.ts";
 import { overview } from "../src/terminal/overview.ts";
 import { events } from "../src/terminal/events.ts";
 import { canSync, pushSnapshot } from "../src/sync/snapshot.ts";
+import { LESSONS, HOW_TO_READ } from "../src/terminal/lessons.ts";
 import { manualView, placeOrder, cancelOrder, resetManual } from "../src/terminal/manual.ts";
 import { liveQuotes, marketNow } from "../src/terminal/live.ts";
 import { cloudAction, cloudSymbols, cloudView, hasCloudAccount } from "../src/sync/account.ts";
@@ -227,6 +228,7 @@ function handle(req, res) {
     if (req.headers["sec-fetch-site"] !== "same-origin" || !hasCloudAccount()) return send(403, "Forbidden", "text/plain");
     return send(200, JSON.stringify({ user: process.env.SITE_USERNAME.trim().toLowerCase(), password: process.env.SITE_PASSWORD }));
   }
+  if (url.pathname === "/api/lessons") return send(200, JSON.stringify({ lessons: LESSONS, note: HOW_TO_READ }));
   if (url.pathname === "/api/list") return send(200, JSON.stringify({ symbols: symbolList(), functions: functionList() }));
   if (url.pathname === "/api/fn") {
     runCommand(url.searchParams.get("q") ?? "", url.searchParams.get("sym") || undefined)

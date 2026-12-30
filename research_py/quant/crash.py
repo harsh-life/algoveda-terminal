@@ -109,12 +109,16 @@ def study(u: pd.DataFrame) -> None:
 def write(u: pd.DataFrame) -> None:
     cols = BASE + [c for v in NEW.values() for c in v]
     m = train(u[u["end"].notna()], cols)
-    last = u[u["t"] == u["t"].max()].copy()
+    # the next-day model also reads the day's shape and the whole market's: see anomalies.py
+    from .anomalies import EXTRA, enrich
+    u = enrich(u)
+    last = u[u["t"] == u["t"].max()]
     rank = pd.Series(m.predict(last[cols]), index=last.index).rank(pct=True)
+    wide = cols + [c for c in EXTRA if c not in cols]
     # a fall deeper than 25% in a day is a split the file does not adjust
     soon = u[((u["n_t"] - u["t"]).dt.days <= 5) & (u["n_low"] > -0.25)]
     soon = soon.assign(big=(soon["n_low"] <= -0.08).astype(float))
-    nxt = pd.Series(train(soon, cols, "big").predict(last[cols]), index=last.index)
+    nxt = pd.Series(train(soon, wide, "big").predict(last[wide]), index=last.index)
     day = str(last["t"].iloc[0].date())
     OUT.write_text(json.dumps({"asOf": day, "third": sorted(last[rank > 0.67]["s"]), "tenth": sorted(last[rank > 0.9]["s"]), "next": last.loc[nxt.nlargest(20).index, "s"].tolist()}))
     old = pd.read_csv(RECORD, dtype=str) if RECORD.exists() else pd.DataFrame(columns=["day", "list", "symbol"])

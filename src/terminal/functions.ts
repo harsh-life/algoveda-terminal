@@ -15,6 +15,7 @@ import { ONLINE, liveQuote, quoteBlock } from "./online.js";
 import { ANALYTICS } from "./analytics.js";
 import { READING } from "./reading.js";
 import { DEEP } from "./deep.js";
+import { LEARN } from "./lessons.js";
 import { RISK, changes, sortino, worstFall } from "./risk.js";
 import { WORLD_FNS } from "./world.js";
 import { healthList, offline } from "../sources/http.js";
@@ -352,7 +353,7 @@ const FNS: Fn[] = [
   },
   ...ONLINE,
   ...ANALYTICS,
-  ...DEEP,
+  ...DEEP, ...LEARN,
   ...READING,
   ...RISK,
   ...WORLD_FNS,
@@ -427,7 +428,7 @@ export async function runCommand(input: string, loaded?: string): Promise<Result
   const parsed = parseCommand(input, (s) => known.has(s) || hasRecords(s));
   const fn = BY_CODE.get(parsed.code)!;
   // Carry the loaded stock into functions that need one. CN, COMP and W mean the whole list without it.
-  const carry = fn.symbol && !["CN", "COMP", "W", "ANN", "DLV", "DEALS", "SHP", "NA", "FUT"].includes(fn.code);
+  const carry = fn.symbol && !["CN", "COMP", "W", "ANN", "DLV", "DEALS", "SHP", "NA", "FUT", "LEARN"].includes(fn.code);
   const symbol = parsed.symbol ?? (carry && loaded && (known.has(loaded) || hasRecords(loaded)) ? loaded : undefined);
   return { code: fn.code, ...(await fn.run({ symbol, args: parsed.args })) };
 }

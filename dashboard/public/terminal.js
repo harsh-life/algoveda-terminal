@@ -163,7 +163,7 @@ const Term = (() => {
     while (panels.length < count) panels.push({ cmd: ["HELP", "MOST", "SEC", "DATA"][panels.length] });
     active = Math.min(active, count - 1);
     root.innerHTML = `<div class="tbar">
-        <span class="tkeys">${["MON", "MOST", "SEC", "EQS", "MOOD", "FII", "JUMP", "POI", "PRED", "WEI", "YC", "FX", "CN", "WN", "ANN", "OMON", "DLV", "DEALS", "COT", "CRD", "CBRT", "ECFC", "NA", "RISK", "SCORE", "ALRT", "FCST", "PORT", "DATA", "HELP"].map((c) => `<button type="button" data-key="${c}">${c}</button>`).join("")}</span>
+        <span class="tkeys">${["LEARN", "MON", "MOST", "SEC", "EQS", "MOOD", "FII", "JUMP", "POI", "PRED", "WEI", "YC", "FX", "CN", "WN", "ANN", "OMON", "DLV", "DEALS", "COT", "CRD", "CBRT", "ECFC", "NA", "RISK", "SCORE", "ALRT", "FCST", "PORT", "DATA", "HELP"].map((c) => `<button type="button" data-key="${c}">${c}</button>`).join("")}</span>
         <span>Panels ${[1, 2, 4].map((n) => `<button type="button" data-count="${n}" class="${n === count ? "on" : ""}">${n}</button>`).join("")}</span>
       </div>
       <div class="panels n${count}">${Array.from({ length: count }, (_, i) => panelHtml(i)).join("")}</div>
@@ -207,5 +207,12 @@ const Term = (() => {
     location.hash = "terminal";
   }
 
-  return { mount, open };
+  /** A command picked on the Learn page: run it in the panel in use. */
+  function command(cmd) {
+    while (panels.length <= active) panels.push({});
+    panels[active].cmd = cmd;
+    location.hash = "terminal";
+  }
+
+  return { mount, open, command };
 })();
