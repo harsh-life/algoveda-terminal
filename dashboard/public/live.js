@@ -27,6 +27,8 @@
     if (!data || !["home", "paper"].includes(page)) { el.innerHTML = ""; return; }
     const price = (s) => data.quotes[s];
     const today = india().toISOString().slice(0, 10);
+    // redrawn every few seconds: each short scrolling table keeps the reader's place
+    const places = [...el.children].map((c) => c.scrollTop);
     el.innerHTML = dayTest() + data.groups.filter((g) => g.holdings.length || g.waiting.length).map((g) => {
       let gain = 0, owned = 0;
       const line = (symbol, qty, bought, state, q) => {
@@ -51,6 +53,7 @@
       return `<div class="card tscroll" style="margin-top:8px"><div class="row" style="justify-content:space-between"><b>Live: ${esc(g.name)}</b>${owned ? `<span class="${cls(gain)}">${inr(gain)} now</span>` : ""}</div>
         <table><tr><th>Stock</th><th>Shares</th><th>Bought at</th><th>Now</th><th>Today</th><th>Gain</th></tr>${rows}${waiting}</table><p class="mute">${esc(g.note)}</p></div>`;
     }).join("");
+    [...el.children].forEach((c, i) => (c.scrollTop = places[i] ?? 0));
   }
 
   /** The automatic day-trading test: what was ordered this morning and where each order stands. */

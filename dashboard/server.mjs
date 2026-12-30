@@ -9,6 +9,7 @@ import { dataDir } from "../src/terminal/market.ts";
 import { liveNews } from "../src/terminal/live_news.ts";
 import { leaders } from "../src/terminal/leaders.ts";
 import { overview } from "../src/terminal/overview.ts";
+import { marketMap } from "../src/terminal/heat.ts";
 import { events } from "../src/terminal/events.ts";
 import { canSync, pushSnapshot } from "../src/sync/snapshot.ts";
 import { LESSONS, HOW_TO_READ } from "../src/terminal/lessons.ts";
@@ -238,6 +239,10 @@ function handle(req, res) {
   if (url.pathname === "/api/news") {
     try { return send(200, JSON.stringify(liveNews())); } catch (e) { return send(200, JSON.stringify({ error: e.message })); }
   }
+  if (url.pathname === "/api/market-map") {
+    marketMap(nifty100()).then((m) => send(200, JSON.stringify(m)), (e) => send(200, JSON.stringify({ error: e.message })));
+    return;
+  }
   if (url.pathname === "/api/overview") {
     // the account is the one the website trades, so what was bought on a phone shows here
     (hasCloudAccount() ? cloudView().catch(() => null) : Promise.resolve(null))
@@ -310,6 +315,11 @@ function handle(req, res) {
 }
 
 // the account is asked for at most twice a minute; the prices beside it are fresher than that
+/** The shares on the live panel, from the list the pages themselves load. */
+function nifty100() {
+  return JSON.parse(/window\.NIFTY100 = (\[.*\]);/.exec(fs.readFileSync(path.join(root, "site", "nifty100.js"), "utf8"))[1]).map((r) => r[0]);
+}
+
 /** Shares this morning's record expects to fall. Empty once the record is from an earlier day. */
 function weakToday() {
   const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);

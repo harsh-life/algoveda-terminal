@@ -163,6 +163,10 @@ body:not(.term) th{padding:8px 12px}
 .money .num{font-size:28px}
 @media (max-width:820px){body:not(.term) main{padding:14px}body:not(.term) .card{padding:13px 14px}body:not(.term) td,body:not(.term) th{padding:7px 8px}}
 
+/* a long holding list scrolls inside its own box instead of pushing the page down */
+#live-held .card{max-height:330px;overflow:auto;margin-bottom:8px}
+#live-held th{position:sticky;top:-16px}
+
 /* dark, when the device asks for it */
 :root{color-scheme:light}
 @media (prefers-color-scheme:dark){

@@ -532,6 +532,7 @@ function viewHome() {
   return `
   ${HOME.warnings.map((w) => `<div class="note-box bad"><b>${esc(w.symbol)}, in a practice portfolio: ${esc(w.kind)}.</b> ${esc(w.text)}</div>`).join("")}
   ${ev?.failed?.length ? `<div class="note-box bad">The last evening run had failed steps: ${esc(ev.failed.join(", "))}.</div>` : ""}
+  ${Market.html()}
   <div class="strip">
     ${m ? fact("Nifty 50", m.close.toLocaleString("en-IN", { maximumFractionDigits: 0 }), `<span class="${cls(m.day)}">${pct(m.day)}</span> on ${esc(m.asOf)}`) : ""}
     ${m ? fact("Market filter", `<span class="${down ? "neg" : "pos"}">${down ? "Cash" : "Invest"}</span>`, `${num(Math.abs(m.vsAvg), 1)}% ${down ? "below" : "above"} the 200 day average`) : ""}
@@ -653,6 +654,11 @@ function render() {
   $("#view").dataset.page = key;
   scrolling().forEach((l, i) => (l.scrollTop = places[i] ?? 0));
   wireCharts();
+  if ($("#market-live")) Market.show(async () => {
+    const m = await (await fetch("/api/market-map")).json();
+    if (m.error) throw new Error(m.error);
+    return m;
+  }, (s) => `/web/#stock/${encodeURIComponent(s)}`);
 }
 
 async function load() {

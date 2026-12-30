@@ -676,6 +676,7 @@ const PAGES = {
     const mine = new Set(b.holdings.map((h) => h.symbol));
     return `${[...mine].filter((s) => flagsOf(s)[0]?.[0] === "high").map((s) => `<div class="note-box bad"><b>${esc(s)}:</b> ${esc(flagsOf(s).map((f) => f[1]).join(". "))}</div>`).join("")}${data.filings.filter((f) => mine.has(f.symbol) && f.kind.startsWith("Warning")).map((f) => `<div class="note-box bad"><b>${esc(f.symbol)}: ${esc(f.kind)}.</b> ${esc(f.text)}</div>`).join("")}
       ${summary(b)}
+      ${isUS() ? "" : `<h2>Market now</h2>${Market.html()}`}
       <div class="grid g2"><div><h2>Account value over time</h2><div class="card">${chart("equity", acct.history.map((h) => [h.day, h.equity]), rs)}</div></div>
       <div><h2>Market</h2><div class="grid g4">${m ? stat(isUS() ? "S&P 500" : "Nifty 50", num(m.close, 0), `<span class="${cls(m.day)}">${pct(m.day)}</span> on ${esc(m.asOf)}`) + stat("Trend", m.vsAvg < 0 ? "Weak" : "Strong", `${num(Math.abs(m.vsAvg), 1)}% ${m.vsAvg < 0 ? "below" : "above"} 200 day average`) : ""}${isUS() ? stat("Headlines", esc(o.mood.count), "read in the last day") : stat("News mood", o.mood.tone > 0.05 ? "Positive" : o.mood.tone < -0.05 ? "Negative" : "Mixed", `${esc(o.mood.count)} headlines today`)}</div></div></div>
       <h2>Your holdings</h2><div class="card">${holdingsTable(b)}</div>
@@ -807,6 +808,7 @@ function render(force) {
   if (!isUS() && (s || page === "funds") || page === "data") needLibrary();
   $("#title").textContent = tick(s) || (page === "news" && id ? "Story" : PAGES[page][0]);
   $("#view").innerHTML = s ? stockPage(s) : page === "news" && id ? newsDetail(id) : PAGES[page][1](decodeURIComponent(id));
+  if ($("#market-live")) Market.show(() => rpc("live_map", { shares: window.NIFTY100.map((r) => r[0]) }), (s) => `#stock/${encodeURIComponent(s)}`);
 }
 
 /** Prices for every stock a story names, which the account may not be following. */
