@@ -1,0 +1,12 @@
+{
+  "id": "levitatelabs/algoveda-gpu-intraday2",
+  "title": "algoveda-gpu-intraday2",
+  "code_file": "train.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": false,
+  "dataset_sources": ["levitatelabs/algoveda-intraday-panel"],
+  "machine_shape": "NvidiaTeslaT4"
+}

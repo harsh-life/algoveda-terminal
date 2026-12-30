@@ -23,17 +23,24 @@
     const el = document.querySelector("#live-held"), page = location.hash.slice(1) || "home";
     if (!data || !["home", "paper"].includes(page)) { el.innerHTML = ""; return; }
     const price = (s) => data.quotes[s];
+    const today = india().toISOString().slice(0, 10);
     el.innerHTML = data.groups.filter((g) => g.holdings.length || g.waiting.length).map((g) => {
-      const rows = g.holdings.map((h) => {
-        const q = price(h.symbol);
-        return `<tr><td class="sym">${esc(h.symbol)}</td><td>${h.qty}</td><td>${num(h.paid)}</td><td>${q ? num(q.price) : "from 9:15"}</td><td class="${cls(q?.change)}">${q ? pct(q.change) : ""}</td><td class="${cls(q ? q.price - h.paid : 0)}">${q ? inr((q.price - h.paid) * h.qty) : ""}</td></tr>`;
-      }).join("");
+      let gain = 0, owned = 0;
+      const line = (symbol, qty, bought, state, q) => {
+        const made = bought && q ? (q.price - bought) * qty : null;
+        if (made != null) { gain += made; owned++; }
+        return `<tr><td class="sym">${esc(symbol)}</td><td>${qty}</td><td>${bought ? num(bought) : ""}${state ? ` <span class="mute">${state}</span>` : ""}</td><td>${q ? num(q.price) : "from 9:15"}</td><td class="${cls(q?.change)}">${q ? pct(q.change) : ""}</td><td class="${cls(made)}">${made == null ? "" : inr(made)}</td></tr>`;
+      };
+      const rows = g.holdings.map((h) => line(h.symbol, h.qty, h.paid, "", price(h.symbol))).join("");
+      // a test's order decided before today was filled by this morning's opening, though it is only booked at 7 pm
       const waiting = g.waiting.map((o) => {
-        const q = price(o.symbol);
-        return `<tr><td class="sym">${esc(o.symbol)}</td><td>${o.qty}</td><td class="mute">waiting to ${esc(o.side)}</td><td>${q ? num(q.price) : "from 9:15"}</td><td class="${cls(q?.change)}">${q ? pct(q.change) : ""}</td><td></td></tr>`;
+        const q = price(o.symbol), filled = o.decidedOn && o.decidedOn < today && q?.open;
+        if (!o.qty) return line(o.symbol, 0, 0, "not bought: one share costs more than its slice", q);
+        if (filled && o.side === "buy") return line(o.symbol, o.qty, q.open, "at today's open", q);
+        if (filled) return line(o.symbol, o.qty, 0, `sold at the open, ${num(q.open)}`, q);
+        return line(o.symbol, o.qty, 0, `waiting to ${esc(o.side)}`, q);
       }).join("");
-      const gain = g.holdings.reduce((a, h) => a + (price(h.symbol) ? (price(h.symbol).price - h.paid) * h.qty : 0), 0);
-      return `<div class="card tscroll" style="margin-top:8px"><div class="row" style="justify-content:space-between"><b>Live: ${esc(g.name)}</b>${g.holdings.length ? `<span class="${cls(gain)}">${inr(gain)} on what is held</span>` : ""}</div>
+      return `<div class="card tscroll" style="margin-top:8px"><div class="row" style="justify-content:space-between"><b>Live: ${esc(g.name)}</b>${owned ? `<span class="${cls(gain)}">${inr(gain)} now</span>` : ""}</div>
         <table><tr><th>Stock</th><th>Shares</th><th>Bought at</th><th>Now</th><th>Today</th><th>Gain</th></tr>${rows}${waiting}</table><p class="mute">${esc(g.note)}</p></div>`;
     }).join("");
   }

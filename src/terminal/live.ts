@@ -2,7 +2,7 @@
 import { getJson } from "../sources/http.js";
 import { nseSymbol } from "./market.js";
 
-export interface Quote { price: number; prev: number; change: number; at: string }
+export interface Quote { price: number; prev: number; change: number; at: string; open?: number }
 
 const IST = 19_800_000;
 /** The date in India, as YYYY-MM-DD. */
@@ -64,7 +64,7 @@ export async function marketNow() {
 }
 
 const NSE_QUOTE = "https://www.nseindia.com/api/NextApi/apiClient/GetQuoteApi?functionName=getSymbolData&marketType=N";
-interface NseQuote { equityResponse?: { metaData: { previousClose: number }; tradeInfo: { lastPrice: number }; lastUpdateTime: string }[] }
+interface NseQuote { equityResponse?: { metaData: { previousClose: number; open?: number }; tradeInfo: { lastPrice: number }; lastUpdateTime: string }[] }
 
 /** NSE's own quote. Before 9:15 it is the pre-open price; null unless stamped today. */
 export function fromNse(r: NseQuote, now = Date.now()): Quote | null {
@@ -73,7 +73,9 @@ export function fromNse(r: NseQuote, now = Date.now()): Quote | null {
   if (!x || !m) return null;
   const at = Date.parse(`${m[1]} ${m[2]} ${m[3]} ${m[4]} GMT+0530`);
   const price = Number(x.tradeInfo.lastPrice), prev = Number(x.metaData.previousClose);
-  return indiaDay(at) === indiaDay(now) && price > 0 && prev > 0 ? { price, prev, change: (price / prev - 1) * 100, at: new Date(at).toISOString() } : null;
+  // before 9:15 the "open" is only the pre-open estimate
+  const open = at >= Date.parse(`${indiaDay(now)}T09:15:00+05:30`) && Number(x.metaData.open) > 0 ? Number(x.metaData.open) : undefined;
+  return indiaDay(at) === indiaDay(now) && price > 0 && prev > 0 ? { price, prev, change: (price / prev - 1) * 100, at: new Date(at).toISOString(), ...(open ? { open } : {}) } : null;
 }
 
 async function nse(symbol: string): Promise<Quote | null> {

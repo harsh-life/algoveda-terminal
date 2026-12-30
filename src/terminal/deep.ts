@@ -1,4 +1,5 @@
 // Company accounts, futures positioning, bonds and currencies in more depth. All from free sources.
+import fs from "node:fs";
 import { bars, nseSymbol } from "./market.js";
 import { col, f, fileSymbol, need, p, table, text, type Block, type Column, type Fn } from "./kit.js";
 import { getJson } from "../sources/http.js";
@@ -238,4 +239,21 @@ const FXX: Fn = {
   },
 };
 
-export const DEEP: Fn[] = [FA, FUT, BOND, FXX];
+/* ---------- shares that have shot up ---------- */
+interface Risky { symbol: string; name: string; level: string; danger: number; price: number; up20: number; crore: number; flags: string[] }
+const VERDICT: Record<string, string> = { avoid: "Avoid", "very high": "Very high risk", high: "High risk" };
+const RISKY: Fn = {
+  code: "RISKY", aliases: ["PUMP", "PUMPS"], usage: "RISKY  or  QUICKHEAL RISKY", help: "Shares up 30% or more in 20 days: how dangerous each is, and why",
+  run: ({ symbol }) => {
+    let saved: { asOf: string; stocks: Risky[] };
+    try { saved = JSON.parse(fs.readFileSync("state/pumps.json", "utf8")); } catch { throw new Error("Not checked yet. Open the Risky shares page and press Check again."); }
+    const found = symbol ? saved.stocks.filter((s) => s.symbol === symbol) : saved.stocks;
+    const rows = found.map((s) => ({ ...s, verdict: VERDICT[s.level] ?? s.level, why: s.flags.join("; ") || "none beyond the rise" }));
+    return { title: symbol ? `${symbol} · risk` : "Risky shares", symbol, asOf: saved.asOf, source: "NSE daily files; danger is rated against past rises since 2019", blocks: [
+      ...(rows.length ? [table([col("symbol", "Share", "text"), col("verdict", "Verdict", "text"), col("danger", "Danger of 100"), col("price", "Price"), col("up20", "Up in 20 days, %"), col("crore", "Rs crore a day"), col("why", "Warning signs", "text")], rows)] : [text(`${symbol} has not risen 30% in 20 days, so it is not on the list.`)]),
+      text("A sharp rise does not prove manipulation, and a low danger score is not a reason to buy. The Risky shares page has each share's chart, filings and deals."),
+    ] };
+  },
+};
+
+export const DEEP: Fn[] = [FA, FUT, BOND, FXX, RISKY];

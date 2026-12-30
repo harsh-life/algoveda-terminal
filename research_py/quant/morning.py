@@ -4,8 +4,10 @@ and later note what each one did. Lists are never changed once written.
     python -m quant.morning          (repo root) score earlier lists, then record this morning's
     python -m quant.morning show     what the record says so far
 
-Two lists a day: "all sizes", the 5 weakest of every share trading Rs 5 crore a day, and "large", 10 trading
-Rs 20 crore a day with at most one from a business group. Put y or n under broker_allowed in
+Three lists a day: "all sizes", the 5 weakest of every share trading Rs 5 crore a day; "large", 10 trading
+Rs 20 crore a day with at most one from a business group; and "limit 2%", the 30 weakest, each with a price.
+A share on the third list counts only if it opens at that price or higher, which is what a sell limit order
+placed before the open would do. Put y or n under broker_allowed in
 state/morning_record.csv to say whether your broker would have let you sell that share short.
 """
 from __future__ import annotations
@@ -27,8 +29,9 @@ from .short_open import bhav, charges
 
 RECORD = Path("state/morning_record.csv")
 MODEL, COLUMNS = Path("state/intraday_model.txt"), Path("state/intraday_model.json")
+LIMIT, ABOVE, WIDE = "limit 2%", 2.0, 30
 SLIPPAGE = 0.1  # percent, taken off every trade in the record
-FIELDS = ["day", "list", "rank", "symbol", "expected", "recorded_at", "prices_to", "late", "broker_allowed", "open", "close", "net_pct", "note"]
+FIELDS = ["day", "list", "rank", "symbol", "expected", "recorded_at", "prices_to", "late", "broker_allowed", "open", "close", "net_pct", "note", "limit"]
 
 
 def run(*cmd) -> None:
@@ -64,7 +67,14 @@ def refresh() -> None:
 def read() -> pd.DataFrame:
     if not RECORD.exists():
         return pd.DataFrame(columns=FIELDS)
-    return pd.read_csv(RECORD, dtype={"broker_allowed": str, "note": str, "day": str, "prices_to": str})
+    return pd.read_csv(RECORD, dtype={"broker_allowed": str, "note": str, "day": str, "prices_to": str}).reindex(columns=FIELDS)
+
+
+def limit_price(close: float) -> float:
+    """The lowest price NSE accepts that is 2% or more above the last close."""
+    at = close * (1 + ABOVE / 100)
+    tick = next(size for below, size in ((250, 0.01), (1000, 0.05), (5000, 0.1), (10000, 0.5), (20000, 1), (float("inf"), 5)) if at < below)
+    return round(float(np.ceil(at / tick - 1e-6)) * tick, 2)
 
 
 def score(log: pd.DataFrame, prices: pd.DataFrame) -> pd.DataFrame:
@@ -82,6 +92,9 @@ def score(log: pd.DataFrame, prices: pd.DataFrame) -> pd.DataFrame:
         p = by.loc[(row["symbol"], day)]
         if p["series"] != "EQ":
             log.loc[i, "note"] = "trade to trade: cannot be shorted"
+            continue
+        if pd.notna(row["limit"]) and p["o"] < row["limit"] - 0.001:
+            log.loc[i, ["open", "note"]] = [p["o"], "not filled: opened below the limit"]
             continue
         rise = (p["c"] / p["prev"] - 1) * 100
         cover = p["c"]
@@ -118,7 +131,8 @@ def lists(today: pd.DataFrame) -> list[tuple[str, int, str, float]]:
     today = today.sort_values("pred")
     large = today[today["turnover"] >= 2e8]
     large = large[~group_of(large["s"]).duplicated()]
-    return [(name, rank, r.s, round(float(r.pred), 3)) for name, rows in (("all sizes", today.head(5)), ("large", large.head(10)))
+    return [(name, rank, r.s, round(float(r.pred), 3), limit_price(r.c) if name == LIMIT else np.nan)
+            for name, rows in (("all sizes", today.head(5)), ("large", large.head(10)), (LIMIT, today.head(WIDE)))
             for rank, r in enumerate(rows.itertuples(), 1)]
 
 
@@ -141,11 +155,20 @@ def record() -> None:
     today["pred"] = m.predict(today[cols])
     stamp = dt.datetime.now()
     rows = [{"day": str(day.date()), "list": name, "rank": rank, "symbol": s, "expected": pred, "recorded_at": stamp.strftime("%H:%M"),
-             "prices_to": str(last.date()), "late": stamp.time() >= dt.time(9, 0)} for name, rank, s, pred in lists(today)]
+             "prices_to": str(last.date()), "late": stamp.time() >= dt.time(9, 0), "limit": limit} for name, rank, s, pred, limit in lists(today)]
     pd.concat([log, pd.DataFrame(rows, columns=FIELDS)], ignore_index=True).to_csv(RECORD, index=False)
     print(f"recorded {stamp:%H:%M} for {day:%d %b}, from prices to {last:%d %b}" + (" (LATE: after 9:00, left out of the totals)" if rows[0]["late"] else ""))
     for name in ("all sizes", "large"):
         print(f"  {name}: " + ", ".join(r["symbol"] for r in rows if r["list"] == name))
+    print_orders(pd.DataFrame(rows, columns=FIELDS))
+
+
+def print_orders(rows: pd.DataFrame) -> None:
+    x = rows[rows["list"] == LIMIT]
+    if len(x):
+        print(f"  sell limit orders for {x['day'].iloc[0]}, to place before 9:08 (nothing is placed for you):")
+        for r in x.itertuples():
+            print(f"    {r.symbol:12s} at {r.limit:.2f} or higher")
 
 
 def show() -> None:
@@ -158,6 +181,7 @@ def show() -> None:
         for label, y in (("every pick", x), ("only those your broker allowed", x[x["broker_allowed"].astype(str).str.lower() == "y"])):
             if len(y):
                 print(f"  {name:10} {label:32} {len(y):4} trades, {y['net_pct'].mean():+.2f}% each, {(y['net_pct'] > 0).mean() * 100:.0f}% won")
+    print_orders(log[log["day"] == log["day"].max()])
 
 
 if __name__ == "__main__":

@@ -310,7 +310,7 @@ async function liveNow() {
   }
   const groups = [
     ...(account ? [{ name: "your account", note: "A waiting order here fills at the live price while the market is open.", holdings: account.holdings.map((h) => ({ symbol: h.symbol, qty: h.qty, paid: h.paid })), waiting: account.open.map((o) => ({ symbol: o.symbol, qty: o.qty, side: o.side })) }] : []),
-    ...overview().sessions.map((s) => ({ name: `practice test "${s.name}"`, note: "The bot's own test. Its waiting orders are recorded at this morning's opening price when the 7 pm run brings the day's prices, so they keep showing as waiting until then.", holdings: s.positions.map((x) => ({ symbol: x.symbol, qty: x.qty, paid: x.bought })), waiting: s.pending.map((o) => ({ symbol: o.symbol, qty: o.qty, side: o.side })) })),
+    ...overview().sessions.map((s) => ({ name: `practice test "${s.name}"`, note: "The bot's own test, pretend money. Orders decided before today are shown as filled at this morning's opening price; the 7 pm run books them, with costs and any shortage of cash.", holdings: s.positions.map((x) => ({ symbol: x.symbol, qty: x.qty, paid: x.bought })), waiting: s.pending.map((o) => ({ symbol: o.symbol, qty: o.qty, side: o.side, decidedOn: o.decidedOn })) })),
   ];
   const quotes = await liveQuotes(groups.flatMap((g) => [...g.holdings, ...g.waiting].map((x) => x.symbol)));
   return { ...(await marketNow()), groups, quotes };
