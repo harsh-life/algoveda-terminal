@@ -1,6 +1,7 @@
 import type { Bar, Decision, Params, StrategyDef, Universe } from "../types.js";
 import { atr, closes, realisedVol, sma } from "../indicators.js";
 import { atrLevels, num, perSymbol, rebalanceDays } from "./common.js";
+import { riskyOn } from "./crash_risk.js";
 
 const on = (p: Params, k: string) => p[k] === true || p[k] === "true" || p[k] === 1;
 
@@ -70,8 +71,11 @@ export const nseMomentum: StrategyDef = {
 
         const zs = zScores(rows.map((r) => r.short)), zl = zScores(rows.map((r) => r.long)), zv = zScores(rows.map((r) => -r.vol));
         const w = num(p, "wLowVol");
+        const risky = riskyOn(ctx.date);
         const ranked = rows
           .map((r, k) => ({ ...r, score: (1 - w) * (zs[k] + zl[k]) / 2 + w * zv[k] }))
+          // not newly bought while the crash model rates it in the riskiest third; what is held is left to its rules
+          .filter((r) => ctx.position(r.sym) || !risky.has(r.sym))
           .sort((a, b) => b.score - a.score);
 
         if (target > 0) {

@@ -131,11 +131,24 @@ def collect():
     PENDING.unlink()
 
 
+def risky_on(day, file=Path("state/crash.json")):
+    """The crash model's riskiest third, as src/strategies/crash_risk.ts reads it: only for the few days after its date."""
+    try:
+        got = json.loads(file.read_text())
+        age = (day - pd.Timestamp(got["asOf"])).days
+        return set(got["third"]) if 0 <= age <= 5 else set()
+    except (OSError, ValueError, KeyError):
+        return set()
+
+
 def record(last, scores):
     prices = load_prices(min_turnover=1e7)
     traded = [s for s in scores.index if s in prices and (prices[s]["c"] * prices[s]["v"]).loc[:last].tail(60).median() >= TRADED
               and prices[s].index.max() == last and prices[s]["c"].iloc[-1] >= 20]
-    picks = scores[traded].nlargest(TOP).index.tolist()
+    risky = risky_on(last)
+    if not risky:
+        print("no fresh crash list: nothing is left out on its account", flush=True)
+    picks = scores[[s for s in traded if s not in risky]].nlargest(TOP).index.tolist()
     log = json.loads(LOG.read_text()) if LOG.exists() else []
     log.append({"date": str(last.date()), "recorded": str(dt.date.today()), "picks": picks})
     LOG.write_text(json.dumps(log))

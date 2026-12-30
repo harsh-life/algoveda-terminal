@@ -24,12 +24,16 @@
     if (!data || !["home", "paper"].includes(page)) { el.innerHTML = ""; return; }
     const price = (s) => data.quotes[s];
     const today = india().toISOString().slice(0, 10);
-    el.innerHTML = data.groups.filter((g) => g.holdings.length || g.waiting.length).map((g) => {
+    el.innerHTML = dayTest() + data.groups.filter((g) => g.holdings.length || g.waiting.length).map((g) => {
       let gain = 0, owned = 0;
       const line = (symbol, qty, bought, state, q) => {
         const made = bought && q ? (q.price - bought) * qty : null;
         if (made != null) { gain += made; owned++; }
-        return `<tr><td class="sym">${esc(symbol)}</td><td>${qty}</td><td>${bought ? num(bought) : ""}${state ? ` <span class="mute">${state}</span>` : ""}</td><td>${q ? num(q.price) : "from 9:15"}</td><td class="${cls(q?.change)}">${q ? pct(q.change) : ""}</td><td class="${cls(made)}">${made == null ? "" : inr(made)}</td></tr>`;
+        const weak = data.weak?.includes(symbol) ? ` <span class="pill r" title="On this morning's list of shares the model expects to fall today">expected to fall</span>` : "";
+        const crash = data.crash?.tenth.includes(symbol) ? ` <span class="pill r" title="The crash model puts it in the riskiest tenth for a 15% fall within five days">high crash risk</span>`
+          : data.crash?.third.includes(symbol) ? ` <span class="pill a" title="The crash model puts it in the riskiest third for a 15% fall within five days">crash risk</span>` : "";
+        const soon = data.crash?.next.includes(symbol) ? ` <span class="pill r" title="Among the 20 shares rated likeliest to fall 8% or more on the next trading day">may fall hard</span>` : "";
+        return `<tr><td class="sym">${esc(symbol)}${weak}${soon}${crash}</td><td>${qty}</td><td>${bought ? num(bought) : ""}${state ? ` <span class="mute">${state}</span>` : ""}</td><td>${q ? num(q.price) : "from 9:15"}</td><td class="${cls(q?.change)}">${q ? pct(q.change) : ""}</td><td class="${cls(made)}">${made == null ? "" : inr(made)}</td></tr>`;
       };
       const rows = g.holdings.map((h) => line(h.symbol, h.qty, h.paid, "", price(h.symbol))).join("");
       // a test's order decided before today was filled by this morning's opening, though it is only booked at 7 pm
@@ -43,6 +47,34 @@
       return `<div class="card tscroll" style="margin-top:8px"><div class="row" style="justify-content:space-between"><b>Live: ${esc(g.name)}</b>${owned ? `<span class="${cls(gain)}">${inr(gain)} now</span>` : ""}</div>
         <table><tr><th>Stock</th><th>Shares</th><th>Bought at</th><th>Now</th><th>Today</th><th>Gain</th></tr>${rows}${waiting}</table><p class="mute">${esc(g.note)}</p></div>`;
     }).join("");
+  }
+
+  /** The automatic day-trading test: what was ordered this morning and where each order stands. */
+  function dayTest() {
+    const d = data.daytrade;
+    const head = `<div class="card tscroll" style="margin-top:8px"><div class="row" style="justify-content:space-between"><b>Automatic day-trading test</b>`;
+    const about = `<p class="mute">Pretend money; no order goes to a broker. At 8:15 the model writes up to 10 sell limit orders, 2% above the last close. A share that opens there is sold, then bought back ${d?.stopPct ?? 3}% higher as a stop, or else at the close. It assumes your broker allows the short sale.</p>`;
+    if (!d) return `${head}<span>Rs 10,000</span></div><p>First orders are written at 8:15 on the next trading morning.</p>${about}</div>`;
+    const today = india().toISOString().slice(0, 10);
+    let open = 0;
+    const rows = d.orders.map((o) => {
+      const q = o.day === today ? data.quotes[o.symbol] : null;
+      let state = o.status, sold = o.sold, now = o.bought, made = o.status === "waiting" ? null : o.pnl;
+      if (o.status === "waiting" && q?.open) {
+        if (q.open < o.limit) { state = "not filled: opened below"; made = 0; }
+        else {
+          const stop = q.open * (1 + d.stopPct / 100), hit = q.high >= stop;
+          sold = q.open; now = hit ? stop * (1 + d.stopWorsePct / 100) : q.price;
+          state = hit ? "stopped out" : "sold short, open";
+          made = o.qty * (sold - now) - o.qty * sold * d.costPct / 100;
+          open += made;
+        }
+      }
+      return `<tr><td class="sym">${esc(o.symbol)}</td><td>${o.qty}</td><td>${num(o.limit)}</td><td>${sold ? num(sold) : ""}</td><td>${now ? num(now) : ""}</td><td>${esc(state)}</td><td class="${cls(made)}">${made == null ? "" : inr(made)}</td></tr>`;
+    }).join("");
+    return `${head}<span>Rs ${num(d.balance + open)} <span class="${cls(d.balance + open - d.start)}">${inr(d.balance + open - d.start)}</span></span></div>
+      ${d.orders.length ? `<p class="mute">Orders of ${esc(d.orders[0].day)}</p><table><tr><th>Stock</th><th>Shares</th><th>Sell at or above</th><th>Sold</th><th>Bought back</th><th>State</th><th>Result</th></tr>${rows}</table>` : ""}
+      <p>Finished trades: ${d.trades}, won ${d.won}${d.days ? `, worst day ${inr(d.worstDay)}` : ""}</p>${about}</div>`;
   }
 
   async function load() {

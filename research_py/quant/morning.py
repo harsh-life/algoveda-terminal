@@ -45,6 +45,11 @@ def pumps_now() -> None:
     now()
 
 
+def crash_now() -> None:
+    from .crash import build, write
+    write(build())
+
+
 def refresh() -> None:
     """Each source on its own: one that fails leaves the older figures and is named in the log."""
     days = [dt.datetime.strptime(f.name[2:11], "%d%b%Y").date() for f in Path("bhav").glob("cm*.csv")]
@@ -56,7 +61,7 @@ def refresh() -> None:
     for name, job in [("NSE prices", lambda: run(sys.executable, "-m", "quant.bhav_download", str(start))),
                       ("delivery", lambda: run(sys.executable, "-m", "quant.delivery")),
                       ("world markets", lambda: run(sys.executable, "-m", "quant.global_data")),
-                      ("filings", lambda: fetch(update=True)), ("bulk deals", lambda: deals(update=True)), ("risky shares", pumps_now)]:
+                      ("filings", lambda: fetch(update=True)), ("bulk deals", lambda: deals(update=True)), ("risky shares", pumps_now), ("crash risk", crash_now)]:
         try:
             job()
             print(f"{name}: done", flush=True)
@@ -145,6 +150,8 @@ def record() -> None:
     d = d[d["t"] < day]
     log = score(log, bhav())
     log.to_csv(RECORD, index=False)
+    from . import daytrade
+    daytrade.update(bhav())
     if day.weekday() >= 5 or str(day.date()) in set(log["day"]):
         return print("no new list: a weekend, or this morning's is already written")
     last = d["t"].max()
@@ -161,6 +168,8 @@ def record() -> None:
     for name in ("all sizes", "large"):
         print(f"  {name}: " + ", ".join(r["symbol"] for r in rows if r["list"] == name))
     print_orders(pd.DataFrame(rows, columns=FIELDS))
+    if stamp.time() < dt.time(9, 0):
+        daytrade.update(bhav(), today, str(day.date()))
 
 
 def print_orders(rows: pd.DataFrame) -> None:

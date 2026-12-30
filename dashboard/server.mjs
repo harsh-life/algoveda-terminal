@@ -22,7 +22,7 @@ process.chdir(root);
 const DATA = dataDir();
 process.env.ALGOVEDA_DATA = DATA;
 
-const read = (f) => { try { return JSON.parse(fs.readFileSync(path.join(root, f), "utf8")); } catch { return null; } };
+const read = (f) => { try { return JSON.parse(fs.readFileSync(path.resolve(root, f), "utf8")); } catch { return null; } };
 
 function dataStatus() {
   if (!fs.existsSync(DATA)) return { dir: DATA, symbols: 0, lastBar: null };
@@ -250,6 +250,7 @@ function handle(req, res) {
         const b = JSON.parse(body || "{}");
         // orders go to the website's account when there is one; starting and removing tests stays on this computer
         const answer = hasCloudAccount() && ["order", "cancel", "reset"].includes(b.action) ? { note: await cloudAction(b) } : paperAction(b);
+        if (b.action === "order" && b.side === "buy" && weakToday().includes(String(b.symbol ?? "").toUpperCase())) answer.note = `${answer.note ?? ""} Note: this morning's model expects ${String(b.symbol).toUpperCase()} to fall today.`.trim();
         send(200, JSON.stringify(answer));
         sendSoon();
       } catch (e) { send(200, JSON.stringify({ error: e.message })); }
@@ -302,6 +303,15 @@ function handle(req, res) {
 }
 
 // the account is asked for at most twice a minute; the prices beside it are fresher than that
+/** Shares this morning's record expects to fall. Empty once the record is from an earlier day. */
+function weakToday() {
+  const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  try {
+    const rows = fs.readFileSync("state/morning_record.csv", "utf8").split(/\r?\n/).map((l) => l.split(","));
+    return [...new Set(rows.filter((r) => r[0] === today).map((r) => r[3]))];
+  } catch { return []; }
+}
+
 let account = null, accountAt = 0;
 async function liveNow() {
   if (Date.now() - accountAt > 30_000) {
@@ -312,8 +322,12 @@ async function liveNow() {
     ...(account ? [{ name: "your account", note: "A waiting order here fills at the live price while the market is open.", holdings: account.holdings.map((h) => ({ symbol: h.symbol, qty: h.qty, paid: h.paid })), waiting: account.open.map((o) => ({ symbol: o.symbol, qty: o.qty, side: o.side })) }] : []),
     ...overview().sessions.map((s) => ({ name: `practice test "${s.name}"`, note: "The bot's own test, pretend money. Orders decided before today are shown as filled at this morning's opening price; the 7 pm run books them, with costs and any shortage of cash.", holdings: s.positions.map((x) => ({ symbol: x.symbol, qty: x.qty, paid: x.bought })), waiting: s.pending.map((o) => ({ symbol: o.symbol, qty: o.qty, side: o.side, decidedOn: o.decidedOn })) })),
   ];
-  const quotes = await liveQuotes(groups.flatMap((g) => [...g.holdings, ...g.waiting].map((x) => x.symbol)));
-  return { ...(await marketNow()), groups, quotes };
+  const daytrade = read(process.env.ALGOVEDA_DAYTRADE ?? "state/daytrade.json");
+  // the day-trading test's shares first: only so many prices are asked for
+  const quotes = await liveQuotes([...(daytrade?.orders ?? []), ...groups.flatMap((g) => [...g.holdings, ...g.waiting])].map((x) => x.symbol));
+  const crash = read("state/crash.json");
+  const fresh = crash && Date.now() - Date.parse(crash.asOf) < 6 * 86400_000;
+  return { ...(await marketNow()), groups, quotes, daytrade, weak: weakToday(), crash: fresh ? { third: crash.third, tenth: crash.tenth, next: crash.next ?? [] } : null };
 }
 
 http.createServer((req, res) => {
