@@ -14,7 +14,7 @@ test("a second run cannot take a lock that a live one holds", () => {
   assert.equal(holder(f)?.pid, process.pid);
 });
 
-test("a lock left by a dead or very old run is taken over", () => {
+test("a lock left by a dead run, or from before a restart, is taken over", () => {
   const f = file();
   fs.writeFileSync(f, JSON.stringify({ pid: 999_999_999, since: new Date().toISOString() }));
   assert.equal(holder(f), null);

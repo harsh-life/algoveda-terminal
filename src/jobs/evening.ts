@@ -16,16 +16,16 @@ const log = path.join("logs", `evening-${new Date(started.getTime() + 19_800_000
 const note = (s: string) => { fs.appendFileSync(log, s); process.stdout.write(s); };
 const env = { ...process.env, ALGOVEDA_DATA: dataDir() };
 
-function run(args: string[], minutes: number, cmd = process.execPath, extra: Record<string, string> = {}): Promise<{ code: number; out: string }> {
+// no time limit on any step: a slow download is finished, not cut off
+function run(args: string[], cmd = process.execPath, extra: Record<string, string> = {}): Promise<{ code: number; out: string }> {
   return new Promise((resolve) => {
     let out = "";
     const child = spawn(cmd, cmd === process.execPath ? ["--import", "tsx", ...args] : args, { env: { ...env, ...extra }, windowsHide: true });
-    const timer = setTimeout(() => { out += `\nstopped after ${minutes} minutes`; child.kill(); }, minutes * 60_000);
     const add = (b: Buffer) => { out += b.toString(); note(b.toString()); };
     child.stdout.on("data", add);
     child.stderr.on("data", add);
     child.on("error", (e) => { out += e.message; });
-    child.on("close", (code) => { clearTimeout(timer); resolve({ code: code ?? 1, out }); });
+    child.on("close", (code) => { resolve({ code: code ?? 1, out }); });
   });
 }
 
@@ -51,14 +51,14 @@ const lastLine = (s: string) => s.trim().split(/\r?\n/).at(-1)?.slice(0, 200) ??
 note(`\n=== evening job ${started.toISOString()}, prices in ${env.ALGOVEDA_DATA} ===\n`);
 
 progress("prices");
-const prices = await run(["src/cli.ts", "fetch", "--workers", "4"], 40);
+const prices = await run(["src/cli.ts", "fetch", "--workers", "4"]);
 // the download ends with "Fetched ok/total"; a run where many failed is not a success
 const got = /Fetched (\d+)\/(\d+) \((\d+) failed\)/.exec(prices.out);
 const pricesOk = prices.code === 0 && !!got && Number(got[1]) >= 0.9 * Number(got[2]);
 const newest = bars(BENCH, 1)?.[0]?.t ?? "none";
 
 progress("headlines");
-const news = await run(["src/terminal/news.ts"], 10);
+const news = await run(["src/terminal/news.ts"]);
 const feeds = /(\d+) of (\d+) feeds failed/.exec(news.out);
 const newsOk = news.code === 0 && !!feeds && Number(feeds[1]) < Number(feeds[2]);
 
@@ -68,30 +68,30 @@ const steps = [
 ];
 // overnight world markets, then the opening forecasts that read them
 progress("world markets");
-const world = await run(["-u", "-m", "quant.global_data"], 10, process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
+const world = await run(["-u", "-m", "quant.global_data"], process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
 const series = world.out.split("\n").filter((l) => / rows, /.test(l)).length;
 steps.push({ name: "World markets", ok: world.code === 0 && series > 0, detail: series ? `${series} series updated` : lastLine(world.out) });
 progress("forecasts");
-const forecast = await run(["src/cli.ts", "predict", "--with-costs"], 20);
+const forecast = await run(["src/cli.ts", "predict", "--with-costs"]);
 steps.push({ name: "Forecasts", ok: forecast.code === 0, detail: /Scored .*/.exec(forecast.out)?.[0] ?? lastLine(forecast.out) });
 progress("likely movers");
 // stocks likely to jump tomorrow, from the freshest prices
-const jump = await run(["-u", "-m", "quant.movers", "--today"], 15, process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
+const jump = await run(["-u", "-m", "quant.movers", "--today"], process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
 steps.push({ name: "Likely movers", ok: jump.code === 0, detail: lastLine(jump.out) });
 progress("tonight's shortlists");
 for (const [name, extra] of [["Shortlist", []], ["Opening shortlist", ["--target", "y_gap1"]]] as const) {
-  const list = await run(["-u", "-m", "quant.run", "today", ...extra, "--fast"], 30, process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
+  const list = await run(["-u", "-m", "quant.run", "today", ...extra, "--fast"], process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
   steps.push({ name, ok: list.code === 0, detail: lastLine(list.out) });
 }
 progress("gold fund");
 // foreign fund positions, headline tone, and the paper portfolios
-const goldRun = await run(["src/cli.ts", "history", "gold"], 5);
+const goldRun = await run(["src/cli.ts", "history", "gold"]);
 steps.push({ name: "Gold fund", ok: goldRun.code === 0, detail: lastLine(goldRun.out) });
 progress("gaps and fund positions");
 // Yahoo sometimes skips a day NSE traded; NSE's own daily file fills it before anything reads the prices for trading
-const gaps = await run(["-u", "-m", "quant.fill_gaps"], 10, process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
+const gaps = await run(["-u", "-m", "quant.fill_gaps"], process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
 steps.push({ name: "NSE gap fill", ok: gaps.code === 0, detail: lastLine(gaps.out) });
-const held = await run(["src/cli.ts", "history", "positions"], 10);
+const held = await run(["src/cli.ts", "history", "positions"]);
 steps.push({ name: "Fund positions", ok: held.code === 0, detail: lastLine(held.out) });
 try {
   const { logNews } = await import("../research/signals.js");
@@ -101,21 +101,21 @@ try {
 }
 progress("risk ratings");
 // today's exchange files and the risk ratings made from them, before the tests decide tomorrow's orders
-const rated = await run(["-u", "-W", "ignore", "-m", "quant.morning", "refresh"], 30, process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
+const rated = await run(["-u", "-W", "ignore", "-m", "quant.morning", "refresh"], process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
 const written = /crash risk written for [^:]+/.exec(rated.out)?.[0];
 steps.push({ name: "Risk ratings", ok: rated.code === 0 && !!written, detail: written ?? lastLine(rated.out) });
 progress("opening list");
-const opening = await run(["-u", "-W", "ignore", "-m", "quant.opening"], 15, process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
+const opening = await run(["-u", "-W", "ignore", "-m", "quant.opening"], process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
 steps.push({ name: "Opening list", ok: opening.code === 0, detail: lastLine(opening.out) });
 progress("scorecard");
-const card = await run(["-u", "-W", "ignore", "-m", "quant.scorecard"], 10, process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
+const card = await run(["-u", "-W", "ignore", "-m", "quant.scorecard"], process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
 steps.push({ name: "Scorecard", ok: card.code === 0, detail: /scorecard: .*/.exec(card.out)?.[0] ?? lastLine(card.out) });
 progress("practice portfolios");
 // each test has its own file, so four run side by side
 const sessions = fs.readdirSync("state").flatMap((f) => /^paper_(?!demo)(.+)\.json$/.exec(f)?.[1] ?? []);
 for (let i = 0; i < sessions.length; i += 4) {
   const done = await Promise.all(sessions.slice(i, i + 4).map(async (session) => {
-    const ran = await run(["src/cli.ts", "paper", "run", session], 15);
+    const ran = await run(["src/cli.ts", "paper", "run", session]);
     return { name: `Paper ${session}`, ok: ran.code === 0, detail: /Processed .*/.exec(ran.out)?.[0] ?? lastLine(ran.out) };
   }));
   steps.push(...done);
@@ -139,22 +139,22 @@ if (fs.existsSync(".env") && /^GEMINI_API_KEY=./m.test(fs.readFileSync(".env", "
 }
 // the weekly model run, if Kaggle finished it after the Saturday script stopped waiting
 if (fs.existsSync("state/weekly_pending.json")) {
-  const collected = await run(["-u", "-m", "quant.weekly_picks", "collect"], 20, process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8", ALGOVEDA_DATA: "data_bhav" });
+  const collected = await run(["-u", "-m", "quant.weekly_picks", "collect"], process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8", ALGOVEDA_DATA: "data_bhav" });
   steps.push({ name: "Weekly model", ok: collected.code === 0, detail: lastLine(collected.out) });
 }
 const save = () => fs.writeFileSync("state/evening.json", JSON.stringify({ startedAt: started.toISOString(), finishedAt: new Date().toISOString(), steps }, null, 1));
 save();
 progress("company figures");
 // company figures for the website's stock pages, a slice a night so all are renewed each week
-const facts = await run(["src/sync/stocks.ts"], 40);
+const facts = await run(["src/sync/stocks.ts"]);
 steps.push({ name: "Company figures", ok: facts.code === 0, detail: lastLine(facts.out) });
 progress("data library");
 // every dataset, fund prices and the headline archive
-const library = await run(["src/sync/library.ts"], 60);
+const library = await run(["src/sync/library.ts"]);
 steps.push({ name: "Data library", ok: library.code === 0, detail: lastLine(library.out) });
 progress("website");
 // the website too, so it is current even when the dashboard is closed
-const site = await run(["src/sync/snapshot.ts"], 5);
+const site = await run(["src/sync/snapshot.ts"]);
 steps.push({ name: "Website", ok: site.code === 0, detail: lastLine(site.out) });
 save();
 for (const s of steps) note(`${s.ok ? "OK    " : "FAILED"} ${s.name}: ${s.detail}\n`);

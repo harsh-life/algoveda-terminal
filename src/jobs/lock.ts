@@ -1,5 +1,6 @@
 // One evening run at a time, whether the timer or the dashboard button started it: both write the same files.
 import fs from "node:fs";
+import os from "node:os";
 
 export type Holder = { pid: number; since: string; step?: number; total?: number; name?: string };
 
@@ -7,8 +8,8 @@ export type Holder = { pid: number; since: string; step?: number; total?: number
 export function holder(file: string): Holder | null {
   try {
     const h = JSON.parse(fs.readFileSync(file, "utf8")) as Holder;
-    // process numbers get reused, so a very old lock is not believed
-    if (Date.now() - Date.parse(h.since) > 6 * 3_600_000) return null;
+    // process numbers get reused after a restart, so a lock from before the computer started is not believed
+    if (Date.parse(h.since) < Date.now() - os.uptime() * 1000) return null;
     process.kill(h.pid, 0); // throws when no such process is running
     return h;
   } catch {
