@@ -41,7 +41,11 @@ process.on("exit", () => fs.rmSync(LOCK, { force: true }));
 
 // the dashboard button reads these lines to say how far the run has got
 let reached = 0;
+let stepFrom = Date.now();
 const progress = (name: string) => {
+  // so that the log says where the time goes
+  if (reached) note(`Step ${reached} took ${((Date.now() - stepFrom) / 60_000).toFixed(1)} minutes\n`);
+  stepFrom = Date.now();
   mark(LOCK, ++reached, 16, name);
   note(`\nEvening step ${reached}/16: ${name}\n`);
 };
@@ -156,6 +160,7 @@ progress("website");
 // the website too, so it is current even when the dashboard is closed
 const site = await run(["src/sync/snapshot.ts"]);
 steps.push({ name: "Website", ok: site.code === 0, detail: lastLine(site.out) });
+note(`Step ${reached} took ${((Date.now() - stepFrom) / 60_000).toFixed(1)} minutes\n`);
 save();
 for (const s of steps) note(`${s.ok ? "OK    " : "FAILED"} ${s.name}: ${s.detail}\n`);
 process.exit(steps.every((s) => s.ok) ? 0 : 1);

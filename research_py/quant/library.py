@@ -2,7 +2,8 @@
 
 For each dataset: what it is and its newest rows. For each company: its insider trades, takeover and pledge
 filings, related party dealings, sustainability report and announcements. For funds: returns and holdings.
-Files are kept in data_history/tigzig and downloaded again only when TigZig has newer ones.
+Files are kept in data_history/tigzig and downloaded again only when TigZig has newer ones, and worked through
+again only when they have changed.
 """
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ import json
 import time
 import urllib.request
 import warnings
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pandas as pd
@@ -19,6 +21,7 @@ warnings.filterwarnings("ignore")
 BASE = "https://api.tigzig.com"
 DIR, OUT = Path("data_history/tigzig"), Path("state/library.json")
 ROWS, COLS = 150, 14
+VERSION = 1  # raise it when what is made from a file changes, so that kept results are made again
 # bundles repeat the other tables; full fund price history is asked for fund by fund instead
 SKIP = {"vigil.all_tables", "tremor.all_tables", "cricket.all_tables", "cricket.ball_by_ball", "mf.nav_history"}
 HIDE = ("record_id", "seq_id", "seq_num", "pan", "xbrl_url", "filing_url", "application_no", "isin2", "tigzig_fund_code", "sebi_fund_code", "amfi_ssd_fund_id", "did", "pid")
@@ -51,10 +54,53 @@ def fetch(d: dict) -> Path | None:
     made = pick.get("generated_at")
     age = time.time() - path.stat().st_mtime if path.exists() else None
     stale = age is None or (made and path.stat().st_mtime < dt.datetime.fromisoformat(made.replace("Z", "+00:00")).timestamp())
-    # the very large files change little: once a week is enough
-    if stale and not (age is not None and (pick.get("size_bytes") or 0) > 20e6 and age < 6 * 86400):
-        path.write_bytes(get(pick["url"]))
+    # the very large files change little, and cricket and US presidential filings are not Indian market data:
+    # once a week is enough for all of them
+    weekly = (pick.get("size_bytes") or 0) > 20e6 or d.get("app") == "cricket" or "trump" in d["id"]
+    if stale and not (age is not None and weekly and age < 6 * 86400):
+        try:
+            data = get(pick["url"])
+        except Exception as e:
+            if age is None:
+                raise
+            print(f"  {d['id']}: not downloaded today ({type(e).__name__}), using the copy from before", flush=True)
+            return path
+        # written aside and then renamed, so that a run stopped halfway never leaves half a file that looks new
+        part = path.with_name(path.name + ".part")
+        part.write_bytes(data)
+        part.replace(path)
     return path
+
+
+def before(name: str, empty):
+    """What the last library held, for a part that could not be made today: better than sending nothing."""
+    try:
+        return json.loads(OUT.read_text(encoding="utf-8"))[name]
+    except (OSError, ValueError, KeyError):
+        return empty
+
+
+def cached(name: str, inputs: list[Path], make):
+    """What make() gave last time, as long as the files it read are the same. Delete the cache folder to start over."""
+    key = [VERSION, [[p.name, p.stat().st_size, int(p.stat().st_mtime)] for p in inputs]]
+    file = DIR / "cache" / f"{name}.json"
+    try:
+        old = json.loads(file.read_text(encoding="utf-8"))
+        if old["key"] == key:
+            return old["value"]
+    except (OSError, ValueError, KeyError):
+        pass
+    value = make()
+    file.parent.mkdir(exist_ok=True)
+    file.write_text(json.dumps({"key": key, "value": value}), encoding="utf-8")
+    return value
+
+
+def condensed(path: Path) -> dict:
+    """What the website shows of one dataset: its newest rows."""
+    frame, total = newest(path, ROWS)
+    frame = frame[[c for c in frame.columns if c not in HIDE and not c.endswith("_pan") and frame[c].notna().any()][:COLS]]
+    return {"cols": list(frame.columns), "rows": cells(frame), "total": total}
 
 
 def date_column(cols) -> str | None:
@@ -193,17 +239,19 @@ def cricket(paths: dict[str, Path]) -> list:
 def main():
     DIR.mkdir(parents=True, exist_ok=True)
     sets, paths = [], {}
-    for d in catalogue():
+    listed = catalogue()
+    # the server is slow to send, so four are asked for at a time
+    with ThreadPoolExecutor(4) as pool:
+        asked = {d["id"]: pool.submit(fetch, d) for d in listed if d["id"] not in SKIP}
+    for d in listed:
         meta = {"id": d["id"], "app": d["app"], "title": d["title"], "about": d.get("description", "")[:400], "by": d.get("publisher", ""), "covers": d.get("coverage", ""),
                 "files": [[f["format"], f["url"]] for f in d.get("files", [])][:3], "cols": [], "rows": [], "total": d.get("row_count")}
         if d["id"] not in SKIP:
             try:
-                path = fetch(d)
+                path = asked[d["id"]].result()
                 if path:
                     paths[d["id"]] = path
-                    frame, total = newest(path, ROWS)
-                    frame = frame[[c for c in frame.columns if c not in HIDE and not c.endswith("_pan") and frame[c].notna().any()][:COLS]]
-                    meta.update(cols=list(frame.columns), rows=cells(frame), total=total)
+                    meta.update(cached(d["id"], [path], lambda: condensed(path)))
             except Exception as e:
                 meta["about"] = f"Could not be read today. {meta['about']}"
                 print(f"  {d['id']}: {type(e).__name__}: {str(e)[:120]}", flush=True)
@@ -212,10 +260,12 @@ def main():
     out = {"at": dt.datetime.now(dt.timezone.utc).isoformat(), "datasets": sets}
     for name, make in (("companies", companies), ("funds", funds), ("cricket", cricket)):
         try:
-            out[name] = make(paths)
+            # fund returns come from the network, so only the other two can be kept
+            used = [p for k, p in sorted(paths.items()) if k.startswith("vigil." if name == "companies" else "cricket.")]
+            out[name] = make(paths) if name == "funds" else cached(name, used, lambda: make(paths))
         except Exception as e:
             print(f"  {name} not built: {type(e).__name__}: {str(e)[:200]}", flush=True)
-            out[name] = {} if name != "cricket" else []
+            out[name] = before(name, {} if name != "cricket" else [])
     OUT.write_text(json.dumps(out), encoding="utf-8")
     print(f"library: {len(sets)} datasets, {len(out['companies'])} companies, {len(out['funds'].get('rows', []))} funds, {OUT.stat().st_size / 1e6:.1f} MB")
 

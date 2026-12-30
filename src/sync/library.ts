@@ -10,7 +10,7 @@ import { canSync, seal, siteSecret } from "./snapshot.js";
 
 process.env.PYTHONPATH = path.resolve("research_py");
 process.env.PYTHONIOENCODING = "utf-8";
-const built = spawnSync("python", ["-u", "-m", "quant.library"], { stdio: "inherit", env: process.env, timeout: 45 * 60_000 });
+const built = spawnSync("python", ["-u", "-m", "quant.library"], { stdio: "inherit", env: process.env });
 if (!canSync()) { console.log("website not set up in .env, nothing sent"); process.exit(built.status ?? 1); }
 const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
 
