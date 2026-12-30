@@ -69,6 +69,10 @@ try {
 } catch (err) {
   steps.push({ name: "Headline record", ok: false, detail: (err as Error).message.slice(0, 200) });
 }
+// today's exchange files and the risk ratings made from them, before the tests decide tomorrow's orders
+const rated = await run(["-u", "-W", "ignore", "-m", "quant.morning", "refresh"], 30, process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
+const written = /crash risk written for [^:]+/.exec(rated.out)?.[0];
+steps.push({ name: "Risk ratings", ok: rated.code === 0 && !!written, detail: written ?? lastLine(rated.out) });
 // each test has its own file, so four run side by side
 const sessions = fs.readdirSync("state").flatMap((f) => /^paper_(?!demo)(.+)\.json$/.exec(f)?.[1] ?? []);
 for (let i = 0; i < sessions.length; i += 4) {

@@ -253,6 +253,11 @@ function handle(req, res) {
         // orders go to the website's account when there is one; starting and removing tests stays on this computer
         const answer = hasCloudAccount() && ["order", "cancel", "reset"].includes(b.action) ? { note: await cloudAction(b) } : paperAction(b);
         if (b.action === "order" && b.side === "buy" && weakToday().includes(String(b.symbol ?? "").toUpperCase())) answer.note = `${answer.note ?? ""} Note: this morning's model expects ${String(b.symbol).toUpperCase()} to fall today.`.trim();
+        if (b.action === "order" && b.side === "buy") {
+          const s = String(b.symbol ?? "").toUpperCase(), c = read("state/crash.json");
+          const why = [c?.third?.includes(s) ? "in the riskiest third for a 15% fall within five days" : "", c?.avoid?.includes(s) ? "tagged avoid for now" : ""].filter(Boolean);
+          if (why.length) answer.note = `${answer.note ?? ""} Warning: ${s} is ${why.join(" and ")}.`.trim();
+        }
         send(200, JSON.stringify(answer));
         sendSoon();
       } catch (e) { send(200, JSON.stringify({ error: e.message })); }

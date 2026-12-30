@@ -18,17 +18,17 @@ if ($Remove) {
 }
 
 $node = (Get-Command node).Source
-function Add-Task($name, $script, $trigger, $about) {
+function Add-Task($name, $script, $trigger, $about, $hours = 1) {
   if ($IfMissing -and (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue)) { return }
   # conhost --headless keeps a console window from appearing
   $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" -Argument "--headless `"$node`" --import tsx $script" -WorkingDirectory $root
   # StartWhenAvailable: a run missed because the PC was off happens at the next chance
-  $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 1)
+  $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours $hours)
   Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Settings $settings -Description $about -Force | Out-Null
   Write-Output "Scheduled '$name'. Next run: $((Get-ScheduledTaskInfo -TaskName $name).NextRunTime)"
 }
 
-Add-Task "Algoveda evening job" "src\jobs\evening.ts" (New-ScheduledTaskTrigger -Daily -At $At) "Algoveda: fresh prices, headlines, forecasts, practice portfolios. Log in $root\logs"
+Add-Task "Algoveda evening job" "src\jobs\evening.ts" (New-ScheduledTaskTrigger -Daily -At $At) "Algoveda: fresh prices, headlines, forecasts, practice portfolios. Log in $root\logs" 2
 # these two need the Supabase keys
 $env_ = Join-Path $root ".env"
 if ((Test-Path $env_) -and (Select-String -Path $env_ -Pattern "^SUPABASE_SERVICE_ROLE_KEY=." -Quiet)) {

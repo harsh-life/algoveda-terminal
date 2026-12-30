@@ -2,6 +2,7 @@
 and later note what each one did. Lists are never changed once written.
 
     python -m quant.morning          (repo root) score earlier lists, then record this morning's
+    python -m quant.morning refresh  only bring the exchange files, filings and risk ratings up to date
     python -m quant.morning show     what the record says so far
 
 Three lists a day: "all sizes", the 5 weakest of every share trading Rs 5 crore a day; "large", 10 trading
@@ -190,4 +191,4 @@ def show() -> None:
 
 if __name__ == "__main__":
     warnings.filterwarnings("ignore")
-    show() if sys.argv[1:] == ["show"] else record()
+    {"show": show, "refresh": refresh}.get(sys.argv[1] if len(sys.argv) > 1 else "", record)()

@@ -16,7 +16,10 @@
     const t = india(), seconds = t.getUTCHours() * 3600 + t.getUTCMinutes() * 60 + t.getUTCSeconds(), left = 9 * 3600 + 15 * 60 - seconds;
     const count = data.tradingDay && left > 0 && left <= 600 ? `<span class="pill a" style="font-size:15px">Opens in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</span>` : "";
     el.className = "card";
-    el.innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:14px">${index("NIFTY 50", data.nifty)}${index("SENSEX", data.sensex)}${count}<span class="mute">${esc(data.tradingDay ? data.message : "No trading today")}${problem ? ` · ${esc(problem)}` : ""}</span></div>`;
+    const b = data.breadth;
+    const share = b ? b.down / (b.up + b.down) : 0;
+    const mood = b ? `<span title="Of the 500 largest shares, against yesterday's close"><b>${b.up}</b> <span class="pos">up</span> <b>${b.down}</b> <span class="neg">down</span></span>${share >= 0.8 ? ` <span class="pill r" title="Most shares are falling. In 2024-26 such days did not, on average, keep falling after the first hour, so this is not a reason to sell in a hurry">broad selloff</span>` : ""}` : "";
+    el.innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:14px">${index("NIFTY 50", data.nifty)}${index("SENSEX", data.sensex)}${mood}${count}<span class="mute">${esc(data.tradingDay ? data.message : "No trading today")}${problem ? ` · ${esc(problem)}` : ""}</span></div>`;
   }
 
   function held() {

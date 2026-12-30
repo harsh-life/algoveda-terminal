@@ -276,7 +276,7 @@ const FNS: Fn[] = [
       const fc = readJson<{ asOf: string; byGap: Record<string, unknown>[] }>("signals/forecast_today.json");
       if (!fc) throw new Error("No forecast yet. Run: npm run bot -- predict");
       return { title: "Opening forecast", asOf: fc.asOf, source: "online forecaster", blocks: [
-        text("Estimates that are often wrong. See TRACK for what they really earned. Made again by the evening job at 7 pm each day, or when you press Replay and forecast."),
+        text("Estimates that are often wrong. Do not buy these at the open: from 2019 to 2026 the 15 best opened about 0.5% higher, then lost about 0.5% by the close. See TRACK for what they really earned. Made again by the evening job at 7 pm each day, or when you press Replay and forecast."),
         { type: "table", columns: [col("symbol", "Stock", "sym"), col("close", "Close"), col("gapPct", "Expected open", "pct"), col("gapBand", "Range, plus or minus"), col("r5Pct", "5 day view", "pct")], rows: fc.byGap.slice(0, 25) },
       ] };
     },

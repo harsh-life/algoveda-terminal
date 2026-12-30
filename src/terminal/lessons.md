@@ -184,7 +184,7 @@ example: Share +30%, Nifty +10% over a year: 20 points stronger.
 up: Up 100%+ in a year: +0.30 / +0.26 on average, with much larger swings.
 down: Down 30%+ in a year: -0.30 / -0.20.
 found: One month moves did not repeat reliably (+0.11 / -0.04 after a 20% rise).
-mistake: Chasing last week's winner.
+mistake: Chasing last week's winner. When buying strong shares, the middle of the opening has been the dear moment: 2019-26, they opened about 0.3% up and lost about 0.2% by the close.
 see: TCS DES ; TCS RV ; EQS r1y > 50
 q: Does a strong month predict a strong week?
 a: Not reliably.
@@ -308,7 +308,7 @@ what: A fixed order, so you do not start from the share you already like.
 how: 1. World and overnight (WEI, FX, WN). 2. Breadth and VIX (MOOD). 3. FII and DII (FII, POI). 4. Sectors (SEC). 5. Only then the share (DES, TA, DLV, ANN).
 example: World weak, 80% of shares falling, VIX up: a day for small size or none.
 found: After days when 80% or more of shares rose or fell, the next 5 days were close to ordinary.
-mistake: Turning one big day into a view about the week.
+mistake: Turning one big day into a view about the week. Nor does a bad first hour: on days in 2024-26 when 80% of shares were down by 10:15, the rest of the day averaged about zero.
 see: WEI ; MOOD ; FII ; SEC
 q: Most shares fell today. Will they fall all week?
 a: Our test found the next 5 days about ordinary.
@@ -570,7 +570,7 @@ what: Much of the movement sits between the close and the next open, and it is s
 how: Forecasters tested on unseen days.
 example: Online forecaster: +0.58% a day before costs, +0.23% after realistic costs. Its error on the gap size (1.04%) is no better than guessing zero (0.96%).
 found: World markets predict the market-wide opening (correlation 0.41), not which share. A small slip in the opening price removes much of the edge.
-mistake: Reading the expected percentage as a price target.
+mistake: Buying the picks at the open. From 2019 to 2026 the 15 best opened about +0.5% to +0.6% and then lost about 0.5% to 0.7% by the close.
 see: FCST ; TRACK
 q: What is the forecast good for?
 a: Ranking and staying in cash, not exact size.

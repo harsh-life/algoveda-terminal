@@ -48,10 +48,11 @@ export async function holidays(): Promise<string[]> {
 }
 
 export async function marketNow() {
-  const [status, shut, sensex] = await Promise.all([
+  const [status, shut, sensex, indices] = await Promise.all([
     getJson<{ marketState: { market: string; marketStatus: string; marketStatusMessage: string; tradeDate: string; last: number; variation: number; percentChange: number }[] }>("nse-status", "https://www.nseindia.com/api/marketStatus", 10).catch(() => null),
     holidays().catch(() => [] as string[]),
     bseSensex().catch(() => null),
+    getJson<{ data: { index: string; advances?: string | number; declines?: string | number }[]; timestamp?: string }>("nse-indices", "https://www.nseindia.com/api/allIndices", 30).catch(() => null),
   ]);
   const cash = status?.marketState.find((m) => m.market === "Capital Market");
   const day = new Date(Date.now() + IST).getUTCDay();
@@ -60,7 +61,16 @@ export async function marketNow() {
     message: cash?.marketStatusMessage ?? "The exchange did not answer",
     nifty: cash ? { price: Number(cash.last), change: Number(cash.percentChange), points: Number(cash.variation), asOf: cash.tradeDate } : null,
     sensex,
+    breadth: breadthOf(indices),
   };
+}
+
+/** How many of the 500 largest shares are up and down; null unless the exchange's figure is stamped today. */
+export function breadthOf(r: { data: { index: string; advances?: string | number; declines?: string | number }[]; timestamp?: string } | null, now = Date.now()) {
+  const x = r?.data.find((i) => i.index === "NIFTY 500");
+  if (!x || !r?.timestamp || indiaDay(Date.parse(`${r.timestamp.replace(/-/g, " ")} GMT+0530`)) !== indiaDay(now)) return null;
+  const up = Number(x.advances), down = Number(x.declines);
+  return up + down > 0 ? { up, down } : null;
 }
 
 const NSE_QUOTE = "https://www.nseindia.com/api/NextApi/apiClient/GetQuoteApi?functionName=getSymbolData&marketType=N";
