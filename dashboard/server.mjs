@@ -107,7 +107,8 @@ const JOBS = {
   picks: { label: "Building tonight's shortlist", steps: () => [quant("today", "--fast"), quant("today", "--target", "y_gap1", "--fast")] },
   forecast: { label: "Forecasting tomorrow's openings", steps: () => [globals, tsx("predict")] },
   paper: { label: "Updating the practice portfolio", steps: paperSteps },
-  daily: { label: "Evening routine: prices, forecasts, shortlist, practice portfolio", steps: () => [tsx("fetch", "--workers", "4"), globals, tsx("history", "gold"), tsx("predict"), quant("today", "--fast"), quant("today", "--target", "y_gap1", "--fast"), { cmd: py, args: ["-u", "-m", "quant.movers", "--today"], optional: true }, ...paperSteps()] },
+  // the very job the 7 pm timer runs; a failed step is listed on the overview rather than stopping the bar
+  daily: { label: "Evening routine", steps: () => [{ ...script("src/jobs/evening.ts"), optional: true }] },
 };
 
 // how long each task took last time, for saying how long one has left
@@ -147,12 +148,15 @@ function startJob(name, custom) {
   // one program, its output kept in one piece; true unless a needed one failed
   // alone, its output shows as it comes; side by side, each one's is held so that the logs do not mix
   const one = (st, alone, within) => new Promise((done) => {
+    st.counted = st.args.includes("src/jobs/evening.ts");
     let out = `\n> ${path.basename(st.cmd, ".exe")} ${st.args.join(" ")}\n`;
     const child = spawn(st.cmd, st.args, { cwd: root, env });
     const take = (b) => {
       const said = b.toString();
       // programs that count their way through, such as "... 725/1566"
-      for (const m of said.matchAll(/\b(\d+)\/(\d+)\b/g)) if (alone && +m[2] > 20 && +m[1] <= +m[2]) within(+m[1] / +m[2]);
+      const evening = [...said.matchAll(/Evening step (\d+)\/(\d+)/g)].at(-1);
+      if (evening) { st.counted = true; within((+evening[1] - 1) / +evening[2]); }
+      if (!st.counted) for (const m of said.matchAll(/\b(\d+)\/(\d+)\b/g)) if (alone && +m[2] > 20 && +m[1] <= +m[2]) within(+m[1] / +m[2]);
       if (alone) add(said); else out += said;
     };
     if (alone) { add(out); out = ""; }

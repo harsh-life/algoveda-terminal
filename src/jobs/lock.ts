@@ -1,0 +1,31 @@
+// One evening run at a time, whether the timer or the dashboard button started it: both write the same files.
+import fs from "node:fs";
+
+export type Holder = { pid: number; since: string };
+
+/** Who holds the lock, or null when nobody does. A lock left behind by a run that died does not count. */
+export function holder(file: string): Holder | null {
+  try {
+    const h = JSON.parse(fs.readFileSync(file, "utf8")) as Holder;
+    // process numbers get reused, so a very old lock is not believed
+    if (Date.now() - Date.parse(h.since) > 6 * 3_600_000) return null;
+    process.kill(h.pid, 0); // throws when no such process is running
+    return h;
+  } catch {
+    return null;
+  }
+}
+
+/** True when the lock is now ours. */
+export function take(file: string): boolean {
+  for (let tries = 0; tries < 2; tries++) {
+    try {
+      fs.writeFileSync(file, JSON.stringify({ pid: process.pid, since: new Date().toISOString() }), { flag: "wx" });
+      return true;
+    } catch {
+      if (holder(file)) return false;
+      fs.rmSync(file, { force: true });
+    }
+  }
+  return false;
+}

@@ -1,5 +1,6 @@
 // The dashboard's front page: practice money, waiting orders, market state and warnings in one place.
 import fs from "node:fs";
+import { holder } from "../jobs/lock.js";
 import { readBars } from "../data/store.js";
 import { closes, sma } from "../indicators.js";
 import type { Bar } from "../types.js";
@@ -82,6 +83,7 @@ export function overview() {
     sessions: list,
     warnings: news.filings.filter((f) => f.kind.startsWith("Warning") && mine.has(f.symbol)).map((f) => ({ symbol: f.symbol, kind: f.kind, text: f.text })),
     mood: news.market,
+    eveningSince: holder("state/evening.lock")?.since ?? null,
     evening: evening ? { at: evening.finishedAt as string, failed: (evening.steps as { name: string; ok: boolean }[]).filter((s) => !s.ok).map((s) => s.name) } : null,
     scorecard: read("config/scorecard.json"),
   };
