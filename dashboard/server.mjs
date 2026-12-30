@@ -12,6 +12,7 @@ import { overview } from "../src/terminal/overview.ts";
 import { events } from "../src/terminal/events.ts";
 import { canSync, pushSnapshot } from "../src/sync/snapshot.ts";
 import { manualView, placeOrder, cancelOrder, resetManual } from "../src/terminal/manual.ts";
+import { liveQuotes, marketNow } from "../src/terminal/live.ts";
 import { cloudAction, cloudSymbols, cloudView, hasCloudAccount } from "../src/sync/account.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -81,7 +82,9 @@ const jobs = new Map();
 let running = null;
 const py = process.platform === "win32" ? "python" : "python3";
 const env = { ...process.env, ALGOVEDA_DATA: DATA, PYTHONPATH: path.join(root, "research_py"), PYTHONIOENCODING: "utf-8" };
-const tsx = (...a) => ({ cmd: "npx", args: ["tsx", "src/cli.ts", ...a] });
+// node itself, so that no command shell is needed to start anything
+const script = (...a) => ({ cmd: process.execPath, args: ["--import", "tsx", ...a] });
+const tsx = (...a) => script("src/cli.ts", ...a);
 const quant = (...a) => ({ cmd: py, args: ["-u", "-m", "quant.run", ...a] });
 // if this download fails the forecast still runs, on the older overnight figures
 const globals = { cmd: py, args: ["-u", "-m", "quant.global_data"], optional: true };
@@ -92,7 +95,11 @@ const paperSteps = () => {
   return names.length ? [names.map((n) => tsx("paper", "run", n))] : [tsx("paper", "init", "practice", "--profile", "shield"), tsx("paper", "run", "practice")];
 };
 const JOBS = {
-  news: { label: "Getting headlines", steps: () => [{ cmd: "npx", args: ["tsx", "src/terminal/news.ts"] }] },
+  // the US market pages have their own two buttons
+  pumps: { label: "Checking shares that have shot up", steps: () => [{ cmd: py, args: ["-u", "-m", "quant.pumps", "now"] }] },
+  usNews: { label: "Getting US headlines", steps: () => [script("src/sync/us.ts")] },
+  usPrices: { label: "Downloading fresh US prices", steps: () => [script("src/sync/us.ts", "--fresh")] },
+  news: { label: "Getting headlines", steps: () => [script("src/terminal/news.ts")] },
   refresh: { label: "Downloading fresh prices", steps: () => [tsx("fetch", "--workers", "4")] },
   learn: { label: "Learning from the latest results", steps: () => [quant("all", "--fast", "--sample-every", "4"), quant("all", "--target", "y_gap1", "--fast", "--sample-every", "4")] },
   picks: { label: "Building tonight's shortlist", steps: () => [quant("today", "--fast"), quant("today", "--target", "y_gap1", "--fast")] },
@@ -138,8 +145,8 @@ function startJob(name, custom) {
   // one program, its output kept in one piece; true unless a needed one failed
   // alone, its output shows as it comes; side by side, each one's is held so that the logs do not mix
   const one = (st, alone, within) => new Promise((done) => {
-    let out = `\n> ${st.cmd} ${st.args.join(" ")}\n`;
-    const child = spawn(st.cmd, st.args, { cwd: root, env, shell: process.platform === "win32" });
+    let out = `\n> ${path.basename(st.cmd, ".exe")} ${st.args.join(" ")}\n`;
+    const child = spawn(st.cmd, st.args, { cwd: root, env });
     const take = (b) => {
       const said = b.toString();
       // programs that count their way through, such as "... 725/1566"
@@ -257,6 +264,11 @@ function handle(req, res) {
   if (url.pathname === "/api/events") {
     try { return send(200, JSON.stringify(events())); } catch (e) { return send(200, JSON.stringify({ error: e.message })); }
   }
+  if (url.pathname === "/api/live") {
+    liveNow().then((r) => send(200, JSON.stringify(r)), (e) => send(200, JSON.stringify({ error: e.message })));
+    return;
+  }
+  if (url.pathname === "/api/pumps") return send(200, JSON.stringify(read("state/pumps.json") ?? {}));
   if (url.pathname === "/api/leaders") {
     try { return send(200, JSON.stringify(leaders())); } catch (e) { return send(200, JSON.stringify({ error: e.message })); }
   }
@@ -287,6 +299,21 @@ function handle(req, res) {
   const file = path.join(here, "public", path.normalize(rel).replace(/^(\.\.[/\\])+/, ""));
   if (!file.startsWith(path.join(here, "public")) || !fs.existsSync(file)) return send(404, "Not found", "text/plain");
   send(200, fs.readFileSync(file), TYPES[path.extname(file)] ?? "application/octet-stream");
+}
+
+// the account is asked for at most twice a minute; the prices beside it are fresher than that
+let account = null, accountAt = 0;
+async function liveNow() {
+  if (Date.now() - accountAt > 30_000) {
+    accountAt = Date.now();
+    account = hasCloudAccount() ? await cloudView().catch(() => account) : manualView();
+  }
+  const groups = [
+    ...(account ? [{ name: "your account", note: "A waiting order here fills at the live price while the market is open.", holdings: account.holdings.map((h) => ({ symbol: h.symbol, qty: h.qty, paid: h.paid })), waiting: account.open.map((o) => ({ symbol: o.symbol, qty: o.qty, side: o.side })) }] : []),
+    ...overview().sessions.map((s) => ({ name: `practice test "${s.name}"`, note: "The bot's own test. Its waiting orders are recorded at this morning's opening price when the 7 pm run brings the day's prices, so they keep showing as waiting until then.", holdings: s.positions.map((x) => ({ symbol: x.symbol, qty: x.qty, paid: x.bought })), waiting: s.pending.map((o) => ({ symbol: o.symbol, qty: o.qty, side: o.side })) })),
+  ];
+  const quotes = await liveQuotes(groups.flatMap((g) => [...g.holdings, ...g.waiting].map((x) => x.symbol)));
+  return { ...(await marketNow()), groups, quotes };
 }
 
 http.createServer((req, res) => {

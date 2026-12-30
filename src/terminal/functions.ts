@@ -14,7 +14,8 @@ import { col, f, need, p, text, type Block, type Column, type Fn, type Result } 
 import { ONLINE, liveQuote, quoteBlock } from "./online.js";
 import { ANALYTICS } from "./analytics.js";
 import { READING } from "./reading.js";
-import { RISK } from "./risk.js";
+import { DEEP } from "./deep.js";
+import { RISK, changes, sortino, worstFall } from "./risk.js";
 import { WORLD_FNS } from "./world.js";
 import { healthList, offline } from "../sources/http.js";
 import { hasRecords, records, warnings } from "./company.js";
@@ -66,6 +67,8 @@ const FNS: Fn[] = [
           { label: "RSI 14", value: f(r.rsi, 0), note: r.rsi >= 70 ? "stretched upward" : r.rsi <= 30 ? "stretched downward" : "middle of range" },
           { label: "Turnover", value: `${f(r.turnover, 1)} cr`, note: `today's volume ${f(r.volratio, 1)}x the 20 day average` },
           { label: "Volatility", value: p(r.vol, 0).replace("+", ""), note: "annualised, 60 days" },
+          { label: "Worst fall, 1 year", value: p(worstFall(b.slice(-253).map((x) => x.c)), 1), note: "from a high to a later low", tone: -1 },
+          { label: "Sortino, 1 year", value: f(sortino(changes(b.slice(-253).map((x) => x.c)))), note: "return against downward swings; over 1 is good" },
           ...(mine ? [{ label: "Opening forecast", value: p(mine.gapPct), note: `made on ${fc!.asOf}, right ${mine.hitRate == null ? "n/a" : Math.round(mine.hitRate * 100) + "%"} so far`, tone: mine.gapPct }] : []),
         ] },
         { type: "line", title: "Last year", points: b.slice(-252).map((x) => ({ t: x.t, v: x.c })) },
@@ -349,6 +352,7 @@ const FNS: Fn[] = [
   },
   ...ONLINE,
   ...ANALYTICS,
+  ...DEEP,
   ...READING,
   ...RISK,
   ...WORLD_FNS,
@@ -423,7 +427,7 @@ export async function runCommand(input: string, loaded?: string): Promise<Result
   const parsed = parseCommand(input, (s) => known.has(s) || hasRecords(s));
   const fn = BY_CODE.get(parsed.code)!;
   // Carry the loaded stock into functions that need one. CN, COMP and W mean the whole list without it.
-  const carry = fn.symbol && !["CN", "COMP", "W", "ANN", "DLV", "DEALS", "SHP", "NA"].includes(fn.code);
+  const carry = fn.symbol && !["CN", "COMP", "W", "ANN", "DLV", "DEALS", "SHP", "NA", "FUT"].includes(fn.code);
   const symbol = parsed.symbol ?? (carry && loaded && (known.has(loaded) || hasRecords(loaded)) ? loaded : undefined);
   return { code: fn.code, ...(await fn.run({ symbol, args: parsed.args })) };
 }

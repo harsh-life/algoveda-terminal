@@ -5,7 +5,7 @@
 param([string]$At = "19:00", [switch]$Remove, [switch]$IfMissing)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-$names = "Algoveda evening job", "Algoveda news database", "Algoveda website sync", "Algoveda weekly model test", "Algoveda US data"
+$names = "Algoveda evening job", "Algoveda news database", "Algoveda website sync", "Algoveda weekly model test", "Algoveda US data", "Algoveda morning record"
 
 if ($Remove) {
   foreach ($name in $names) {
@@ -36,6 +36,17 @@ if ((Test-Path $env_) -and (Select-String -Path $env_ -Pattern "^SUPABASE_SERVIC
   $every = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Minutes 30)
   Add-Task "Algoveda US data" "src\sync\us.ts --fresh" (New-ScheduledTaskTrigger -Daily -At "08:15") "Algoveda: US prices after their close, US news and SEC contact"
   Add-Task "Algoveda website sync" "src\sync\snapshot.ts --unless-dashboard" $every "Algoveda: refreshes the website while the dashboard is closed"
+}
+
+# before the market opens: writes down the model's picks, places nothing. Wakes a sleeping computer
+if (Test-Path (Join-Path $root "bhav\cm*.csv")) {
+  $name = "Algoveda morning record"
+  if (-not ($IfMissing -and (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue))) {
+    $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" -Argument "--headless cmd /c `"$root\scripts\morning.cmd`"" -WorkingDirectory $root
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -WakeToRun -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 1)
+    Register-ScheduledTask -TaskName $name -Action $action -Trigger (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday, Tuesday, Wednesday, Thursday, Friday -At "08:15") -Settings $settings -Description "Algoveda: the intraday model's picks, written before the open. Record in $root\state\morning_record.csv" -Force | Out-Null
+    Write-Output "Scheduled '$name'. Next run: $((Get-ScheduledTaskInfo -TaskName $name).NextRunTime)"
+  }
 }
 
 # needs the Kaggle key in your user folder; Saturday, after the week's last prices are out

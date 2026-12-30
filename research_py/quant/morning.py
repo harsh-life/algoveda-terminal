@@ -1,0 +1,165 @@
+"""The morning record: before 9:00, write down the shares the intraday model expects to fall, place no order,
+and later note what each one did. Lists are never changed once written.
+
+    python -m quant.morning          (repo root) score earlier lists, then record this morning's
+    python -m quant.morning show     what the record says so far
+
+Two lists a day: "all sizes", the 5 weakest of every share trading Rs 5 crore a day, and "large", 10 trading
+Rs 20 crore a day with at most one from a business group. Put y or n under broker_allowed in
+state/morning_record.csv to say whether your broker would have let you sell that share short.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import subprocess
+import sys
+import time
+import warnings
+from pathlib import Path
+
+import lightgbm as lgb
+import numpy as np
+import pandas as pd
+
+from .intraday import features, panel, train
+from .short_open import bhav, charges
+
+RECORD = Path("state/morning_record.csv")
+MODEL, COLUMNS = Path("state/intraday_model.txt"), Path("state/intraday_model.json")
+SLIPPAGE = 0.1  # percent, taken off every trade in the record
+FIELDS = ["day", "list", "rank", "symbol", "expected", "recorded_at", "prices_to", "late", "broker_allowed", "open", "close", "net_pct", "note"]
+
+
+def run(*cmd) -> None:
+    env = {**__import__("os").environ, "PYTHONPATH": "research_py", "PYTHONIOENCODING": "utf-8"}
+    r = subprocess.run(cmd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
+    print("\n".join((r.stdout + r.stderr).strip().splitlines()[-2:]), flush=True)
+
+
+def pumps_now() -> None:
+    from .pumps import now
+    now()
+
+
+def refresh() -> None:
+    """Each source on its own: one that fails leaves the older figures and is named in the log."""
+    days = [dt.datetime.strptime(f.name[2:11], "%d%b%Y").date() for f in Path("bhav").glob("cm*.csv")]
+    start = max(days) - dt.timedelta(days=7)
+    for n in range((dt.date.today() - start).days + 1):  # a day asked for too early was remembered as a holiday
+        Path(f"bhav/.none_{start + dt.timedelta(n)}").unlink(missing_ok=True)
+    from .events import fetch
+    from .events_deep import deals
+    for name, job in [("NSE prices", lambda: run(sys.executable, "-m", "quant.bhav_download", str(start))),
+                      ("delivery", lambda: run(sys.executable, "-m", "quant.delivery")),
+                      ("world markets", lambda: run(sys.executable, "-m", "quant.global_data")),
+                      ("filings", lambda: fetch(update=True)), ("bulk deals", lambda: deals(update=True)), ("risky shares", pumps_now)]:
+        try:
+            job()
+            print(f"{name}: done", flush=True)
+        except Exception as e:
+            print(f"{name}: not updated ({str(e)[:150]})", flush=True)
+
+
+def read() -> pd.DataFrame:
+    if not RECORD.exists():
+        return pd.DataFrame(columns=FIELDS)
+    return pd.read_csv(RECORD, dtype={"broker_allowed": str, "note": str, "day": str, "prices_to": str})
+
+
+def score(log: pd.DataFrame, prices: pd.DataFrame) -> pd.DataFrame:
+    """Sold at the official open, bought back at the official close of the same day, charges and slippage taken."""
+    log = log.astype({"note": object, "broker_allowed": object, "open": float, "close": float, "net_pct": float})
+    by = prices.set_index(["s", "t"]).sort_index()
+    newest = prices["t"].max()
+    for i, row in log[log["net_pct"].isna() & log["note"].isna()].iterrows():
+        day = pd.Timestamp(row["day"])
+        if day > newest:
+            continue
+        if (row["symbol"], day) not in by.index:
+            log.loc[i, "note"] = "did not trade (or the market was shut)"
+            continue
+        p = by.loc[(row["symbol"], day)]
+        if p["series"] != "EQ":
+            log.loc[i, "note"] = "trade to trade: cannot be shorted"
+            continue
+        rise = (p["c"] / p["prev"] - 1) * 100
+        cover = p["c"]
+        if p["h"] - p["c"] < 0.001 * p["c"] and (4.8 < rise < 5.1 or 9.8 < rise < 10.1 or rise > 19.8):
+            later = by.loc[row["symbol"]].loc[day + pd.Timedelta(days=1):]
+            if later.empty:
+                continue  # locked at its upper limit: bought back at the next open, not yet known
+            cover = later["o"].iloc[0]
+        log.loc[i, ["open", "close", "net_pct"]] = [p["o"], cover, round((1 - cover / p["o"]) * 100 - charges() - SLIPPAGE, 3)]
+    return log
+
+
+def model(d: pd.DataFrame) -> tuple[lgb.Booster, list[str]]:
+    """Trained on everything known so far, and again once it is a month old."""
+    if MODEL.exists() and COLUMNS.exists() and time.time() - MODEL.stat().st_mtime < 30 * 86400:
+        cols = json.loads(COLUMNS.read_text())
+        if set(cols) <= set(d.columns):
+            return lgb.Booster(model_file=str(MODEL)), cols
+    cols = features(d)
+    target = d["y"] - d.groupby("t")["y"].transform("mean")
+    m = train(d, cols, target, d["y"].notna().to_numpy())
+    m.save_model(str(MODEL))
+    COLUMNS.write_text(json.dumps(cols))
+    return m, cols
+
+
+def group_of(symbols: pd.Series) -> pd.Series:
+    sector = {x["local"]: x.get("sector") for x in json.loads(Path("config/universe_751.json").read_text(encoding="utf-8"))["symbols"]}
+    adani = symbols.str.startswith("ADANI") | symbols.isin(["ATGL", "AWL", "ACC", "AMBUJACEM", "NDTV"])
+    return symbols.map(sector).fillna(symbols).where(~adani, "Adani")
+
+
+def lists(today: pd.DataFrame) -> list[tuple[str, int, str, float]]:
+    today = today.sort_values("pred")
+    large = today[today["turnover"] >= 2e8]
+    large = large[~group_of(large["s"]).duplicated()]
+    return [(name, rank, r.s, round(float(r.pred), 3)) for name, rows in (("all sizes", today.head(5)), ("large", large.head(10)))
+            for rank, r in enumerate(rows.itertuples(), 1)]
+
+
+def record() -> None:
+    refresh()
+    now = dt.datetime.now()
+    day = pd.Timestamp(now.date())
+    log = read()
+    d = panel(today=day).reset_index(drop=True)
+    d = d[d["t"] < day]
+    log = score(log, bhav())
+    log.to_csv(RECORD, index=False)
+    if day.weekday() >= 5 or str(day.date()) in set(log["day"]):
+        return print("no new list: a weekend, or this morning's is already written")
+    last = d["t"].max()
+    if (day - last).days > 5:
+        return print(f"no list: the newest prices are from {last:%d %b}, too old")
+    m, cols = model(d)
+    today = d[d["t"] == last].copy()
+    today["pred"] = m.predict(today[cols])
+    stamp = dt.datetime.now()
+    rows = [{"day": str(day.date()), "list": name, "rank": rank, "symbol": s, "expected": pred, "recorded_at": stamp.strftime("%H:%M"),
+             "prices_to": str(last.date()), "late": stamp.time() >= dt.time(9, 0)} for name, rank, s, pred in lists(today)]
+    pd.concat([log, pd.DataFrame(rows, columns=FIELDS)], ignore_index=True).to_csv(RECORD, index=False)
+    print(f"recorded {stamp:%H:%M} for {day:%d %b}, from prices to {last:%d %b}" + (" (LATE: after 9:00, left out of the totals)" if rows[0]["late"] else ""))
+    for name in ("all sizes", "large"):
+        print(f"  {name}: " + ", ".join(r["symbol"] for r in rows if r["list"] == name))
+
+
+def show() -> None:
+    log = read()
+    if log.empty:
+        return print("nothing recorded yet")
+    done = log[log["net_pct"].notna() & ~log["late"].astype(bool)]
+    print(f"{log['day'].nunique()} mornings recorded, {done['day'].nunique()} with results. Each after charges and {SLIPPAGE}% slippage.")
+    for name, x in done.groupby("list"):
+        for label, y in (("every pick", x), ("only those your broker allowed", x[x["broker_allowed"].astype(str).str.lower() == "y"])):
+            if len(y):
+                print(f"  {name:10} {label:32} {len(y):4} trades, {y['net_pct'].mean():+.2f}% each, {(y['net_pct'] > 0).mean() * 100:.0f}% won")
+
+
+if __name__ == "__main__":
+    warnings.filterwarnings("ignore")
+    show() if sys.argv[1:] == ["show"] else record()

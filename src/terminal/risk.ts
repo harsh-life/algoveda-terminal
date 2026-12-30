@@ -18,6 +18,35 @@ export function tailRisk(returns: number[], level = 0.95) {
   return { var: -sorted[n - 1], shortfall: -sorted.slice(0, n).reduce((a, b) => a + b, 0) / n, worst: sorted[0] };
 }
 
+/** The largest fall from a high to a later low, in per cent. */
+export function worstFall(closes: number[]): number {
+  let high = -Infinity, worst = 0;
+  for (const c of closes) {
+    high = Math.max(high, c);
+    worst = Math.min(worst, (c / high - 1) * 100);
+  }
+  return worst;
+}
+
+/** Return above a 6.5% deposit for each unit of swing below it, both a year. From daily changes as fractions. */
+export function sortino(daily: number[]): number {
+  if (daily.length < 60) return NaN;
+  const over = daily.map((r) => r - 0.065 / 252);
+  const below = Math.sqrt(over.reduce((a, r) => a + Math.min(r, 0) ** 2, 0) / over.length);
+  return below ? ((over.reduce((a, r) => a + r, 0) / over.length) / below) * Math.sqrt(252) : NaN;
+}
+
+/** 1 when two series of daily changes move exactly together, 0 when unrelated. */
+export function alike(a: number[], b: number[]): number {
+  const mean = (x: number[]) => x.reduce((s, v) => s + v, 0) / x.length;
+  const [ma, mb] = [mean(a), mean(b)];
+  let ab = 0, aa = 0, bb = 0;
+  for (let i = 0; i < a.length; i++) { ab += (a[i] - ma) * (b[i] - mb); aa += (a[i] - ma) ** 2; bb += (b[i] - mb) ** 2; }
+  return aa && bb ? ab / Math.sqrt(aa * bb) : NaN;
+}
+
+export const changes = (closes: number[]) => closes.slice(1).map((c, i) => c / closes[i] - 1);
+
 function practiceHoldings() {
   const dir = path.resolve("state");
   const file = fs.existsSync(dir) ? fs.readdirSync(dir).filter((x) => x.startsWith("paper_") && x.endsWith(".json")).sort((a, b) => (a === "paper_practice.json" ? -1 : b === "paper_practice.json" ? 1 : 0))[0] : undefined;
@@ -64,6 +93,11 @@ export const RISK: Fn[] = [
         ...[...bySector].filter(([s, w]) => s !== "Unknown" && w > lim.maxSectorPct).map(([s, w]) => `${s} is ${f(w, 1)}%, over the ${lim.maxSectorPct}% sector limit`),
         ...(tail.var > lim.maxDailyLossPct ? [`One day in twenty has lost more than ${f(tail.var, 1)}%, over the ${lim.maxDailyLossPct}% daily loss limit`] : []),
       ];
+      // the portfolio's value on each of those days, from its daily changes
+      const path_ = rets.reduce((v, r) => [...v, v.at(-1)! * (1 + r / 100)], [1]);
+      const own = all.map((h) => changes(days.map((t) => h.map.get(t)!)));
+      const pairs = all.flatMap((x, i) => all.slice(i + 1).map((y, j) => ({ pair: `${x.symbol} and ${y.symbol}`, together: alike(own[i], own[i + 1 + j]) }))).filter((x) => Number.isFinite(x.together));
+      const usual = pairs.length ? mean(pairs.map((x) => x.together)) : NaN;
       const rupees = (pct: number) => `Rs ${Math.round((total * pct) / 100).toLocaleString("en-IN")}`;
       return { title: typed.length ? "Portfolio risk" : `Risk of practice portfolio ${paper!.name}`, asOf: all.reduce((m, h) => (h.date > m ? h.date : m), ""), source: `stored prices, past ${rets.length} days, config/risk.json`, blocks: [
         { type: "stats", items: [
@@ -73,9 +107,13 @@ export const RISK: Fn[] = [
           { label: "Worst day", value: p(tail.worst) },
           { label: "Volatility", value: `${f(vol, 1)}%`, note: "a year" },
           { label: "Beta to Nifty", value: f(beta), note: `a ${lim.stressNiftyPct}% Nifty fall suggests ${p(beta * lim.stressNiftyPct, 1)}` },
+          { label: "Worst fall", value: p(worstFall(path_), 1), note: `from a high to a later low, ${rupees(-worstFall(path_))}` },
+          { label: "Sortino", value: f(sortino(rets.map((r) => r / 100))), note: "return above a deposit for each unit of downward swing; over 1 is good, below 0 lost to a deposit" },
+          ...(pairs.length ? [{ label: "Move together", value: f(usual), note: usual > 0.5 ? "closely: these behave much like one bet" : usual > 0.25 ? "partly: spreading helps somewhat" : "loosely: the spread is doing its job" }] : []),
         ] },
         ...(breaches.length ? [table([col("line", "Limit breaches", "text")], breaches.map((line) => ({ line })))] : [text("Within every limit in config/risk.json.")]),
-        table([col("symbol", "Stock", "sym"), col("qty", "Shares", "int"), col("price", "Last"), col("value", "Value", "int"), col("weight", "Weight %"), col("sector", "Sector", "text")], all.map((h) => ({ ...h, weight: (h.value / total) * 100 })).sort((a, b) => b.value - a.value)),
+        table([col("symbol", "Stock", "sym"), col("qty", "Shares", "int"), col("price", "Last"), col("value", "Value", "int"), col("weight", "Weight %"), col("fall", "Worst fall", "pct"), col("sector", "Sector", "text")], all.map((h) => ({ ...h, weight: (h.value / total) * 100, fall: worstFall(h.b.map((x) => x.c)) })).sort((a, b) => b.value - a.value)),
+        ...(pairs.length ? [table([col("pair", "Pair", "text"), col("together", "Move together, -1 to 1")], [...pairs].sort((a, b) => b.together - a.together).slice(0, 5), "Holdings most alike")] : []),
         table([col("sector", "Sector", "text"), col("weight", "Weight %")], [...bySector].map(([sector, weight]) => ({ sector, weight })).sort((a, b) => b.weight - a.weight)),
         text("Based on how these prices moved in the past year. A gap or a crash can be far worse, and a stop order does not guarantee its price."),
       ] };

@@ -200,5 +200,12 @@ const Term = (() => {
     else if (e.key === "/" && !e.target.closest("input, textarea")) { e.preventDefault(); el(active).querySelector("input").focus(); }
   });
 
-  return { mount };
+  /** A company clicked elsewhere in the dashboard: show it in the panel in use. */
+  function open(symbol) {
+    while (panels.length <= active) panels.push({});
+    Object.assign(panels[active], { cmd: `${symbol} DES`, symbol });
+    location.hash = "terminal";
+  }
+
+  return { mount, open };
 })();

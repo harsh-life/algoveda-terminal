@@ -35,7 +35,8 @@ export function matching(all: Story[], symbol: string, name?: string): Story[] {
   const tests: RegExp[] = [];
   if (symbol.length >= 3) tests.push(new RegExp(`\\b${esc(symbol)}\\b`));
   const core = (name ?? "").replace(/\b(limited|ltd\.?)\s*$/i, "").replace(/^the\s+/i, "").trim();
-  if (core.length >= 4) tests.push(new RegExp(`\\b${esc(core)}\\b`, "i"));
+  // a one word name is often an ordinary word too (TAKE Limited, "take"), so it counts only as the company writes it
+  if (core.length >= 4) tests.push(new RegExp(`\\b${esc(core)}\\b`, core.includes(" ") ? "i" : ""));
   // as written, capitals and all, so that the dye indigo is not the airline
   for (const [to, alias, not] of ALIASES) if (to === symbol) tests.push(new RegExp(`\\b${esc(alias)}(?![A-Za-z0-9&])${not ? `(?!${not})` : ""}`));
   return all.filter((s) => tests.some((t) => t.test(s.title) || (!!s.about && t.test(s.about))));
@@ -78,6 +79,10 @@ async function refreshNames() {
 const SLOW = /moneycontrol/i;
 const notBefore = new Map<string, number>();
 
+// the computer is offline, not the feeds broken
+const NO_NETWORK = /ENOTFOUND|EAI_AGAIN|ENETUNREACH|ENETDOWN/;
+let offline = false;
+
 export async function refreshNews() {
   fs.mkdirSync(path.resolve("state"), { recursive: true });
   try { await refreshNames(); } catch (e) { console.warn(`company names not updated: ${e instanceof Error ? e.message : e}`); }
@@ -91,6 +96,14 @@ export async function refreshNews() {
   // all at once: one slow feed must not hold back the rest
   const due = feeds.filter((f) => (notBefore.get(f.source) ?? 0) <= Date.now());
   const answers = await Promise.allSettled(due.map((f) => parser.parseURL(f.url)));
+  if (due.length && answers.every((a) => a.status === "rejected" && NO_NETWORK.test(String(a.reason)))) {
+    // said once, and no feed is put aside, so headlines return as soon as the connection does
+    if (!offline) console.warn("No internet connection: headlines will update when it is back.");
+    offline = true;
+    return;
+  }
+  if (offline) console.log("Internet is back.");
+  offline = false;
   for (const [n, feed] of due.entries()) {
     if (SLOW.test(feed.source)) notBefore.set(feed.source, Date.now() + 5 * 60_000);
     try {

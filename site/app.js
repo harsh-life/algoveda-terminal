@@ -192,6 +192,17 @@ const priceOf = (s) => Number(acct.quotes[s]?.price ?? row(s)?.[2] ?? NaN);
 const nameOf = (s) => row(s)?.[1] || acct.quotes[s]?.name || "";
 const dayMove = (s) => { const q = acct.quotes[s]; return q?.prev > 0 ? (q.price / q.prev - 1) * 100 : row(s)?.[3]; };
 
+/** What a holding made in the latest session. Shares bought during it count from their price paid, not from the close before. */
+function todayOn(h) {
+  const at = acct.quotes[h.symbol]?.market_at;
+  const dayOf = (t) => new Date(t).toLocaleDateString("en-CA", { timeZone: h.symbol.startsWith("US:") ? "America/New_York" : "Asia/Kolkata" });
+  const fresh = at ? acct.orders.filter((o) => o.status === "filled" && o.side === "buy" && o.symbol === h.symbol && dayOf(o.filled_at) >= dayOf(at)) : [];
+  const bought = fresh.reduce((n, o) => n + Number(o.qty), 0), qty = Math.min(h.qty, bought);
+  const paid = bought ? (fresh.reduce((n, o) => n + o.qty * o.price + Number(o.charges), 0) / bought) * qty : 0;
+  const older = isFinite(h.day) ? (h.qty - qty) * (h.price - h.price / (1 + h.day / 100)) : 0;
+  return older + qty * h.price - paid;
+}
+
 /** Holdings and closed sales, from the filled orders, at average cost including charges. */
 function book() {
   const held = new Map(), sales = [];
@@ -212,7 +223,7 @@ function book() {
   }).sort((a, b) => b.value - a.value);
   const invested = holdings.reduce((s, h) => s + h.value, 0);
   const cash = Number(acct.account?.cash ?? 0), start = Number(acct.account?.start ?? 0);
-  const today = holdings.reduce((s, h) => s + (isFinite(h.day) ? h.value - h.value / (1 + h.day / 100) : 0), 0);
+  const today = holdings.reduce((s, h) => s + todayOn(h), 0);
   return { holdings, sales, invested, cash, start, worth: cash + invested, today, realised: sales.reduce((s, x) => s + x.gain, 0), wins: sales.filter((x) => x.gain > 0).length };
 }
 
@@ -537,7 +548,59 @@ function loadPast(s) {
   pastNews[s] = null;
   archive(shortName(s), 25).then((rows) => { pastNews[s] = rows; render(); }, () => { delete pastNews[s]; });
 }
+let riskyOpen = "";
+const LEVEL = { avoid: ["r", "Avoid"], "very high": ["a", "Very high risk"], high: ["a", "High risk"] };
+const outcomes = (first, rows) => table([first, "Past cases", "Average", "Middle result", "Made money", "Lost 20% or more", "Could not sell at once"], rows.map(([name, o]) => `<tr><td>${esc(name)}</td><td>${num(o.trades, 0)}</td><td class="${cls(o.average)}">${pct(o.average, 1)}</td><td class="${cls(o.typical)}">${pct(o.typical, 1)}</td><td>${o.won}%</td><td>${o.lost20}%</td><td>${o.stuck}%</td></tr>`));
+function riskyPage() {
+  const r = data.risky;
+  if (isUS()) return '<div class="card empty">This page is for Indian shares.</div>';
+  if (!r?.stocks) return '<div class="card empty">Not sent yet. Run the dashboard on your computer and press Check again on its Risky shares page.</div>';
+  const s = r.stocks.find((x) => x.symbol === riskyOpen) ?? r.stocks[0];
+  const detail = s ? `<h2>${esc(s.symbol)} in detail</h2><div class="card"><div class="row" style="justify-content:space-between"><b>${esc(s.name)}</b><span class="pill ${LEVEL[s.level][0]}">${LEVEL[s.level][1]}</span></div>
+    <p>Price ${num(s.price)}, up ${s.up20}% in 20 days, Rs ${s.crore} crore traded a day${s.delivery == null ? "" : `, ${s.delivery}% taken for delivery`}.</p>
+    ${s.flags.length ? `<ul>${s.flags.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : '<p class="mute">No warning sign beyond the rise itself.</p>'}
+    <p>Past rises rated about this dangerous (${s.danger} of 100) averaged <b class="${cls(r.bands[s.band].average)}">${pct(r.bands[s.band].average, 1)}</b> over 20 days; ${r.bands[s.band].lost20}% lost a fifth or more and ${r.bands[s.band].stuck}% could not be sold when wanted.</p>
+    ${chart("risky", s.prices.map((p) => [p.t, p.v]))}</div>` : "";
+  return `<div class="note-box bad"><b>If you want to take the risk</b><ul><li>Avoid those marked Avoid: you may not be able to get out.</li><li>A low danger score is not a buy signal. Even the best-rated group lost a little on average in testing.</li><li>Use only money you can lose entirely, and do not count on a stop while a share is locked.</li></ul></div>
+    <p class="hint">Shares up 30% or more in 20 trading days, prices of ${esc(r.asOf)}. A sharp rise does not prove manipulation. SME shares are not covered. Danger 100 is the worst.</p>
+    <div class="card">${table(["Share", "Verdict", "Danger", "Price", "Up, 20 days", "Warning signs"], r.stocks.map((x) => `<tr><td><button type="button" data-risky="${esc(x.symbol)}">${esc(x.symbol)}</button></td><td><span class="pill ${LEVEL[x.level][0]}">${LEVEL[x.level][1]}</span></td><td>${x.danger}</td><td>${num(x.price)}</td><td class="pos">+${x.up20}%</td><td class="why">${esc(x.flags.slice(0, 2).join("; ") || "none beyond the rise")}</td></tr>`), "None today.")}</div>
+    ${detail}
+    <h2>What happened after rises like these, 2019 to now</h2><div class="card">${outcomes("Kind", r.kinds.map((k) => [k.kind, k]))}</div>
+    <h2>Does the danger score work?</h2><div class="card">${outcomes("Danger score", r.bands.map((b, i) => [`${i * 20} to ${i * 20 + 20}`, b]))}</div>`;
+}
+
+/* ---------- the live strip ---------- */
+let board = null;
+const india = () => new Date(Date.now() + 19800000);
+/** Whether today is a day the exchange trades, and the seconds from 9:15 (negative before it). */
+function session() {
+  const t = india(), day = t.getUTCDay();
+  return { trading: day > 0 && day < 6 && !(data?.holidays ?? []).includes(t.toISOString().slice(0, 10)), since: t.getUTCHours() * 3600 + t.getUTCMinutes() * 60 + t.getUTCSeconds() - (9 * 3600 + 15 * 60) };
+}
+const marketOpen = () => { const s = session(); return s.trading && s.since >= 0 && s.since <= 6.25 * 3600; };
+function drawBoard() {
+  let el = $("#live");
+  if (!el) { el = document.createElement("div"); el.id = "live"; $("#view").before(el); }
+  el.hidden = !login || !board || isUS();
+  if (el.hidden) return;
+  const s = session(), left = -s.since;
+  const index = (name, x) => `<span><b>${name}</b> ${x ? `${num(x.price)} <span class="${cls(x.change)}">${x.points > 0 ? "+" : ""}${num(x.points, 0)} (${pct(x.change)})</span>${x.asOf && /^\d\d:\d\d$/.test(x.asOf) ? ` <span class="mute">at ${x.asOf}</span>` : ""}` : '<span class="mute">not yet today</span>'}</span>`;
+  el.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:14px">${index("NIFTY 50", board.nifty)}${index("SENSEX", board.sensex)}${s.trading && left > 0 && left <= 600 ? `<span class="pill a">Opens in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</span>` : ""}<span class="mute">${esc(s.trading ? board.message : "No trading today")}</span></div></div>`;
+}
+async function loadBoard() {
+  if (!login || document.hidden) return;
+  try { board = await rpc("live_board"); } catch { /* the last figures stay */ }
+  drawBoard();
+}
+setInterval(loadBoard, 10000);
+setInterval(drawBoard, 1000);
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-risky]");
+  if (b) { riskyOpen = b.dataset.risky; render(true); }
+});
+
 const PAGES = {
+  risky: ["Risky shares", riskyPage],
   home: ["Home", () => {
     const b = book(), o = data.overview, m = o.market;
     const movers = (dir) => [...data.stocks].filter((r) => r[3] != null && (r[12] == null || r[12] >= 5)).sort((x, y) => (y[3] - x[3]) * dir).slice(0, 5).map((r) => `<tr><td class="sym">${symLink(r[0])}</td><td>${num(r[2])}</td><td class="${cls(r[3])}">${pct(r[3], 1)}</td><td><button type="button" class="buy" data-buy="${esc(r[0])}">Buy</button></td></tr>`);
@@ -642,7 +705,7 @@ const PAGES = {
   }],
 };
 
-const TABS = ["home", "trade", "stocks", "news", "market", "funds", "data", "bots"];
+const TABS = ["home", "trade", "stocks", "risky", "news", "market", "funds", "data", "bots"];
 function route() {
   const [page, ...rest] = location.hash.slice(1).split("/");
   return { page: page === "stock" || TABS.includes(page) ? page : "home", id: rest.join("/") };
@@ -688,7 +751,8 @@ async function refresh() {
   try {
     const first = !data;
     if (first || turns % 3 === 0) await loadSnapshot();
-    await loadAccount(!first && turns % 3 === 0);
+    // while the market is open the prices of what is held are asked for every time, not once a minute
+    await loadAccount(!first && (turns % 3 === 0 || marketOpen()));
     turns++;
     render();
     if (first) { enter(); rpc("paper_refresh").then(() => loadAccount(false)).then(() => render(), () => {}); }
@@ -698,6 +762,36 @@ async function refresh() {
   }
   busy = false;
 }
+/** Opened from the dashboard on this computer, the US pages can fetch fresh figures, as the India ones do there. */
+function localJobs() {
+  const box = $("#localjobs");
+  if (!["localhost", "127.0.0.1"].includes(location.hostname) || !location.pathname.startsWith("/web") || document.body.classList.contains("embed")) return;
+  box.hidden = false;
+  box.innerHTML = '<button type="button" data-local="usNews">Get US headlines</button> <button type="button" data-local="usPrices">Download fresh US prices</button> <span class="mute small"></span>';
+  const note = box.querySelector("span"), buttons = [...box.querySelectorAll("button")];
+  const busyNow = (on) => buttons.forEach((b) => (b.disabled = on));
+  const watch = async (id) => {
+    const j = await (await fetch(`/api/job?id=${id}`)).json();
+    if (j.status === "running") {
+      note.textContent = `${j.label}...${j.left ? ` about ${j.left < 90 ? `${j.left} s` : `${Math.round(j.left / 60)} min`} left` : ""}`;
+      return void setTimeout(() => watch(id), 2000);
+    }
+    busyNow(false);
+    note.textContent = j.status === "done" ? "Done." : `Failed: ${(j.log || "").trim().split("\n").pop().slice(0, 140)}`;
+    turns = 0; // fetch the fresh copy now, not at the next round
+    refresh();
+  };
+  box.addEventListener("click", async (e) => {
+    const name = e.target.dataset?.local;
+    if (!name) return;
+    busyNow(true);
+    const r = await (await fetch("/api/job", { method: "POST", body: JSON.stringify({ name }) })).json();
+    if (r.error) { busyNow(false); note.textContent = r.error; return; }
+    watch(r.id);
+  });
+}
+localJobs();
+
 /** What a page needs fetched when it is opened. */
 function enter() {
   const { page, id } = route();
@@ -715,6 +809,11 @@ function openTicket(symbol, side) {
 /** Shows the other market: its own shares, account, news and pages. */
 async function switchMarket(to) {
   if (to === mkt || !sets[to]) return;
+  // opened from the dashboard on this computer, India is the dashboard itself
+  if (to === "in" && ["localhost", "127.0.0.1"].includes(location.hostname) && location.pathname.startsWith("/web") && !document.body.classList.contains("embed")) {
+    localStorage.setItem("market", to);
+    return void (location.href = "/");
+  }
   mkt = to;
   localStorage.setItem("market", to);
   data = sets[to];

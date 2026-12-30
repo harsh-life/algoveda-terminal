@@ -61,11 +61,13 @@ def after(events, prices, nifty):
     return pd.DataFrame(rows).drop_duplicates(["kind", "symbol", "day"])
 
 
-def deals():
-    if DEALS.exists():
-        return pd.read_csv(DEALS)
+def deals(update=False):
+    old = pd.read_csv(DEALS) if DEALS.exists() else None
+    if old is not None and not update:
+        return old
     rows = []
-    for d in pd.bdate_range("2021-01-01", dt.date.today()):
+    start = "2021-01-01" if old is None else pd.to_datetime(old["day"]).max() + pd.Timedelta(days=1)
+    for d in pd.bdate_range(start, dt.date.today()):
         url = f"https://www.nseindia.com/api/historicalOR/bulk-block-short-deals?optionType=bulk_deals&from={d:%d-%m-%Y}&to={d:%d-%m-%Y}"
         for attempt in range(3):
             try:
@@ -78,6 +80,8 @@ def deals():
             print(f"  deals to {d.date()}: {len(rows):,}", flush=True)
         time.sleep(0.25)
     x = pd.DataFrame(rows, columns=["day", "symbol", "client", "side", "qty", "price"])
+    if old is not None:
+        x = pd.concat([old, x.astype({"day": str})]) if len(x) else old
     x.to_csv(DEALS, index=False)
     return x
 

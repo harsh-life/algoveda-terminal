@@ -43,7 +43,7 @@ async function newestFile(name: string, url: (y: string, m: string, d: string) =
   });
 }
 
-export interface Contract { symbol: string; date: string; expiry: string; kind: "CE" | "PE" | "FUT"; strike: number; close: number; settle: number; oi: number; oiChange: number; volume: number; underlying: number }
+export interface Contract { symbol: string; date: string; expiry: string; kind: "CE" | "PE" | "FUT"; strike: number; close: number; settle: number; oi: number; oiChange: number; volume: number; underlying: number; prev: number }
 
 let parsed: { from: Buffer; list: Contract[] } | null = null;
 
@@ -55,7 +55,7 @@ export async function derivatives(): Promise<Contract[]> {
       symbol: r.TckrSymb, date: r.TradDt, expiry: r.XpryDt,
       kind: r.OptnTp === "CE" || r.OptnTp === "PE" ? r.OptnTp : "FUT",
       strike: Number(r.StrkPric) || 0, close: Number(r.ClsPric), settle: Number(r.SttlmPric), oi: Number(r.OpnIntrst),
-      oiChange: Number(r.ChngInOpnIntrst), volume: Number(r.TtlTradgVol), underlying: Number(r.UndrlygPric),
+      oiChange: Number(r.ChngInOpnIntrst), volume: Number(r.TtlTradgVol), underlying: Number(r.UndrlygPric), prev: Number(r.PrvsClsgPric),
     }));
     parsed = { from: zip, list };
   }

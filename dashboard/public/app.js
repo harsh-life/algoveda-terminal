@@ -19,6 +19,7 @@ const TABS = [
   ["paper", "Paper testing", I.wallet],
   ["terminal", "Terminal", I.results],
   ["news", "Live news", I.data],
+  ["risky", "Risky shares", I.today],
   ["leaders", "Momentum leaders", I.results],
   ["today", "Tonight", I.today],
   ["results", "Track record", I.results],
@@ -211,7 +212,7 @@ document.addEventListener("mouseover", (e) => {
   </div>
   ${F.today?.call ? `<div class="note-box" style="border-left-color:${F.today.call === "trade" ? "var(--gain)" : "var(--loss)"};background:${F.today.call === "trade" ? "var(--gainbg)" : "var(--lossbg)"}"><b>${F.today.call === "trade" ? "Tonight looks worth trading." : "Tonight, stay in cash."}</b> The top five are expected to open about ${pct(F.today.exp5, 2)} higher, and the bot only trades when that is at least ${pct(F.today.gatePct, 1)}. The whole market is expected to open ${pct(F.today.expectedMarketGap, 2)}. <b>Do not trade on this with real money:</b> at real prices and after costs, overnight trading left almost nothing.</div>` : ""}
   <h2>Stocks most likely to open higher</h2>
-  <p class="hint">Only stocks you could really trade: enough volume, price above Rs 20, and not locked at a price limit. The range is where the opening move landed 80% of the time in similar past cases.</p>
+  <p class="hint">Only stocks you could really trade: enough volume, price above Rs 20, and not locked at a price limit. The range is where the opening move landed 80% of the time in similar past cases. <b>This is not a list to buy in the morning:</b> the rise is measured from the last close, which has already gone, and in past tests these stocks more often fell between the open and the close.</p>
   <div class="card">${rows ? `<table><tr><th>Stock</th><th>Last close</th><th>Expected opening move</th><th>Right so far</th><th>Rough open</th></tr>${rows}</table>` : '<div class="empty">No forecast yet.</div>'}</div>
   ${F.today?.byGap?.length ? `<h2>The same list as a picture</h2><p class="hint">Expected opening move for the ten stocks. Hover a bar for the likely range.</p><div class="card">${barChart(F.today.byGap.slice(0, 10).map((p) => ({ label: p.symbol.slice(0, 7), v: p.gapPct, p })), { tip: (it) => `<b>${esc(it.p.symbol)}</b><div class="pos">${pct(it.p.gapPct, 2)} expected open</div><div class="mute">Likely range ${pct(it.p.gapPct - it.p.gapBand, 1)} to ${pct(it.p.gapPct + it.p.gapBand, 1)}</div><div>Last close ${num(it.p.close)}</div><div>Right so far ${it.p.hitRate == null ? "n/a" : Math.round(it.p.hitRate * 100) + "%"}</div>` })}</div>` : ""}
   ${gp.length ? `<h2>A second opinion</h2><p class="hint">A different method (several tree models, retrained every few months) on the same question. ${both.length ? `Both methods like: <b>${esc(both.join(", "))}</b>.` : "The two lists do not overlap tonight."}</p>
@@ -313,7 +314,7 @@ function viewLearning() {
   </div>
   <h2>How well it ranks stocks</h2><p class="hint">Rolling 60 day rank score. Above zero means the stocks it liked most really did open higher than the ones it liked least.</p>
   <div class="card">${lineChart(F.series.map((r, i, a) => { const w = a.slice(Math.max(0, i - 59), i + 1); return { t: r.t, v: w.reduce((x, y) => x + y.ic, 0) / w.length }; }).slice(59), { base: 0, fmt: (v) => v.toFixed(2), tip: (p) => `<b>${esc(p.t)}</b><div class="${cls(p.v)}">${num(p.v, 3)} rank score</div><div class="mute">0 is a coin toss</div>` })}</div>
-  <div class="grid g2"><div><h2>What it got wrong, and why</h2><p class="hint">How its worst misses group by what price and volume showed beforehand. The table beside it says what actually happened.</p><div class="card">${barChart(sm.reasons.slice(0, 6).map(([r, n]) => ({ label: r.split(",")[0].split(" ").slice(0, 3).join(" "), v: n, color: "#8a5a00", full: r })), { bottom: true, tip: (it) => `<b>${esc(it.full)}</b><div>${it.v} misses</div>` })}<table style="margin-top:8px"><tr><th>Reason</th><th>Times</th></tr>${reasons}</table></div></div>
+  <div class="grid g2"><div><h2>What it got wrong, and why</h2><p class="hint">Its worst misses counted by the likeliest cause. Except where a filing, headline or deal was found, this is a guess, not proof.</p><div class="card">${barChart(sm.reasons.slice(0, 6).map(([r, n]) => ({ label: r.split(",")[0].split(" ").slice(0, 3).join(" "), v: n, color: "#8a5a00", full: r })), { bottom: true, tip: (it) => `<b>${esc(it.full)}</b><div>${it.v} misses</div>` })}<table style="margin-top:8px"><tr><th>Reason</th><th>Times</th></tr>${reasons}</table></div></div>
   <div><h2>Latest misses</h2><p class="hint">Largest recent gaps between forecast and result.</p><div class="card"><table><tr><th>Day</th><th>Stock</th><th>Kind</th><th>Said</th><th>Got</th><th>Reason</th></tr>${misses}</table></div></div></div>` : ""}
   ${diary(S.gap.learning, "Tree models: how they changed their mind, opening forecasts")}
   ${diary(S.learning, "Tree models: same day trades")}
@@ -365,8 +366,8 @@ function viewNews() {
   const m = NEWS.market;
   const shown = NEWS.stories.filter((s) => newsFilter === "all" || (newsFilter === "good" ? s.tone > 0.15 : newsFilter === "bad" ? s.tone < -0.15 : s.symbols.includes(newsFilter)));
   const chips = ["all", "good", "bad"].map((f) => `<button data-news="${f}" class="${newsFilter === f ? "primary" : ""}">${f === "all" ? "All" : f === "good" ? "Good news" : "Bad news"}</button>`).join("");
-  const rows = NEWS.companies.map((c) => `<tr><td class="sym"><button data-news="${esc(c.symbol)}">${esc(c.symbol)}</button></td><td>${c.count}</td><td class="${cls(c.tone)}">${c.tone > 0 ? "+" : ""}${c.tone.toFixed(2)}</td></tr>`).join("");
-  const list = shown.slice(0, 120).map((s) => { const [c, word] = mood(s.tone); return `<li><span class="mute" style="width:78px;flex:none">${ago(s.at)}</span><span class="pill ${c}" style="width:64px;flex:none;text-align:center">${word}</span><span><a href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a><div class="mute" style="font-size:11.5px">${esc(s.source)}${s.symbols.length ? " · " + esc(s.symbols.join(", ")) : ""}</div></span></li>`; }).join("");
+  const rows = NEWS.companies.map((c) => `<tr><td class="sym">${company(c.symbol)}</td><td><button type="button" class="co" data-news="${esc(c.symbol)}" title="Show these headlines">${c.count}</button></td><td class="${cls(c.tone)}">${c.tone > 0 ? "+" : ""}${c.tone.toFixed(2)}</td></tr>`).join("");
+  const list = shown.slice(0, 120).map((s) => { const [c, word] = mood(s.tone); return `<li><span class="mute" style="width:78px;flex:none">${ago(s.at)}</span><span class="pill ${c}" style="width:64px;flex:none;text-align:center">${word}</span><span><a href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a><div class="mute" style="font-size:11.5px">${esc(s.source)}${s.symbols.length ? " · " + s.symbols.map(company).join(" ") : ""}</div></span></li>`; }).join("");
   return `
   <div class="grid g4">
     ${stat(I.today, "Mood, last 24 hours", `<span class="${cls(m.tone)}">${m.tone > 0.05 ? "Positive" : m.tone < -0.05 ? "Negative" : "Mixed"}</span>`, `Score ${m.tone.toFixed(2)} on a scale of -1 to +1`)}
@@ -376,14 +377,20 @@ function viewNews() {
   <div class="note-box">The mood is a count of good and bad words in each headline. It misses sarcasm and "not", and it has not been shown to predict prices.</div>
   ${viewEvents()}
   ${rows ? `<h2>Companies in the news today</h2><div class="card"><table><tr><th>Company</th><th>Headlines</th><th>Tone</th></tr>${rows}</table></div>` : ""}
-  ${(NEWS.filings ?? []).filter((f) => f.kind.startsWith("Warning") && (NEWS.held ?? []).includes(f.symbol)).map((f) => `<div class="note-box" style="border-left-color:var(--loss);background:var(--lossbg)"><b>${esc(f.symbol)}, in your practice portfolio: ${esc(f.kind)}.</b> ${esc(f.text)}</div>`).join("")}
+  ${(NEWS.filings ?? []).filter((f) => f.kind.startsWith("Warning") && (NEWS.held ?? []).includes(f.symbol)).map((f) => `<div class="note-box" style="border-left-color:var(--loss);background:var(--lossbg)"><b>${company(f.symbol)}, in your practice portfolio: ${esc(f.kind)}.</b> ${esc(f.text)}</div>`).join("")}
   <h2>Company filings that can move a price</h2>
   <p class="hint">Straight from NSE, checked every minute or two while this page is open. A filing is a reason to look, not a buy signal.</p>
-  <div class="card">${(NEWS.filings ?? []).length ? `<ul class="story" style="max-height:420px;overflow:auto">${NEWS.filings.slice(0, 60).map((f) => `<li><span class="mute" style="width:78px;flex:none">${ago(f.at)}</span><span class="pill ${f.kind === "Order win" ? "g" : f.kind.startsWith("Warning") ? "r" : "a"}" style="width:110px;flex:none;text-align:center">${esc(f.kind)}</span><span><b>${esc(f.symbol)}</b> ${f.link ? `<a href="${esc(f.link)}" target="_blank" rel="noopener noreferrer">${esc(f.text)}</a>` : esc(f.text)}</span></li>`).join("")}</ul>` : `<div class="empty">${NEWS.filingsProblem ? esc(NEWS.filingsProblem) : "Waiting for NSE..."}</div>`}</div>
+  <div class="card">${(NEWS.filings ?? []).length ? `<ul class="story" style="max-height:420px;overflow:auto">${NEWS.filings.slice(0, 60).map((f) => `<li><span class="mute" style="width:78px;flex:none">${ago(f.at)}</span><span class="pill ${f.kind === "Order win" ? "g" : f.kind.startsWith("Warning") ? "r" : "a"}" style="width:110px;flex:none;text-align:center">${esc(f.kind)}</span><span>${company(f.symbol)} ${f.link ? `<a href="${esc(f.link)}" target="_blank" rel="noopener noreferrer">${esc(f.text)}</a>` : esc(f.text)}</span></li>`).join("")}</ul>` : `<div class="empty">${NEWS.filingsProblem ? esc(NEWS.filingsProblem) : "Waiting for NSE..."}</div>`}</div>
   <h2>Headlines</h2>
   <div class="row" style="margin-bottom:8px">${chips}${["all", "good", "bad"].includes(newsFilter) ? "" : `<button class="primary" data-news="all">${esc(newsFilter)} (clear)</button>`}</div>
   <div class="card">${list ? `<ul class="story">${list}</ul>` : '<div class="empty">No headline matches.</div>'}</div>`;
 }
+
+const company = (s) => `<button type="button" class="co" data-open="${esc(s)}" title="Open in the terminal">${esc(s)}</button>`;
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-open]");
+  if (b) Term.open(b.dataset.open);
+});
 
 async function loadNews() {
   try { NEWS = await (await fetch("/api/news")).json(); } catch { NEWS = { error: "The dashboard server did not answer." }; }
@@ -398,6 +405,58 @@ document.addEventListener("click", (e) => {
 });
 window.addEventListener("hashchange", () => { if (location.hash === "#news") loadNews(); });
 setInterval(() => { if (location.hash === "#news") loadNews(); }, 60000);
+
+/* ---------- shares that have shot up ---------- */
+let RISKY = null, riskyOpen = "";
+const LEVEL = { avoid: ["r", "Avoid"], "very high": ["a", "Very high risk"], high: ["a", "High risk"] };
+function outcomeTable(rows, first) {
+  return `<div class="card tscroll"><table><tr><th>${first}</th><th>Past cases</th><th>Average</th><th>Middle result</th><th>Made money</th><th>Lost 20% or more</th><th>Gained 50% or more</th><th>Could not sell at once</th></tr>${rows.map(([name, o]) => `<tr><td>${esc(name)}</td><td>${o.trades.toLocaleString("en-IN")}</td><td class="${cls(o.average)}">${pct(o.average, 1)}</td><td class="${cls(o.typical)}">${pct(o.typical, 1)}</td><td>${o.won}%</td><td>${o.lost20}%</td><td>${o.gained50}%</td><td>${o.stuck}%</td></tr>`).join("")}</table></div>`;
+}
+function riskyDetail(s) {
+  const b = RISKY.bands[s.band];
+  const facts = [["Price", `${num(s.price)} <span class="${cls(s.day)}">${pct(s.day, 1)}</span>`], ["Up in 20 days", `${s.up20}%`], ["Up in 60 days", s.up60 == null ? "n/a" : `${s.up60}%`], ["Traded a day", `Rs ${s.crore} cr`],
+    ["Taken for delivery", s.delivery == null ? "n/a" : `${s.delivery}%`], ["Volume against usual", s.volume == null ? "n/a" : `${s.volume}x`], ["Upper limits, 10 / 60 days", `${s.upper10} / ${s.upper60}`], ["Series", esc(s.series)]];
+  return `<div class="card">
+    <div class="row" style="justify-content:space-between"><b>${company(s.symbol)} ${esc(s.name)}</b><span class="pill ${LEVEL[s.level][0]}">${LEVEL[s.level][1]}</span></div>
+    <div class="grid g4">${facts.map(([k, v]) => `<div><div class="mute">${k}</div><div>${v}</div></div>`).join("")}</div>
+    <h3 class="sub-h">Why it is marked</h3>${s.flags.length ? `<ul>${s.flags.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : '<p class="mute">No warning sign beyond the rise itself.</p>'}
+    <h3 class="sub-h">What happened to past rises rated about this dangerous (${s.danger} of 100)</h3>
+    <p>On years the model had not seen, ${b.trades.toLocaleString("en-IN")} such cases averaged <b class="${cls(b.average)}">${pct(b.average, 1)}</b> over 20 days, ${b.lost20}% lost a fifth or more, and ${b.stuck}% could not be sold when wanted.</p>
+    ${lineChart(s.prices, { val: (v) => v.toFixed(2) })}
+    <h3 class="sub-h">Latest company filings</h3>${s.filings.length ? `<ul class="story">${s.filings.map((f) => `<li><span class="when">${esc(f.at)}</span><span><b>${esc(f.kind)}</b> ${esc(f.text)}</span></li>`).join("")}</ul>` : '<p class="mute">None saved for this company.</p>'}
+    <h3 class="sub-h">Bulk deals, last 30 days</h3>${s.deals.length ? `<table><tr><th>Day</th><th>Who</th><th>Side</th><th>Shares</th><th>Price</th></tr>${s.deals.map((d) => `<tr><td>${esc(d.day)}</td><td class="wrap">${esc(d.client)}</td><td>${esc(d.side)}</td><td>${d.qty.toLocaleString("en-IN")}</td><td>${num(d.price)}</td></tr>`).join("")}</table>` : '<p class="mute">None.</p>'}
+  </div>`;
+}
+function viewRisky() {
+  if (!RISKY) return '<div class="card empty">Loading...</div>';
+  if (!RISKY.stocks) return '<div class="card empty">Not checked yet. Press Check again (takes a few minutes).</div>';
+  const open = RISKY.stocks.find((s) => s.symbol === riskyOpen) ?? RISKY.stocks[0];
+  const rows = RISKY.stocks.map((s) => `<tr><td class="sym"><button type="button" class="co" data-risky="${esc(s.symbol)}">${esc(s.symbol)}</button></td><td><span class="pill ${LEVEL[s.level][0]}">${LEVEL[s.level][1]}</span></td><td>${s.danger}</td><td>${num(s.price)}</td><td class="pos">+${s.up20}%</td><td>${s.crore}</td><td class="wrap">${esc(s.flags.slice(0, 2).join("; ") || "none beyond the rise")}</td></tr>`).join("");
+  return `
+  <div class="note-box bad"><b>If you want to take the risk</b>
+    <ul><li>Avoid those marked Avoid. They hit upper limits, are trade-for-trade or rate as the most dangerous, so you may not be able to get out.</li>
+    <li>A low danger score is not a buy signal. Even the best-rated group lost a little on average in testing.</li>
+    <li>Keep it small. Use only money you can lose entirely, and do not count on a stop while a share is locked.</li></ul></div>
+  <p class="hint">Shares up 30% or more in 20 trading days, prices of ${esc(RISKY.asOf)}. A sharp rise does not prove anyone is manipulating a share. SME shares are not covered. Danger is 0 to 100 against past rises, 100 the worst. Click a name for its detail.</p>
+  <div class="card tscroll"><table><tr><th>Share</th><th>Verdict</th><th>Danger</th><th>Price</th><th>Up, 20 days</th><th>Rs crore a day</th><th class="wrap">Main warning signs</th></tr>${rows || '<tr><td colspan="7">None today.</td></tr>'}</table></div>
+  ${open ? `<h2>${esc(open.symbol)} in detail</h2>${riskyDetail(open)}` : ""}
+  <h2>What happened after rises like these, 2019 to now</h2>
+  <p class="hint">Bought at the next open, sold after 20 days or a 15% fall, 1.25% costs taken off.</p>
+  ${outcomeTable(RISKY.kinds.map((k) => [k.kind, k]), "Kind")}
+  <h2>Does the danger score work?</h2>
+  <p class="hint">2022 onward, each year rated only from earlier years.</p>
+  ${outcomeTable(RISKY.bands.map((b, i) => [`${i * 20} to ${i * 20 + 20}${i === 0 ? " (safest)" : i === 4 ? " (most dangerous)" : ""}`, b]), "Danger score")}`;
+}
+async function loadRisky() {
+  try { RISKY = await (await fetch("/api/pumps")).json(); } catch { RISKY = {}; }
+  if (location.hash === "#risky") render();
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-risky]");
+  if (b) { riskyOpen = b.dataset.risky; render(); }
+});
+window.addEventListener("hashchange", () => { if (location.hash === "#risky") loadRisky(); });
+setInterval(() => { if (location.hash === "#risky" && !document.querySelector("#view .cbox:hover")) loadRisky(); }, 60000);
 
 /* ---------- momentum leaders ---------- */
 let LEAD = null;
@@ -521,6 +580,7 @@ const VIEWS = {
   paper: ["Paper testing", "Try trades and strategies with pretend money", viewPaper, ["paper"]],
   home: ["Overview", "Your practice money, today's orders and what testing has shown", viewHome, ["daily", "paper"]],
   leaders: ["Momentum leaders", "The strongest steady risers among liquid stocks", viewLeaders, ["refresh"]],
+  risky: ["Risky shares", "Shares that have shot up, and what happened to others like them", viewRisky, ["pumps"]],
   news: ["Live news", "Headlines as they arrive, with their tone", viewNews, []],
   terminal: ["Terminal", "Type a stock, then a function. HELP lists them all", null, ["daily", "refresh", "news", "forecast"]],
   today: ["Tonight", "Stocks to look at before tomorrow's open", viewToday, ["daily", "forecast", "picks"]],
@@ -530,7 +590,7 @@ const VIEWS = {
   data: ["Prices", "The history everything is built from", viewData, ["refresh"]],
   library: ["All data", "Every dataset: company filings, money flows, mutual funds, headlines", null, []],
 };
-const JOB_LABEL = { news: [I.data, "Get headlines"], daily: [I.calendar, "Run the evening routine"], forecast: [I.brain, "Replay and forecast"], refresh: [I.refresh, "Download fresh prices"], learn: [I.brain, "Learn and rebuild"], picks: [I.today, "Rebuild tonight's list"], paper: [I.wallet, "Update practice portfolio"] };
+const JOB_LABEL = { pumps: [I.refresh, "Check again"], news: [I.data, "Get headlines"], daily: [I.calendar, "Run the evening routine"], forecast: [I.brain, "Replay and forecast"], refresh: [I.refresh, "Download fresh prices"], learn: [I.brain, "Learn and rebuild"], picks: [I.today, "Rebuild tonight's list"], paper: [I.wallet, "Update practice portfolio"] };
 
 function render() {
   const key = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "home";
@@ -544,7 +604,12 @@ function render() {
   // the website's own data pages, so there is one of them to keep right. Left alone once open, so it keeps its place
   if (key === "library") { if (!$("#library")) $("#view").innerHTML = '<iframe id="library" src="/web/?embed=1#data" title="All data"></iframe>'; return; }
   CH.length = 0;
+  // the page is redrawn every minute, so keep the reader's place in the lists that scroll on their own
+  const scrolling = () => [...document.querySelectorAll('#view ul.story[style]')];
+  const places = $("#view").dataset.page === key ? scrolling().map((l) => l.scrollTop) : [];
   $("#view").innerHTML = S ? v[2]() : '<div class="card empty">Loading...</div>';
+  $("#view").dataset.page = key;
+  scrolling().forEach((l, i) => (l.scrollTop = places[i] ?? 0));
   wireCharts();
 }
 
@@ -585,6 +650,6 @@ document.addEventListener("click", (e) => {
   if (b && !busy) runJob(b.dataset.job);
 });
 window.addEventListener("hashchange", render);
-function start() { fetch("/api/job").then((r) => r.json()).then((j) => { if (j.id && !busy) watchJob(j.id); }).catch(() => {}); load(); render(); if (isHome()) loadHome(); if (location.hash === "#paper") loadPaper(); if (location.hash === "#news") loadNews(); if (location.hash === "#leaders") loadLeaders(); }
+function start() { fetch("/api/job").then((r) => r.json()).then((j) => { if (j.id && !busy) watchJob(j.id); }).catch(() => {}); load(); render(); if (isHome()) loadHome(); if (location.hash === "#paper") loadPaper(); if (location.hash === "#news") loadNews(); if (location.hash === "#risky") loadRisky(); if (location.hash === "#leaders") loadLeaders(); }
 $("#brand").innerHTML = `${I.mark.replace("<svg", '<svg width="30" height="30"')}<span>Algoveda</span>`;
 setInterval(() => { if (!busy && !document.activeElement?.closest("form")) load(); }, 60000);

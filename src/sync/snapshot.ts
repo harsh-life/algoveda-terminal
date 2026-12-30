@@ -4,6 +4,7 @@
 import { createCipheriv, createDecipheriv, pbkdf2Sync, randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
+import fs from "node:fs";
 import path from "node:path";
 import dotenv from "dotenv";
 import { createClient } from "@supabase/supabase-js";
@@ -15,6 +16,7 @@ import { overview } from "../terminal/overview.js";
 import { intel } from "../sources/tigzig.js";
 import { pushUs } from "./us.js";
 import { stockTable } from "../terminal/stock_table.js";
+import { holidays } from "../terminal/live.js";
 
 const database = () => createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
 
@@ -45,6 +47,14 @@ export const canSync = () => {
   dotenv.config({ path: path.resolve(".env"), quiet: true });
   return !!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.SITE_USERNAME && (process.env.SITE_PASSWORD?.length ?? 0) >= 12);
 };
+
+/** The shares that have shot up. NSE's filing text and deal rows stay on this computer, as they are not to be republished. */
+function riskyShares() {
+  try {
+    const x = JSON.parse(fs.readFileSync("state/pumps.json", "utf8")) as { stocks: Record<string, unknown>[] };
+    return { ...x, stocks: x.stocks.map(({ filings, deals, ...rest }) => rest) };
+  } catch { return null; }
+}
 
 const IMPACT_EVERY = 15 * 60_000; // the free Gemini limit is small
 let impacts: Impact[] = [], seen: string[] = [], readAt = 0, loaded = false;
@@ -81,6 +91,8 @@ export async function pushSnapshot() {
     filings: news.filings.slice(0, 60),
     stocks: stockTable(),
     intel: await intel(),
+    risky: riskyShares(),
+    holidays: await holidays().catch(() => []),
   };
   const db = database();
   const listed = ((await db.rpc("stocks_all")).data ?? []) as string[][];
