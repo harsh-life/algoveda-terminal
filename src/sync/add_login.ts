@@ -1,7 +1,7 @@
 // Gives one more person a login for the website, without changing the main one in .env.
 //   ADD_USERNAME=name ADD_PASSWORD=... npm run site-add        (ADD_REMOVE=1 takes the access away)
 // The data is encrypted with the main login, so that key is sealed again with the new person's own login and kept on
-// their account, where only the secret key can write it. They see and use the same practice accounts as you.
+// their account, where only the secret key can write it. They see the same research, and practise with their own money.
 // Run it again for each of them after changing the main username or password.
 import { createClient } from "@supabase/supabase-js";
 import { canSync, loginEmail, seal, siteSecret } from "./snapshot.js";
@@ -21,10 +21,14 @@ if (remove) {
   if (!old) throw new Error("No such account.");
   const done = await db.auth.admin.deleteUser(old.id);
   if (done.error) throw new Error(done.error.message);
+  for (const table of ["paper_orders", "paper_history", "paper_watch", "paper_account"]) await db.from(table).delete().eq("owner", user);
   console.log(`account ${user} removed`);
 } else {
   const key = seal(siteSecret(process.env.SITE_USERNAME!, process.env.SITE_PASSWORD!), siteSecret(user, password));
-  const account = { email, password, email_confirm: true, app_metadata: { site_viewer: true, added: true, key } };
+  // their own practice money, in rupees and in dollars; what they already have is left as it is
+  const books = await db.from("paper_account").upsert([{ owner: user, id: 1, start: 100000, cash: 100000 }, { owner: user, id: 2, start: 10000, cash: 10000 }], { onConflict: "owner,id", ignoreDuplicates: true });
+  if (books.error) throw new Error(`${books.error.message} (run src/pulse/db/site_trading.sql first)`);
+  const account = { email, password, email_confirm: true, app_metadata: { site_viewer: true, added: true, book: user, key } };
   const done = old ? await db.auth.admin.updateUserById(old.id, account) : await db.auth.admin.createUser(account);
   if (done.error) throw new Error(done.error.message);
   console.log(`account ${user} ${old ? "updated" : "created"}`);

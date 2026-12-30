@@ -120,7 +120,7 @@ end $$;
 create or replace function digest_holdings() returns text language plpgsql security definer set search_path = public as $$
 declare out text := ''; s record; q paper_quotes; name text;
 begin
-  for s in select symbol, sum(case side when 'buy' then qty else -qty end) as qty from paper_orders where status = 'filled' group by symbol having sum(case side when 'buy' then qty else -qty end) > 0 order by symbol loop
+  for s in select symbol, sum(case side when 'buy' then qty else -qty end) as qty from paper_orders where owner = '' and status = 'filled' group by symbol having sum(case side when 'buy' then qty else -qty end) > 0 order by symbol loop
     name := '<b>' || digest_safe(replace(s.symbol, 'US:', '')) || '</b>' || case when s.symbol like 'US:%' then ' <span style="color:#8a919c">US, $</span>' else '' end;
     begin
       q := paper_fetch(s.symbol, '1 hour');

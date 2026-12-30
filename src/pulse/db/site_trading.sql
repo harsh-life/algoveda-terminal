@@ -24,8 +24,20 @@ alter table paper_account drop constraint if exists paper_account_id_check;
 alter table paper_account add constraint paper_account_id_check check (id in (1, 2));
 insert into paper_account values (2, 10000, 10000) on conflict do nothing;
 alter table paper_history add column if not exists market text not null default 'in';
+
+-- Each login added with `npm run site-add` practises with its own money. owner is that login's name; the main login and
+-- this computer use ''. The name comes from the signed sign-in token, which only the secret key can set.
+alter table paper_account add column if not exists owner text not null default '';
+alter table paper_orders add column if not exists owner text not null default '';
+alter table paper_history add column if not exists owner text not null default '';
+alter table paper_watch add column if not exists owner text not null default '';
+alter table paper_account drop constraint if exists paper_account_pkey;
+alter table paper_account add constraint paper_account_pkey primary key (owner, id);
 alter table paper_history drop constraint if exists paper_history_pkey;
-alter table paper_history add constraint paper_history_pkey primary key (day, market);
+alter table paper_history add constraint paper_history_pkey primary key (owner, day, market);
+alter table paper_watch drop constraint if exists paper_watch_pkey;
+alter table paper_watch add constraint paper_watch_pkey primary key (owner, symbol);
+create or replace function paper_owner() returns text language sql stable as $$ select coalesce(auth.jwt() -> 'app_metadata' ->> 'book', '') $$;
 
 create or replace function paper_us(s text) returns boolean language sql immutable as $$ select coalesce(s like 'US:%', false) $$;
 create or replace function paper_ok(s text) returns boolean language sql immutable as $$
@@ -76,8 +88,9 @@ create or replace function paper_live(q paper_quotes) returns boolean language s
     else extract(isodow from now() at time zone 'Asia/Kolkata') < 6 and (now() at time zone 'Asia/Kolkata')::time between '09:15' and '15:30' end, false)
 $$;
 
-create or replace function paper_held(s text) returns bigint language sql stable security definer set search_path = public as $$
-  select coalesce(sum(case side when 'buy' then qty else -qty end), 0) from paper_orders where symbol = s and status = 'filled'
+drop function if exists paper_held(text);
+create or replace function paper_held(s text, who text) returns bigint language sql stable security definer set search_path = public as $$
+  select coalesce(sum(case side when 'buy' then qty else -qty end), 0) from paper_orders where symbol = s and owner = who and status = 'filled'
 $$;
 
 create or replace function paper_fill(oid bigint) returns void language plpgsql security definer set search_path = public as $$
@@ -85,7 +98,7 @@ declare o paper_orders; q paper_quotes; a paper_account; px numeric; fee numeric
 begin
   select * into o from paper_orders where id = oid and status = 'open';
   if not found then return; end if;
-  select * into a from paper_account where id = case when paper_us(o.symbol) then 2 else 1 end for update; -- one fill at a time
+  select * into a from paper_account where owner = o.owner and id = case when paper_us(o.symbol) then 2 else 1 end for update; -- one fill at a time
   select * into o from paper_orders where id = oid and status = 'open';
   if not found then return; end if;
   q := paper_fetch(o.symbol);
@@ -98,21 +111,21 @@ begin
   if o.side = 'buy' and a.cash < px * o.qty + fee then
     update paper_orders set status = 'rejected', note = 'Not enough cash' where id = oid; return;
   end if;
-  if o.side = 'sell' and o.qty > paper_held(o.symbol) then
+  if o.side = 'sell' and o.qty > paper_held(o.symbol, o.owner) then
     update paper_orders set status = 'rejected', note = 'You do not hold that many' where id = oid; return;
   end if;
-  update paper_account set cash = cash + case o.side when 'buy' then -(px * o.qty + fee) else px * o.qty - fee end where id = a.id;
+  update paper_account set cash = cash + case o.side when 'buy' then -(px * o.qty + fee) else px * o.qty - fee end where owner = a.owner and id = a.id;
   update paper_orders set status = 'filled', filled_at = now(), price = px, charges = fee where id = oid;
   if o.side = 'buy' then
     if o.stop_pct is not null then
-      insert into paper_orders (symbol, side, kind, trigger, qty, grp, note) values (o.symbol, 'sell', 'stop', round(px * (1 - o.stop_pct / 100), 2), o.qty, o.id, 'Stop-loss');
+      insert into paper_orders (owner, symbol, side, kind, trigger, qty, grp, note) values (o.owner, o.symbol, 'sell', 'stop', round(px * (1 - o.stop_pct / 100), 2), o.qty, o.id, 'Stop-loss');
     end if;
     if o.target_pct is not null then
-      insert into paper_orders (symbol, side, kind, trigger, qty, grp, note) values (o.symbol, 'sell', 'limit', round(px * (1 + o.target_pct / 100), 2), o.qty, o.id, 'Target');
+      insert into paper_orders (owner, symbol, side, kind, trigger, qty, grp, note) values (o.owner, o.symbol, 'sell', 'limit', round(px * (1 + o.target_pct / 100), 2), o.qty, o.id, 'Target');
     end if;
   else
     -- the other exit of the same purchase, and any exit for shares no longer held
-    update paper_orders set status = 'cancelled' where status = 'open' and symbol = o.symbol and grp is not null and (grp = o.grp or qty > paper_held(o.symbol));
+    update paper_orders set status = 'cancelled' where status = 'open' and owner = o.owner and symbol = o.symbol and grp is not null and (grp = o.grp or qty > paper_held(o.symbol, o.owner));
   end if;
 end $$;
 
@@ -121,14 +134,14 @@ declare r record; q paper_quotes; worth numeric; c paper_calls;
 begin
   for r in select id from paper_orders where status = 'open' order by id limit many loop perform paper_fill(r.id); end loop;
   for r in select w.symbol from (
-      select symbol from paper_orders group by symbol having sum(case when status = 'filled' then case side when 'buy' then qty else -qty end else 0 end) > 0 or bool_or(status = 'open')
+      select symbol from paper_orders group by owner, symbol having sum(case when status = 'filled' then case side when 'buy' then qty else -qty end else 0 end) > 0 or bool_or(status = 'open')
       union select symbol from paper_watch) w
     left join paper_quotes p using (symbol) order by p.fetched_at nulls first limit many
   loop perform paper_fetch(r.symbol, '45 seconds'); end loop;
-  for r in select id, cash, case id when 2 then 'us' else 'in' end as market from paper_account loop
-    select r.cash + coalesce((select sum(h.n * p.price) from (select symbol, sum(case side when 'buy' then qty else -qty end) n from paper_orders where status = 'filled' and paper_us(symbol) = (r.id = 2) group by symbol) h join paper_quotes p using (symbol) where h.n > 0), 0) into worth;
-    insert into paper_history (day, equity, market) values ((now() at time zone case r.id when 2 then 'America/New_York' else 'Asia/Kolkata' end)::date, round(worth, 2), r.market)
-    on conflict (day, market) do update set equity = excluded.equity;
+  for r in select owner, id, cash, case id when 2 then 'us' else 'in' end as market from paper_account loop
+    select r.cash + coalesce((select sum(h.n * p.price) from (select symbol, sum(case side when 'buy' then qty else -qty end) n from paper_orders where owner = r.owner and status = 'filled' and paper_us(symbol) = (r.id = 2) group by symbol) h join paper_quotes p using (symbol) where h.n > 0), 0) into worth;
+    insert into paper_history (owner, day, equity, market) values (r.owner, (now() at time zone case r.id when 2 then 'America/New_York' else 'Asia/Kolkata' end)::date, round(worth, 2), r.market)
+    on conflict (owner, day, market) do update set equity = excluded.equity;
   end loop;
   -- the price when a call was made, then the close of a later day
   for c in select * from paper_calls where price is null and at > now() - interval '1 day' order by at desc limit 10 loop
@@ -197,11 +210,11 @@ begin
   if p_qty is null or p_qty < 1 or p_qty > 1000000 then raise exception 'Enter a number of shares'; end if;
   if p_kind <> 'market' and not coalesce(p_trigger > 0, false) then raise exception 'Enter the price for this kind of order'; end if;
   if (p_stop is not null and not (p_stop > 0 and p_stop < 90)) or (p_target is not null and not (p_target > 0 and p_target < 500)) then raise exception 'Stop-loss is 0 to 90%%, target 0 to 500%%'; end if;
-  if (select count(*) from paper_orders where status = 'open') >= 60 then raise exception 'Too many orders are waiting. Cancel some'; end if;
+  if (select count(*) from paper_orders where status = 'open' and owner = paper_owner()) >= 60 then raise exception 'Too many orders are waiting. Cancel some'; end if;
   q := paper_fetch(p_symbol);
   if q.symbol is null then raise exception 'No price found for %', p_symbol; end if;
-  insert into paper_orders (symbol, side, kind, trigger, qty, stop_pct, target_pct)
-  values (p_symbol, p_side, p_kind, case when p_kind = 'market' then null else p_trigger end, p_qty, case when p_side = 'buy' then p_stop end, case when p_side = 'buy' then p_target end) returning id into oid;
+  insert into paper_orders (owner, symbol, side, kind, trigger, qty, stop_pct, target_pct)
+  values (paper_owner(), p_symbol, p_side, p_kind, case when p_kind = 'market' then null else p_trigger end, p_qty, case when p_side = 'buy' then p_stop end, case when p_side = 'buy' then p_target end) returning id into oid;
   perform paper_fill(oid);
   select * into o from paper_orders where id = oid;
   if o.status = 'filled' then return format('Done: %s %s %s at %s', case o.side when 'buy' then 'bought' else 'sold' end, o.qty, o.symbol, o.price); end if;
@@ -211,7 +224,7 @@ begin
 end $$;
 
 create or replace function paper_cancel(p_id bigint) returns void language plpgsql security definer set search_path = public as $$
-begin perform paper_viewer(); update paper_orders set status = 'cancelled' where id = p_id and status = 'open'; end $$;
+begin perform paper_viewer(); update paper_orders set status = 'cancelled' where id = p_id and owner = paper_owner() and status = 'open'; end $$;
 
 drop function if exists paper_reset(numeric);
 create or replace function paper_reset(p_amount numeric, p_market text default 'in') returns void language plpgsql security definer set search_path = public as $$
@@ -219,16 +232,16 @@ declare us boolean := p_market = 'us';
 begin
   perform paper_viewer();
   if not coalesce(p_amount between 100 and 100000000, false) then raise exception 'Choose between 100 and 10 crore'; end if;
-  delete from paper_orders where paper_us(symbol) = us;
-  delete from paper_history where market = case when us then 'us' else 'in' end;
-  update paper_account set start = round(p_amount), cash = round(p_amount) where id = case when us then 2 else 1 end;
+  delete from paper_orders where owner = paper_owner() and paper_us(symbol) = us;
+  delete from paper_history where owner = paper_owner() and market = case when us then 'us' else 'in' end;
+  update paper_account set start = round(p_amount), cash = round(p_amount) where owner = paper_owner() and id = case when us then 2 else 1 end;
 end $$;
 
 create or replace function paper_star(p_symbol text, p_on boolean) returns void language plpgsql security definer set search_path = public as $$
 begin
   perform paper_viewer();
-  if not p_on then delete from paper_watch where symbol = upper(p_symbol);
-  elsif paper_ok(upper(p_symbol)) and (select count(*) from paper_watch) < 120 then insert into paper_watch values (upper(p_symbol)) on conflict do nothing;
+  if not p_on then delete from paper_watch where owner = paper_owner() and symbol = upper(p_symbol);
+  elsif paper_ok(upper(p_symbol)) and (select count(*) from paper_watch where owner = paper_owner()) < 120 then insert into paper_watch (owner, symbol) values (paper_owner(), upper(p_symbol)) on conflict do nothing;
   end if;
 end $$;
 
@@ -240,13 +253,15 @@ begin
     execute format('revoke all on %I from anon, authenticated', t);
     execute format('grant select on %I to authenticated', t);
     execute format('drop policy if exists %I on %I', t || '_read', t);
-    execute format('create policy %I on %I for select to authenticated using (coalesce((auth.jwt() -> ''app_metadata'' ->> ''site_viewer'')::boolean, false))', t || '_read', t);
+    -- prices and news calls are the same for everyone; the rest each login sees only its own of
+    execute format('create policy %I on %I for select to authenticated using (coalesce((auth.jwt() -> ''app_metadata'' ->> ''site_viewer'')::boolean, false)%s)', t || '_read', t,
+      case when t in ('paper_quotes', 'paper_calls') then '' else ' and owner = paper_owner()' end);
   end loop;
   for f in select oid from pg_proc where pronamespace = 'public'::regnamespace and proname like 'paper\_%' loop
     execute format('revoke execute on function %s from public, anon, authenticated', f);
   end loop;
 end $$;
-grant execute on function paper_refresh(), paper_quote(text), paper_chart(text), paper_bars(text), paper_place(text, text, int, text, numeric, numeric, numeric), paper_cancel(bigint), paper_reset(numeric, text), paper_star(text, boolean) to authenticated;
+grant execute on function paper_refresh(), paper_quote(text), paper_chart(text), paper_bars(text), paper_place(text, text, int, text, numeric, numeric, numeric), paper_cancel(bigint), paper_reset(numeric, text), paper_star(text, boolean), paper_owner() to authenticated;
 
 -- every minute of the Indian and the US trading day (times here are UTC; US hours cover summer and winter time)
 select cron.schedule('algoveda-paper', '* 3-10 * * 1-5', 'select public.paper_run(40)');
