@@ -383,5 +383,6 @@ hold what the app adds to the database: results dates, dividends, splits and hol
 Official quotes, market breadth and past dividends come from NSE's MCP server, asked by the phone itself. A home screen
 widget shows the account.
 
-GitHub builds it on every change, publishes `algoveda.apk` under the release tagged `app`, and starts it on a virtual
-phone. The signing key is kept in the repository's Actions cache; if it is ever lost, uninstall before installing.
+GitHub builds it on every change as a signed release build and starts it on a virtual phone. The website offers it at
+`/algoveda.apk`, with instructions at `/download.html`. The signing key is kept in the repository's Actions cache; if it is
+ever lost, uninstall before installing.

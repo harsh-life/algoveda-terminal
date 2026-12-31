@@ -91,10 +91,19 @@ async function signIn(user, password) {
   const key = await baseKey(secret);
   await store("readwrite", (s) => s.put(key, "data"));
   hold(answer);
+  // price alerts belong to the account, not to the phone
+  localStorage.setItem("user", name);
+  prefs.alerts = JSON.parse(localStorage.getItem(`alerts:${name}`) || "[]");
+  keep();
   // the background checker gets a sign-in of its own, so the two never spend each other's one-time token
   if (phone) { const other = await grant("password", login); phone.setSession(window.ALGOVEDA.url, window.ALGOVEDA.key, other.refresh_token); keep(); phone.askNotifications(); }
 }
 function signOut() {
+  const name = localStorage.getItem("user");
+  if (name) localStorage.setItem(`alerts:${name}`, JSON.stringify(prefs.alerts));
+  prefs.alerts = [];
+  keep();
+  news = []; month = picked = query = "";
   localStorage.removeItem("refresh");
   store("readwrite", (s) => s.clear()).catch(() => {});
   phone?.clear();
