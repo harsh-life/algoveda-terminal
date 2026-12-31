@@ -84,12 +84,21 @@ export async function updateImpacts(db: ReturnType<typeof database>, known: Set<
   return { impacts, seen };
 }
 
+/** The model lists, for the phone app: symbols only, with the day of the prices they were made from. */
+function modelPicks() {
+  const read = (file: string) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; } };
+  const symbols = (list?: { symbol: string }[]) => (list ?? []).slice(0, 10).map((x) => x.symbol);
+  const movers = read("signals/movers.json"), forecast = read("signals/forecast_today.json"), crash = read("state/crash.json");
+  return { asOf: movers?.asOf ?? forecast?.asOf, rise: symbols(movers?.picks), opening: symbols(forecast?.byGap), fall: (crash?.next ?? []).slice(0, 10) };
+}
+
 export async function pushSnapshot() {
   if (!canSync()) throw new Error("Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SITE_USERNAME and SITE_PASSWORD (12 characters or more) in .env.");
   const news = liveNews();
   const snapshot = {
     overview: overview(), leaders: leaders(), events: events(),
     filings: news.filings.slice(0, 60),
+    picks: modelPicks(),
     stocks: stockTable(),
     intel: await intel(),
     risky: riskyShares(),

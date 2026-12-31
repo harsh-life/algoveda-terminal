@@ -363,3 +363,10 @@ Set up: run `src/pulse/db/site_trading.sql` and `src/pulse/db/site_us.sql`, add 
 - **Live strip** (dashboard and website): Nifty, Sensex, a countdown in the last 10 minutes before 9:15, and live prices for what is held. The dashboard asks NSE and BSE; BSE refuses cloud servers, so the website's Sensex comes from Yahoo and can run late.
 - **Risky shares** page: shares up 30% or more in 20 sessions, with what happened to past rises like them (`python -m quant.pumps now`).
 - **Terminal:** `TCS FA` (company accounts), `FUT`, `BOND`, `FXX`.
+
+## Android app
+
+`android/` is a self-contained app: its screens are inside the APK and it talks straight to the online database, so
+orders, prices and percentage sells work with the computer off. The research lists are whatever the computer last sent.
+GitHub builds it on every change and publishes `algoveda.apk` under the release tagged `app`. Each build is signed with a
+new key, so uninstall the old app before installing a newer one (the account is online; only the sign-in is repeated).

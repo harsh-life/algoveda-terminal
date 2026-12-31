@@ -3,7 +3,7 @@ name: Android app
 on:
   push:
     branches: [main]
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "site/config.js", ".github/workflows/android.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -16,10 +16,11 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
+      - run: cp site/config.js android/app/src/main/assets/config.js
       - run: gradle -p android assembleDebug --no-daemon
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk algoveda.apk
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete app --yes --cleanup-tag || true
-          gh release create app algoveda.apk --title "Algoveda Android app" --notes "Opens the Algoveda website as an app. Built from ${GITHUB_SHA::7}."
+          gh release create app algoveda.apk --title "Algoveda Android app" --notes "The Algoveda app. Download algoveda.apk on the phone and open it to install. Built from ${GITHUB_SHA::7}."

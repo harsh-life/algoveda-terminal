@@ -20,3 +20,4 @@ node_modules/
 dist/
 logs/
 data_us/
+android/app/src/main/assets/config.js

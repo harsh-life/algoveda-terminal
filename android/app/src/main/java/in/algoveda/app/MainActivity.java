@@ -4,29 +4,50 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.Window;
 import android.webkit.WebChromeClient;
-import android.webkit.WebResourceError;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-/** The Algoveda website in an app of its own. Signing in is remembered; other sites open in the browser. */
+/**
+ * Algoveda on the phone. The screens are inside the app (assets/) and are served to its web view under an address of
+ * its own, so nothing is fetched from a website; only the account database is reached over the internet.
+ */
 public class MainActivity extends Activity {
-    private static final String HOME = "https://algoveda-terminal.vercel.app/";
+    private static final String HOME = "https://app.algoveda.local/";
     private WebView page;
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        Window window = getWindow();
+        window.setStatusBarColor(0xff07090f);
+        window.setNavigationBarColor(0xff0c101c);
         page = new WebView(this);
         page.setFitsSystemWindows(true);
+        page.setBackgroundColor(0xff07090f);
         WebSettings s = page.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        // without this the "are you sure" boxes before an order would never appear
         page.setWebChromeClient(new WebChromeClient());
         page.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri url = request.getUrl();
+                if (!url.toString().startsWith(HOME)) return null;
+                String name = url.getPath().length() > 1 ? url.getPath().substring(1) : "index.html";
+                String type = name.endsWith(".js") ? "text/javascript" : name.endsWith(".css") ? "text/css" : "text/html";
+                try {
+                    return new WebResourceResponse(type, "utf-8", getAssets().open(name));
+                } catch (Exception missing) {
+                    return new WebResourceResponse("text/plain", "utf-8", null);
+                }
+            }
+
+            // a story or filing opens in the browser
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri to = request.getUrl();
@@ -34,26 +55,15 @@ public class MainActivity extends Activity {
                 try { startActivity(new Intent(Intent.ACTION_VIEW, to)); } catch (Exception ignored) { }
                 return true;
             }
-
-            @Override
-            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (!request.isForMainFrame()) return;
-                view.loadData("<body style='font:18px sans-serif;padding:40px'><p>No connection.</p><p><a href='" + HOME + "'>Try again</a></p></body>", "text/html", "utf-8");
-            }
         });
         setContentView(page);
-        if (saved == null || page.restoreState(saved) == null) page.loadUrl(HOME);
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out);
-        page.saveState(out);
+        page.loadUrl(HOME);
     }
 
     @Override
     public void onBackPressed() {
-        if (page.canGoBack()) page.goBack();
-        else super.onBackPressed();
+        page.evaluateJavascript("window.goBack ? window.goBack() : false", handled -> {
+            if (!"true".equals(handled)) finish();
+        });
     }
 }
