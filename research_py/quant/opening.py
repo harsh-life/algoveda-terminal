@@ -28,6 +28,15 @@ def clean(s: pd.Series) -> pd.Series:
     return s.str.replace(r"[^A-Za-z0-9]", "_", regex=True)
 
 
+def finished(path: Path) -> pd.DataFrame:
+    """A global series without the day that was still trading when it was downloaded. The model learnt from finished
+    days only: a half-done US session read as a crash and marked every Indian share to open lower."""
+    d = pd.read_csv(path)
+    d["t"] = pd.to_datetime(d["t"]).astype("datetime64[ns]")
+    got = pd.Timestamp(path.stat().st_mtime, unit="s", tz="UTC").tz_convert("America/New_York")
+    return d[d["t"] <= got.tz_localize(None).normalize() - pd.Timedelta(days=0 if got.hour >= 17 else 1)]
+
+
 def frame() -> pd.DataFrame:
     u = table().sort_values(["s", "t"]).reset_index(drop=True)
     u["t"] = pd.to_datetime(u["t"]).astype("datetime64[ns]")
@@ -49,8 +58,7 @@ def frame() -> pd.DataFrame:
     market = u[u["turnover"] >= 2e7].groupby("t").agg(mday=("day", "median"), mintra=("intra", "median"), mgap=("gap", "median"))
     u = u.join(market, on="t").sort_values("t")
     for name in GLOBALS:
-        d = pd.read_csv(f"data_global/{name}.csv")
-        d["t"] = pd.to_datetime(d["t"]).astype("datetime64[ns]")
+        d = finished(Path(f"data_global/{name}.csv"))
         d[name] = d["c"].pct_change() * 100
         u = pd.merge_asof(u, d[["t", name]].sort_values("t"), on="t")
     return u
@@ -85,6 +93,10 @@ def main() -> None:
     today["byGap"] = [{**{k: None if pd.isna(v) else v for k, v in rows.loc[r.s].to_dict().items()}, "gapPct": round(float(r.p), 4),
                        "netPct": round(float(r.p - rows.loc[r.s, "costPct"]), 4)} for r in top.itertuples()]
     today["gapModel"] = "second model"
+    # the call and the market figure must come from the same numbers as the list under them
+    today["exp5"] = float(np.mean([r["netPct"] for r in today["byGap"][:5]]))
+    today["call"] = "trade" if today["exp5"] >= today["gatePct"] else "cash"
+    today["expectedMarketGap"] = round(float(x["p"].mean()), 4)
     # NaN is not JSON: the dashboard could not read the file at all
     TODAY.write_text(json.dumps(today, allow_nan=False))
     print(f"opening list for after {day:%d %b}: " + ", ".join(r["symbol"] for r in today["byGap"][:8]))
