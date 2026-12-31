@@ -1,13 +1,22 @@
 package in.algoveda.app;
 
 import android.app.Activity;
+import android.app.KeyguardManager;
+import android.app.NotificationManager;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.view.HapticFeedbackConstants;
+import android.view.View;
 import android.view.Window;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
-import android.webkit.WebResourceResponse;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -19,19 +28,20 @@ import android.webkit.WebViewClient;
 public class MainActivity extends Activity {
     private static final String HOME = "https://app.algoveda.local/";
     private WebView page;
+    private boolean unlocked, asking;
+    private long leftAt;
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        Window window = getWindow();
-        window.setStatusBarColor(0xff07090f);
-        window.setNavigationBarColor(0xff0c101c);
         page = new WebView(this);
         page.setFitsSystemWindows(true);
-        page.setBackgroundColor(0xff07090f);
+        page.setBackgroundColor(night() ? 0xff101112 : 0xfffbfaf7);
         WebSettings s = page.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        // only the app's own pages are ever loaded here, so only they can reach this
+        page.addJavascriptInterface(new Bridge(), "Phone");
         page.setWebChromeClient(new WebChromeClient());
         page.setWebViewClient(new WebViewClient() {
             @Override
@@ -47,17 +57,98 @@ public class MainActivity extends Activity {
                 }
             }
 
-            // a story or filing opens in the browser
+            // a story, a filing or a new version opens in the browser
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri to = request.getUrl();
                 if (to.toString().startsWith(HOME)) return false;
-                try { startActivity(new Intent(Intent.ACTION_VIEW, to)); } catch (Exception ignored) { }
+                if ("https".equals(to.getScheme())) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, to));
+                    } catch (Exception ignored) {
+                        // no browser
+                    }
+                }
                 return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                show(getIntent());
             }
         });
         setContentView(page);
         page.loadUrl(HOME);
+        Alerts.apply(this);
+    }
+
+    private boolean night() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private void run(String script) {
+        page.evaluateJavascript(script, null);
+    }
+
+    /** A tapped notification opens its share. */
+    private void show(Intent intent) {
+        String symbol = intent == null ? null : intent.getStringExtra("symbol");
+        if (symbol == null || !symbol.matches("[A-Z0-9&-]{1,20}")) return;
+        intent.removeExtra("symbol");
+        run("window.showStock && window.showStock('" + symbol + "')");
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        show(intent);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration now) {
+        super.onConfigurationChanged(now);
+        run("window.themeChanged && window.themeChanged()");
+    }
+
+    /* ---------- app lock: the phone's own lock screen ---------- */
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (!Alerts.settings(this).optBoolean("lock") || asking) return;
+        if (unlocked && System.currentTimeMillis() - leftAt < 30000) return;
+        KeyguardManager guard = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        Intent confirm = guard.createConfirmDeviceCredentialIntent("Algoveda", null);
+        if (confirm == null) return;
+        asking = true;
+        page.setVisibility(View.INVISIBLE);
+        startActivityForResult(confirm, 7);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!asking) leftAt = System.currentTimeMillis();
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != 7) return;
+        asking = false;
+        if (result == RESULT_OK) {
+            unlocked = true;
+            leftAt = System.currentTimeMillis();
+            page.setVisibility(View.VISIBLE);
+        } else {
+            finish();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        run("window.permissionChanged && window.permissionChanged()");
     }
 
     @Override
@@ -65,5 +156,108 @@ public class MainActivity extends Activity {
         page.evaluateJavascript("window.goBack ? window.goBack() : false", handled -> {
             if (!"true".equals(handled)) finish();
         });
+    }
+
+    /* ---------- what the screens can ask of the phone ---------- */
+
+    private class Bridge {
+        @JavascriptInterface
+        public void setSession(String url, String key, String refresh) {
+            Alerts.store(MainActivity.this).edit().clear().putString("url", url).putString("key", key).putString("refresh", refresh).commit();
+        }
+
+        @JavascriptInterface
+        public boolean hasSession() {
+            return Alerts.signedIn(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setSettings(String json) {
+            Alerts.store(MainActivity.this).edit().putString("settings", json).commit();
+            runOnUiThread(() -> Alerts.apply(MainActivity.this));
+        }
+
+        @JavascriptInterface
+        public String fired() {
+            return Alerts.store(MainActivity.this).getString("fired", "[]");
+        }
+
+        @JavascriptInterface
+        public void clear() {
+            Alerts.store(MainActivity.this).edit().clear().commit();
+            runOnUiThread(() -> Alerts.apply(MainActivity.this));
+        }
+
+        @JavascriptInterface
+        public void askNotifications() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 8);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean notificationsAllowed() {
+            NotificationManager m = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            return m.areNotificationsEnabled();
+        }
+
+        @JavascriptInterface
+        public void test() {
+            boolean hi = Alerts.hindi(MainActivity.this);
+            Alerts.tell(MainActivity.this, "news", "test", "Algoveda", hi ? "नोटिफ़िकेशन चालू हैं।" : "Notifications are working.", null);
+        }
+
+        @JavascriptInterface
+        public void batterySettings() {
+            runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))));
+        }
+
+        @JavascriptInterface
+        public boolean lockAvailable() {
+            return ((KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isDeviceSecure();
+        }
+
+        @JavascriptInterface
+        public boolean systemDark() {
+            return night();
+        }
+
+        @JavascriptInterface
+        @SuppressWarnings("deprecation")
+        public void setBars(boolean dark) {
+            runOnUiThread(() -> {
+                Window w = getWindow();
+                int colour = dark ? 0xff101112 : 0xfffbfaf7;
+                page.setBackgroundColor(colour);
+                w.getDecorView().setBackgroundColor(colour);
+                w.setStatusBarColor(colour);
+                if (Build.VERSION.SDK_INT >= 26) w.setNavigationBarColor(colour);
+                int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | (Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
+                View top = w.getDecorView();
+                top.setSystemUiVisibility(dark ? top.getSystemUiVisibility() & ~light : top.getSystemUiVisibility() | light);
+            });
+        }
+
+        @JavascriptInterface
+        public void haptic() {
+            runOnUiThread(() -> page.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS));
+        }
+
+        @JavascriptInterface
+        public void share(String text) {
+            runOnUiThread(() -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)));
+        }
+
+        @JavascriptInterface
+        @SuppressWarnings("deprecation")
+        public int version() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+            } catch (Exception never) {
+                return 0;
+            }
+        }
     }
 }

@@ -367,6 +367,11 @@ Set up: run `src/pulse/db/site_trading.sql` and `src/pulse/db/site_us.sql`, add 
 ## Android app
 
 `android/` is a self-contained app: its screens are inside the APK and it talks straight to the online database, so
-orders, prices and percentage sells work with the computer off. The research lists are whatever the computer last sent.
-GitHub builds it on every change and publishes `algoveda.apk` under the release tagged `app`. Each build is signed with a
-new key, so uninstall the old app before installing a newer one (the account is online; only the sign-in is repeated).
+orders, prices, charts, news, filings and notifications work with the computer off. The research lists are whatever the
+computer last sent. English and Hindi, light and dark.
+
+Notifications are the phone checking the database (about every 15 minutes, or every minute with *Instant alerts*); no
+Google push service is involved. `src/pulse/db/site_fresh.sql` holds the two functions the app adds to the database.
+
+GitHub builds it on every change, publishes `algoveda.apk` under the release tagged `app`, and starts it on a virtual
+phone. The signing key is kept in the repository's Actions cache; if it is ever lost, uninstall before installing.

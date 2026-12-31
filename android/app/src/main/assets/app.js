@@ -1,25 +1,43 @@
 "use strict";
-/* Algoveda for the phone. Orders, prices, alerts on sells and the account live in the online database, which works
-   with every computer off. The research lists are whatever the computer last sent. Practice money only. */
+/* Algoveda for the phone. The account, prices, orders and news live in the online database, which works with every
+   computer off. The research lists are whatever the computer last sent. Practice money only. */
 const $ = (s) => document.querySelector(s);
+const phone = window.Phone; // the installed app; absent in a browser
+const DEFAULTS = { lang: "en", theme: "auto", hide: false, lock: false, on: true, fills: true, moves: true, movePct: 3, news: true, daily: true, lists: true, instant: false, alerts: [] };
+let prefs = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("prefs") || "{}") };
+const keep = () => { localStorage.setItem("prefs", JSON.stringify(prefs)); phone?.setSettings(JSON.stringify(prefs)); };
+
+/* ---------- words and figures ---------- */
+const t = (s, ...a) => ((prefs.lang === "hi" && HI[s]) || s).replace(/\{(\d)\}/g, (_, i) => a[i]);
+const said = (m) => (prefs.lang === "hi" ? SAID.reduce((out, [from, to]) => out.replace(from, to), String(m)) : String(m));
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const num = (n, d = 2) => (n == null || !isFinite(n) ? "–" : Number(n).toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d }));
-const rs = (v, d = 0) => (v == null || !isFinite(v) ? "–" : `${v < 0 ? "-" : ""}₹${num(Math.abs(v), d)}`);
-const signed = (v, d = 0) => (v > 0 ? "+" : "") + rs(v, d);
-const pct = (n) => (n == null || !isFinite(n) ? "–" : `${n > 0 ? "+" : ""}${Number(n).toFixed(2)}%`);
+const rs = (v, d = 0) => (v == null || !isFinite(v) ? "–" : `${v < 0 ? "−" : ""}₹${num(Math.abs(v), d)}`);
+const money = (v, d = 0) => (prefs.hide ? "₹ ••••" : rs(v, d)); // the user's own money, which can be hidden
+const gain = (v, d = 0) => (prefs.hide ? "₹ ••••" : (v > 0 ? "+" : "") + rs(v, d));
+const pct = (n) => (n == null || !isFinite(n) ? "–" : `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(2)}%`);
 const cls = (n) => (n > 0 ? "pos" : n < 0 ? "neg" : "mute");
-const ago = (at) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000)); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
-const day = (t) => new Date(t).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+const ago = (at) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000)); return m < 1 ? t("just now") : m < 60 ? t("{0} min ago", m) : m < 1440 ? t("{0} h ago", Math.round(m / 60)) : t("{0} d ago", Math.round(m / 1440)); };
+const day = (x) => new Date(x).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+const shortDay = (x) => new Date(x).toLocaleDateString(prefs.lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short", year: "2-digit" });
 const FEE = 0.0012;
 
-const ICONS = {
-  home: "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6", portfolio: "M4 7h16v13H4zM9 7V4h6v3M4 12h16", trade: "M7 4v13M3 13l4 4 4-4M17 20V7M13 11l4-4 4 4",
-  ideas: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.9.7 1.5 1.4 1.5 2.1h4c0-.7.6-1.4 1.5-2.1A6 6 0 0 0 12 3z", news: "M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5",
+const PATHS = {
+  home: "M4 11l8-7 8 7M6 9.5V20h12V9.5", portfolio: "M4 8h16v11H4zM9 8V5h6v3", trade: "M8 5v14M4 15l4 4 4-4M16 19V5M12 9l4-4 4 4",
+  ideas: "M4 6h16M4 12h16M4 18h10", news: "M5 5h14v14H5zM8 9h8M8 12h8M8 15h5",
+  gear: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4", eye: "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
+  eyeoff: "M4 4l16 16M9.5 6.3A10 10 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3 3.6M6.3 8A17 17 0 0 0 2 12s3.5 6 10 6a10 10 0 0 0 3.3-.5", back: "M15 5l-7 7 7 7",
 };
-const icon = (d) => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+const icon = (name) => `<svg class="ic" viewBox="0 0 24 24"><path d="${PATHS[name]}"/></svg>`;
+/* The mark: an A whose crossbar is a price breaking upward. */
+const logo = (klass) => `<svg class="${klass}" ${klass === "logo" ? "" : 'id="mark"'} viewBox="0 0 48 48" fill="none" stroke-linecap="square" stroke-linejoin="miter">
+  <path class="a" d="M9 41L24 8l15 33" stroke="var(--text)" stroke-width="4.5"/><path class="b" d="M13 33l9-8 6 4 14-13" stroke="var(--accent)" stroke-width="4.5"/></svg>`;
 const TABS = [["home", "Home"], ["portfolio", "Portfolio"], ["trade", "Trade"], ["ideas", "Ideas"], ["news", "News"]];
+const SHADES = ["var(--text)", "var(--accent)", "#7d8a99", "#a3785c", "#5f7f6d", "var(--line)"];
 
-let tab = "home", part = "holdings", token = "", data = null, stocks = null, board = null, loading = false, query = "";
+let tab = "home", part = "holdings", newsPart = "mine", board = null, data = null, stocks = null, facts = new Map();
+let token = "", loading = false, query = "", sort = "up", news = [], seenTab = "";
+let feed = null, indices = [], day1 = [], liveAt = 0;
 let acct = { account: null, orders: [], quotes: {}, history: [], watch: [] };
 
 /* ---------- kept on the phone ---------- */
@@ -44,41 +62,43 @@ async function unlock(row, base) {
 async function ask(path, options) {
   const { url, key } = window.ALGOVEDA;
   try { return await fetch(url + path, { ...options, headers: { apikey: key, "Content-Type": "application/json", ...options.headers }, signal: AbortSignal.timeout(45000) }); }
-  catch { throw new Error("No connection. Check the internet."); }
+  catch { throw new Error(t("No connection. Check the internet.")); }
 }
-async function session(grant, body) {
-  const res = await ask(`/auth/v1/token?grant_type=${grant}`, { method: "POST", headers: {}, body: JSON.stringify(body) });
-  if (!res.ok) throw new Error(res.status === 429 ? "Too many tries. Wait a minute." : grant === "password" ? "Wrong username or password." : "signed-out");
-  const answer = await res.json();
-  token = answer.access_token;
-  localStorage.setItem("refresh", answer.refresh_token);
-  return answer;
+async function grant(type, body) {
+  const res = await ask(`/auth/v1/token?grant_type=${type}`, { method: "POST", headers: {}, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(res.status === 429 ? t("Too many tries. Wait a minute.") : type === "password" ? t("Wrong username or password.") : "signed-out");
+  return res.json();
 }
+function hold(answer) { token = answer.access_token; localStorage.setItem("refresh", answer.refresh_token); }
 let renewing = null;
-const renew = () => (renewing ??= session("refresh_token", { refresh_token: localStorage.getItem("refresh") }).finally(() => (renewing = null)));
+const renew = () => (renewing ??= grant("refresh_token", { refresh_token: localStorage.getItem("refresh") }).then(hold).finally(() => (renewing = null)));
 async function api(path, body) {
   if (!token) await renew();
   const send = () => ask(`/rest/v1/${path}`, { method: body ? "POST" : "GET", cache: "no-store", headers: { Authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined });
   let res = await send();
   if (res.status === 401) { await renew(); res = await send(); }
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `The database answered ${res.status}.`);
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `Error ${res.status}`);
   const text = await res.text();
   return text ? JSON.parse(text) : null;
 }
 const rpc = (fn, args = {}) => api(`rpc/${fn}`, args);
 
 async function signIn(user, password) {
-  const name = user.trim().toLowerCase();
-  const answer = await session("password", { email: `${name}@algoveda.example.com`, password });
+  const name = user.trim().toLowerCase(), login = { email: `${name}@algoveda.example.com`, password };
+  const answer = await grant("password", login);
   const own = `${name}\n${password}`, sealed = answer.user?.app_metadata?.key;
   const secret = sealed ? await unlock(sealed, await baseKey(own)) : own;
   const key = await baseKey(secret);
   await store("readwrite", (s) => s.put(key, "data"));
+  hold(answer);
+  // the background checker gets a sign-in of its own, so the two never spend each other's one-time token
+  if (phone) { const other = await grant("password", login); phone.setSession(window.ALGOVEDA.url, window.ALGOVEDA.key, other.refresh_token); keep(); phone.askNotifications(); }
 }
 function signOut() {
   localStorage.removeItem("refresh");
   store("readwrite", (s) => s.clear()).catch(() => {});
-  token = ""; data = null; closeSheet(); showSignIn();
+  phone?.clear();
+  token = ""; data = null; acct.account = null; closeSheet(); showSignIn();
 }
 
 async function loadAccount() {
@@ -91,23 +111,45 @@ async function loadAccount() {
   acct = { account: account[0], orders: orders.filter(ours), quotes: Object.fromEntries(quotes.map((q) => [q.symbol, q])), history, watch: watch.filter(ours).map((w) => w.symbol) };
   board = await rpc("live_board").catch(() => board);
 }
+/** Headlines, filings and index charts: read afresh by the database if they are more than two minutes old. */
+async function loadLive() {
+  const [fresh, map] = await Promise.all([rpc("live_fresh").catch(() => rpc("live_feed").catch(() => feed)), rpc("live_map", { shares: [] }).catch(() => null)]);
+  feed = fresh ?? feed;
+  indices = map?.indices ?? indices;
+  const mine = [...new Set([...book().holdings.map((h) => h.symbol), ...acct.watch])];
+  news = mine.length ? await api(`stock_news?symbol=in.(${mine.map((s) => encodeURIComponent(`"${s}"`)).join(",")})&select=symbol,at,kind,title,url&order=at.desc&limit=60`).catch(() => news) : [];
+}
 async function loadResearch() {
   const [rows, listed, base] = await Promise.all([api("site_snapshot?select=*&id=eq.1"), stocks ? null : rpc("stocks_all").catch(() => []), store("readonly", (s) => s.get("data"))]);
-  if (listed) stocks = listed.map(([symbol, name, close, move]) => ({ symbol, name, close, move }));
+  if (listed) {
+    stocks = listed.map(([symbol, name, close, move, m1, m6, y1, high, mcap, pe, sector, deliv, turnover, , industry]) => ({ symbol, name, close, move, m1, m6, y1, high, mcap, pe, sector: industry || sector, deliv, turnover }));
+    facts = new Map(stocks.map((s) => [s.symbol, s]));
+  }
   if (rows[0] && base) data = { ...(await unlock(rows[0], base).catch(() => ({}))), sentAt: rows[0].updated_at };
 }
 
 /* ---------- the figures ---------- */
-const priceOf = (s) => Number(acct.quotes[s]?.price ?? stocks?.find((x) => x.symbol === s)?.close);
-const moveOf = (s) => { const q = acct.quotes[s]; return q?.prev > 0 ? (q.price / q.prev - 1) * 100 : stocks?.find((x) => x.symbol === s)?.move; };
-const nameOf = (s) => stocks?.find((x) => x.symbol === s)?.name ?? "";
+const priceOf = (s) => Number(acct.quotes[s]?.price ?? facts.get(s)?.close);
+const moveOf = (s) => { const q = acct.quotes[s]; return q?.prev > 0 ? (q.price / q.prev - 1) * 100 : facts.get(s)?.move; };
+const nameOf = (s) => facts.get(s)?.name ?? "";
+const plain = (name) => String(name).toUpperCase().replace(/\b(LIMITED|LTD)\b/g, "").replace(/[^A-Z0-9]/g, "");
+let byName = null;
+/** The exchange names a company in its filings; the app shows its symbol. */
+const symbolOf = (company) => (byName ??= stocks?.length ? new Map(stocks.map((s) => [plain(s.name), s.symbol])) : null)?.get(plain(company));
+const clock = (at) => new Date(at * 1000).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" });
+/** Indian market hours, holidays aside. */
+function trading() {
+  const [wd, h, m] = new Intl.DateTimeFormat("en-US", { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Kolkata" }).format(new Date()).split(/[ :]/);
+  const at = Number(h) * 60 + Number(m);
+  return !/Sat|Sun/.test(wd) && at >= 540 && at <= 945;
+}
 function book() {
   const seen = new Map();
   for (const o of acct.orders.filter((o) => o.status === "filled").sort((a, b) => a.filled_at.localeCompare(b.filled_at) || a.id - b.id)) {
-    const x = seen.get(o.symbol) ?? { symbol: o.symbol, bought: 0, paid: 0, sold: 0, got: 0, held: 0, cost: 0, booked: 0, sale: null };
+    const x = seen.get(o.symbol) ?? { symbol: o.symbol, bought: 0, paid: 0, sold: 0, held: 0, cost: 0, booked: 0, sale: null };
     const value = o.qty * o.price, fee = Number(o.charges);
     if (o.side === "buy") { x.bought += o.qty; x.paid += value + fee; x.held += o.qty; x.cost += value + fee; }
-    else if (x.held > 0) { const was = (x.cost / x.held) * o.qty; x.sold += o.qty; x.got += value; x.booked += value - fee - was; x.cost -= was; x.held -= o.qty; x.sale = o; }
+    else if (x.held > 0) { const was = (x.cost / x.held) * o.qty; x.sold += o.qty; x.booked += value - fee - was; x.cost -= was; x.held -= o.qty; x.sale = o; }
     seen.set(o.symbol, x);
   }
   const all = [...seen.values()].map((x) => {
@@ -120,200 +162,415 @@ function book() {
   return { all: all.sort((a, b) => b.total - a.total), holdings, cash, start, invested, worth: cash + invested, today: holdings.reduce((s, x) => s + x.today, 0) };
 }
 const waiting = () => acct.orders.filter((o) => o.status === "open");
+/** Prices a share has turned back from twice or more in a year, from closing prices; the same rule as the dashboard. */
+function levels(closes) {
+  let x = closes.slice(-252);
+  let cut = 0;
+  for (let i = 1; i < x.length; i++) if (Math.abs(x[i] / x[i - 1] - 1) > 0.3) cut = i;
+  x = x.slice(cut);
+  const turns = [];
+  for (let i = 5; i < x.length - 5; i++) { const near = x.slice(i - 5, i + 6); if (x[i] === Math.max(...near) || x[i] === Math.min(...near)) turns.push({ v: x[i], at: i }); }
+  const zones = [];
+  for (const u of turns.sort((a, b) => a.v - b.v)) { const z = zones.at(-1); if (z && u.v <= z[0].v * 1.02) z.push(u); else zones.push([u]); }
+  const held = zones.filter((z) => z.map((u) => u.at).sort((a, b) => a - b).filter((d, i, all) => !i || d - all[i - 1] > 5).length >= 2).map((z) => z.reduce((s, u) => s + u.v, 0) / z.length);
+  const last = x.at(-1);
+  return { support: held.filter((v) => v < last).at(-1), resistance: held.find((v) => v > last) };
+}
 
 /* ---------- pieces ---------- */
-function spark(values, height = 120) {
-  if (values.length < 2) return '<p class="mute">The chart appears after two days of figures.</p>';
-  const lo = Math.min(...values), hi = Math.max(...values), span = hi - lo || 1;
-  const line = values.map((v, i) => `${((i / (values.length - 1)) * 600).toFixed(1)},${(height - 8 - ((v - lo) / span) * (height - 16)).toFixed(1)}`).join(" ");
-  return `<svg class="spark" viewBox="0 0 600 ${height}" preserveAspectRatio="none"><polyline points="${line}" stroke="var(--${values.at(-1) >= values[0] ? "up" : "down"})" vector-effect="non-scaling-stroke"/></svg>`;
+let charts = {};
+/** A line chart you can drag a finger along. */
+function chart(id, values, labels, height = 130, marks = [], still = false) {
+  if (values.length < 2) return `<p class="empty">${t("The chart appears after two days of figures.")}</p>`;
+  charts[id] = { values, labels };
+  const all = [...values, ...marks], lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
+  const y = (v) => (height - 4 - ((v - lo) / span) * (height - 8)).toFixed(1);
+  const line = values.map((v, i) => `${((i / (values.length - 1)) * 600).toFixed(1)},${y(v)}`).join(" ");
+  const colour = `var(--${values.at(-1) >= values[0] ? "up" : "down"})`;
+  return `<div class="chart" data-chart="${id}"><svg class="spark ${still ? "still" : ""}" viewBox="0 0 600 ${height}" preserveAspectRatio="none" style="height:${height}px">
+    ${marks.map((v) => `<line class="lv" x1="0" x2="600" y1="${y(v)}" y2="${y(v)}" vector-effect="non-scaling-stroke"/>`).join("")}
+    <polyline class="line" points="${line}" stroke="${colour}" vector-effect="non-scaling-stroke"/></svg></div>`;
 }
 const row = (symbol, sub, right, rightSub) => `<button class="row" data-stock="${esc(symbol)}"><span><b>${esc(symbol)}</b><small>${sub}</small></span><span class="r"><b>${right}</b><small>${rightSub}</small></span></button>`;
-const list = (rows, empty) => (rows.length ? `<div class="card list">${rows.join("")}</div>` : `<div class="card empty">${empty}</div>`);
+const list = (rows, empty) => (rows.length ? `<div>${rows.join("")}</div>` : `<div class="empty">${empty}</div>`);
 const priceRow = (s) => row(s, esc(nameOf(s)), rs(priceOf(s), 2), `<span class="${cls(moveOf(s))}">${pct(moveOf(s))}</span>`);
-const holdingRow = (h) => row(h.symbol, `${h.held} × ${num(h.price)}`, rs(h.value), `<span class="${cls(h.open)}">${signed(h.open)} (${pct((h.value / h.cost - 1) * 100)})</span>`);
+const shares = (n) => t(n === 1 ? "{0} share" : "{0} shares", n);
+const holdingRow = (h) => row(h.symbol, `${shares(h.held)} · ${rs(h.price, 2)}`, money(h.value), `<span class="${cls(h.open)}">${gain(h.open)} (${pct((h.value / h.cost - 1) * 100)})</span>`);
+const seg = (attr, items, on) => `<div class="seg">${items.map(([id, label]) => `<button data-${attr}="${id}" class="${on === id ? "on" : ""}">${t(label)}</button>`).join("")}</div>`;
+const link = (url, html) => (/^https:\/\//i.test(url ?? "") ? `<a class="row" href="${esc(url)}">${html}</a>` : `<div class="row"><span>${html}</span></div>`);
+const newsRow = (n, held) => link(n.url ?? n.link, `<small>${esc(n.symbol)}${held ? ` · ${t("you hold it")}` : ""} · ${ago(n.at)}</small><b>${esc(String(n.title ?? n.text).split(/\s*\|SUBJECT:/)[0].slice(0, 180))}</b>`);
 
 /* ---------- the five screens ---------- */
 const SCREENS = {
   home() {
     const b = book(), total = b.worth - b.start;
-    const index = (name, x) => `<div class="card"><span class="label">${name}</span><b>${x ? num(x.price, 0) : "–"}</b><span class="${cls(x?.change)}">${x ? pct(x.change) : ""}</span></div>`;
-    return `<div class="card hero"><span class="label">Account value</span><div class="big" data-count="${b.worth}">${rs(b.worth)}</div><span class="${cls(total)}">${signed(total)} (${pct((b.worth / b.start - 1) * 100)}) all time</span>${spark(acct.history.map((h) => Number(h.equity)), 90)}</div>
-      <div class="split"><div class="card"><span class="label">Today</span><b class="${cls(b.today)}">${signed(b.today)}</b></div><div class="card"><span class="label">Cash</span><b>${rs(b.cash)}</b></div></div>
-      <div class="split">${index("Nifty", board?.nifty)}${board?.sensex ? index("Sensex", board.sensex) : `<div class="card"><span class="label">Sensex</span><span class="mute" style="display:block;margin-top:4px">Not answering just now</span></div>`}</div>
-      ${waiting().length ? `<button class="card row" data-go="portfolio:orders"><span><b>${waiting().length} orders waiting</b><small>They fill by themselves in market hours</small></span><span class="r">›</span></button>` : ""}
-      <h2>Biggest moves in your shares today</h2>${list([...b.holdings].sort((x, y) => Math.abs(y.today) - Math.abs(x.today)).slice(0, 5).map((h) => row(h.symbol, `${h.held} share${h.held === 1 ? "" : "s"}`, `<span class="${cls(h.today)}">${signed(h.today)}</span>`, pct(moveOf(h.symbol)))), "You hold nothing yet. Open Trade to buy.")}
-      <button class="btn ghost" data-signout>Sign out</button>`;
+    const index = (name, key, x) => {
+      const line = indices.find((i) => i.key === key), last = line?.last ?? x?.price, change = line?.pct ?? x?.change;
+      return `<div><span class="label">${name}</span>${last ? `<b>${num(last, 0)}</b><small class="${cls(change)}">${pct(change)}</small>${line?.c.length > 1 ? chart(key, line.c, line.t.map((at, i) => `${clock(at)} · ${num(line.c[i], 0)}`), 34, [], true) : ""}` : `<small class="mute" style="display:block">${t("Not answering just now")}</small>`}</div>`;
+    };
+    const by = new Map();
+    for (const h of b.holdings) { const k = facts.get(h.symbol)?.sector || t("Other"); by.set(k, (by.get(k) ?? 0) + h.value); }
+    const top = [...by].sort((a, c) => c[1] - a[1]);
+    const parts = [...top.slice(0, 4), ...(top.length > 4 ? [[t("Other"), top.slice(4).reduce((s, x) => s + x[1], 0)]] : []), [t("Cash"), Math.max(0, b.cash)]];
+    return `<span class="label">${t("Account value")}</span><div class="big">${money(b.worth)}</div>
+      <div class="${cls(total)}">${gain(total)} (${pct((b.worth / b.start - 1) * 100)}) <span class="mute">${t("all time")}</span></div>
+      ${chart("equity", acct.history.map((h) => Number(h.equity)), acct.history.map((h) => `${shortDay(h.day)} · ${money(h.equity)}`), 96, [], seenTab === "home")}
+      <div class="stats"><div><span class="label">${t("Today")}</span><b class="${cls(b.today)}">${gain(b.today)}</b></div><div><span class="label">${t("Cash")}</span><b>${money(b.cash)}</b></div>${index("Nifty", "^NSEI", board?.nifty)}${index("Sensex", "^BSESN", board?.sensex)}</div>
+      ${waiting().length ? `<button class="row" data-go="portfolio:orders"><span><b>${t("{0} orders waiting", waiting().length)}</b><small>${t("They fill by themselves in market hours")}</small></span><span class="mute">›</span></button>` : ""}
+      <h2>${t("Biggest moves in your shares today")}</h2>${list([...b.holdings].sort((x, y) => Math.abs(y.today) - Math.abs(x.today)).slice(0, 5).map((h) => row(h.symbol, shares(h.held), `<span class="${cls(h.today)}">${gain(h.today)}</span>`, pct(moveOf(h.symbol)))), t("You hold nothing yet. Open Trade to buy."))}
+      ${b.worth > 0 && b.holdings.length ? `<h2>${t("Where your money is")}</h2><div class="bar">${parts.map(([, v], i) => `<i style="width:${(v / b.worth) * 100}%;background:${SHADES[i]}"></i>`).join("")}</div>${parts.map(([k, v], i) => `<div class="key"><i style="background:${SHADES[i]}"></i><span>${esc(k)}</span>${((v / b.worth) * 100).toFixed(0)}%</div>`).join("")}` : ""}`;
   },
   portfolio() {
     const b = book();
-    const seg = `<div class="seg">${[["holdings", "Holdings"], ["profit", "Profit"], ["orders", "Orders"]].map(([id, t]) => `<button data-part="${id}" class="${part === id ? "on" : ""}">${t}</button>`).join("")}</div>`;
+    const head = seg("part", [["holdings", "Holdings"], ["profit", "Profit"], ["orders", "Orders"]], part);
     if (part === "profit") {
       const booked = b.all.reduce((s, x) => s + x.booked, 0), open = b.all.reduce((s, x) => s + x.open, 0);
-      return `${seg}<div class="card hero"><span class="label">Profit on all shares</span><div class="big ${cls(booked + open)}">${signed(booked + open)}</div>Taken by selling ${signed(booked)} · still open ${signed(open)}</div>
-        ${list(b.all.map((x) => { const q = acct.quotes[x.symbol], sameDay = q?.prev > 0 && q.market_at && (!x.sale || day(x.sale.filled_at) === day(q.market_at));
-          return row(x.symbol, `bought ${x.bought}${x.sold ? ` · sold ${x.sold}` : ""}${sameDay ? `<br>day high ${pct((q.high / q.prev - 1) * 100)}, now ${pct((q.price / q.prev - 1) * 100)}${x.sale ? `, you sold at ${pct((x.sale.price / q.prev - 1) * 100)}` : ""}` : ""}`, `<span class="${cls(x.total)}">${signed(x.total, 2)}</span>`, pct((x.total / x.paid) * 100)); }), "Nothing bought yet.")}`;
+      return `${head}<h2>${t("Profit on all shares")}</h2><div class="big ${cls(booked + open)}">${gain(booked + open)}</div><p class="mute">${t("Taken by selling {0} · still open {1}", gain(booked), gain(open))}</p>
+        <div class="gap">${list(b.all.map((x) => { const q = acct.quotes[x.symbol], sameDay = q?.prev > 0 && q.market_at && (!x.sale || day(x.sale.filled_at) === day(q.market_at));
+          return row(x.symbol, `${t("bought {0}", x.bought)}${x.sold ? ` · ${t("sold {0}", x.sold)}` : ""}${sameDay ? `<br>${t("day high {0}, now {1}", pct((q.high / q.prev - 1) * 100), pct((q.price / q.prev - 1) * 100))}${x.sale ? `, ${t("you sold at {0}", pct((x.sale.price / q.prev - 1) * 100))}` : ""}` : ""}`, `<span class="${cls(x.total)}">${gain(x.total, 2)}</span>`, pct((x.total / x.paid) * 100)); }), t("Nothing bought yet."))}</div>`;
     }
     if (part === "orders") {
       const done = acct.orders.filter((o) => o.status !== "open").slice(0, 40);
-      const what = (o) => `${o.side === "buy" ? "Buy" : "Sell"} ${o.qty}${o.kind === "market" ? "" : ` at ${num(o.trigger)}`}${o.note && o.status === "open" ? ` · ${esc(o.note)}` : ""}`;
-      return `${seg}<h2>Waiting</h2>${list(waiting().map((o) => `<div class="row"><span><b>${esc(o.symbol)}</b><small>${what(o)}</small></span><button class="pill neg" style="border:0;color:var(--down);padding:8px 14px" data-cancel="${o.id}">Cancel</button></div>`), "No order is waiting.")}
-        <h2>History</h2>${list(done.map((o) => row(o.symbol, `${what(o)} · ${ago(o.filled_at ?? o.created_at)}`, o.price ? num(o.price) : "–", `<span class="${o.status === "filled" ? "pos" : "mute"}">${esc(o.status === "rejected" ? o.note : o.status)}</span>`)), "Nothing yet.")}`;
+      const what = (o) => `${t(o.side === "buy" ? "Buy {0}" : "Sell {0}", o.qty)}${o.kind === "market" ? "" : ` · ${t("at {0}", num(o.trigger))}`}`;
+      return `${head}<h2>${t("Waiting")}</h2>${list(waiting().map((o) => `<div class="row"><span><b>${esc(o.symbol)}</b><small>${what(o)}</small></span><button class="link" data-cancel="${o.id}">${t("Cancel")}</button></div>`), t("No order is waiting."))}
+        <h2>${t("History")}</h2>${list(done.map((o) => row(o.symbol, `${what(o)} · ${ago(o.filled_at ?? o.created_at)}`, o.price ? num(o.price) : "–", `<span class="${o.status === "filled" ? "pos" : "mute"}">${esc(o.status === "rejected" ? said(o.note) : t(o.status))}</span>`)), t("Nothing yet."))}`;
     }
-    return `${seg}${list(b.holdings.map(holdingRow), "You hold nothing yet.")}${b.holdings.length ? '<button class="btn" data-exits="all">Sell all of these at a percentage</button>' : ""}`;
+    return `${head}${list(b.holdings.map(holdingRow), t("You hold nothing yet."))}${b.holdings.length ? `<button class="btn line gap" data-exits="all">${t("Sell all of these at a percentage")}</button>` : ""}`;
   },
   trade() {
-    const q = query.trim().toUpperCase();
-    const hits = q ? (stocks ?? []).filter((x) => x.symbol.startsWith(q) || x.name.toUpperCase().includes(q)).slice(0, 25) : [];
-    return `<input id="search" placeholder="Search any share" value="${esc(query)}" autocomplete="off" autocapitalize="characters">
-      <div id="found" class="gap">${q ? list(hits.map((x) => priceRow(x.symbol)), "No share by that name.") : `<h2>Watchlist</h2>${list(acct.watch.map(priceRow), "Search for a share, then tap Watch.")}<h2>Your shares</h2>${list(book().holdings.map((h) => priceRow(h.symbol)), "Nothing held.")}`}</div>`;
+    return `<input id="search" placeholder="${t("Search any share")}" value="${esc(query)}" autocomplete="off" autocapitalize="characters"><div id="found">${found()}</div>`;
   },
   ideas() {
     const p = data?.picks, leaders = data?.leaders?.rows ?? [];
-    const names = (title, items, note) => (items?.length ? `<h2>${title}</h2>${note ? `<p class="mute" style="margin:0 4px 8px">${note}</p>` : ""}${list(items.slice(0, 10).map((s) => priceRow(typeof s === "string" ? s : s.symbol)), "")}` : "");
-    return `<div class="card"><b>Lists from your computer</b><p class="mute">${data?.sentAt ? `Last sent ${ago(data.sentAt)}.` : "Nothing sent yet."} None of them is proven to make money after costs.</p></div>
-      ${names("May rise", p?.rise, p?.asOf ? `Made from prices to ${esc(p.asOf)}. A watch list.` : "")}${names("May open higher", p?.opening)}${names("May fall hard", p?.fall, "Higher risk of a large fall the next day.")}${names("Steady risers", leaders)}`;
+    const names = (title, items, note) => (items?.length ? `<h2>${t(title)}</h2>${note ? `<p class="mute" style="font-size:12.5px">${note}</p>` : ""}${list(items.slice(0, 10).map((s) => priceRow(typeof s === "string" ? s : s.symbol)), "")}` : "");
+    return `<p class="mute" style="font-size:13px">${t("Lists from your computer")}. ${data?.sentAt ? t("Last sent {0}.", ago(data.sentAt)) : t("Nothing sent yet.")} ${t("None of them is proven to make money after costs.")}</p>
+      ${names("May rise", p?.rise, p?.asOf ? t("Made from prices to {0}. A watch list.", shortDay(p.asOf)) : "")}${names("May open higher", p?.opening)}${names("May fall hard", p?.fall, t("Higher risk of a large fall the next day."))}${names("Steady risers", leaders)}`;
   },
   news() {
-    const chips = (i) => [...(i.up ?? []).map((e) => `<span class="pill pos">▲ ${esc(e.symbol)}</span>`), ...(i.down ?? []).map((e) => `<span class="pill neg">▼ ${esc(e.symbol)}</span>`)].join("");
-    const link = (url, html, klass) => (/^https:\/\//i.test(url ?? "") ? `<a class="${klass}" href="${esc(url)}">${html}</a>` : `<div class="${klass}">${html}</div>`);
-    const mine = new Set(book().holdings.map((h) => h.symbol));
-    const filings = [...(data?.filings ?? [])].sort((a, b) => mine.has(b.symbol) - mine.has(a.symbol));
-    return `<h2>Stories that may move shares</h2>${(data?.impacts ?? []).slice(0, 25).map((i) => link(i.link ?? i.url, `<span class="label">${ago(i.at)}</span><p><b>${esc(i.title)}</b></p>${chips(i)}`, "card") ).join("") || '<div class="card empty">No stories yet.</div>'}
-      <h2>Company filings</h2>${filings.length ? `<div class="card list">${filings.slice(0, 40).map((f) => link(f.link, `<span><b>${esc(f.symbol)}</b>${mine.has(f.symbol) ? ' <span class="pill warn">you hold it</span>' : ""}<small>${esc(f.kind)} · ${ago(f.at)}</small><small>${esc(String(f.text).slice(0, 140))}</small></span>`, "row")).join("")}</div>` : '<div class="card empty">No filings yet.</div>'}`;
+    const held = new Set(book().holdings.map((h) => h.symbol));
+    const head = `${seg("news", [["mine", "My shares"], ["market", "Market"], ["filings", "Filings"]], newsPart)}<p class="mute" style="font-size:12px;padding:8px 0">${feed?.at ? t("Updated {0}", ago(feed.at)) : ""}</p>`;
+    if (newsPart === "mine") return head + list(news.map((n) => newsRow(n, held.has(n.symbol))), t("No news on your shares or watchlist yet."));
+    if (newsPart === "filings") {
+      const rows = (feed?.filings ?? []).map((f) => ({ ...f, symbol: symbolOf(f.company) ?? f.company }));
+      return head + list(rows.sort((a, b) => held.has(b.symbol) - held.has(a.symbol) || b.at.localeCompare(a.at)).map((f) => newsRow(f, held.has(f.symbol))), t("No filings yet."));
+    }
+    // stories with the shares they may move: from the database, and from the computer while it is on
+    const stories = new Map([...(data?.impacts ?? []), ...(feed?.impacts ?? [])].map((i) => [i.title, i]));
+    const tags = (i) => [...(i.up ?? []).map((e) => `<span class="pos">▲ ${esc(e.symbol)}</span>`), ...(i.down ?? []).map((e) => `<span class="neg">▼ ${esc(e.symbol)}</span>`)].join("");
+    const recent = [...stories.values()].filter((i) => Date.now() - Date.parse(i.at) < 36 * 3600000).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 20);
+    return `${head}<h2 style="margin-top:6px">${t("May move shares")}</h2>${list(recent.map((i) => link(i.link ?? i.url, `<small>${ago(i.at)}</small><b>${esc(i.title)}</b><span class="tags">${tags(i)}</span>`)), t("No stories yet."))}
+      <h2>${t("Latest headlines")}</h2>${list((feed?.news ?? []).slice(0, 40).map((n) => link(n.url, `<small>${esc(n.source)} · ${ago(n.published_utc)}</small><b>${esc(n.title)}</b>`)), t("No stories yet."))}`;
   },
 };
+/** What Trade shows under the search box. */
+function found() {
+  const q = query.trim().toUpperCase();
+  if (q) return list((stocks ?? []).filter((x) => x.symbol.startsWith(q) || x.name.toUpperCase().includes(q)).slice(0, 25).map((x) => priceRow(x.symbol)), t("No share by that name."));
+  const busy = [...(stocks ?? [])].filter((s) => s.turnover > 0 && s.move != null).sort((a, b) => b.turnover - a.turnover).slice(0, 300);
+  const movers = sort === "busy" ? busy : [...busy].sort((a, b) => (sort === "up" ? b.move - a.move : a.move - b.move));
+  return `<h2>${t("Watchlist")}</h2>${list(acct.watch.map(priceRow), t("Search for a share, then tap Watch."))}
+    <h2>${t("Last trading day, among the most traded shares.")}</h2>${seg("sort", [["up", "Gainers"], ["down", "Fallers"], ["busy", "Most traded"]], sort)}
+    ${list(movers.slice(0, 10).map((s) => row(s.symbol, esc(s.name), rs(s.close, 2), `<span class="${cls(s.move)}">${pct(s.move)}</span>`)), "")}`;
+}
 
 function render(animate = false) {
   if (!acct.account) return;
-  const view = $("#view"), active = document.activeElement?.id;
-  view.classList.toggle("in", animate);
+  const view = $("#view");
+  view.classList.remove("in");
   view.innerHTML = SCREENS[tab]();
-  $("#title").textContent = TABS.find((t) => t[0] === tab)[1] === "Home" ? "Algoveda" : TABS.find((t) => t[0] === tab)[1];
-  $("#sub").textContent = board?.message ?? "Practice money only";
-  $("#tabs").hidden = $("#refresh").hidden = false;
-  $("#tabs").innerHTML = TABS.map(([id, label]) => `<button data-go="${id}" class="${tab === id ? "on" : ""}">${icon(ICONS[id])}${label}</button>`).join("");
-  if (active === "search") { const s = $("#search"); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+  if (animate) { void view.offsetWidth; view.classList.add("in"); }
+  seenTab = tab;
+  $("#top").innerHTML = `${logo("")}<div><h1>${tab === "home" ? "Algoveda" : t(TABS.find((x) => x[0] === tab)[1])}</h1><p id="sub">${esc(board?.message ? said(board.message) : t("Practice money only"))}</p></div>
+    <button class="icon" data-hide aria-label="${t("Hide amounts")}">${icon(prefs.hide ? "eyeoff" : "eye")}</button><button class="icon" data-settings aria-label="${t("Settings")}">${icon("gear")}</button>`;
+  const nav = $("#tabs");
+  nav.hidden = false;
+  if (!nav.querySelector("#mover")) nav.innerHTML = `<span id="mover"></span>${TABS.map(([id]) => `<button data-go="${id}"></button>`).join("")}`;
+  TABS.forEach(([id, label], i) => { const b = nav.querySelector(`[data-go="${id}"]`); b.className = tab === id ? "on" : ""; b.innerHTML = `${icon(id)}<span>${t(label)}</span>`; if (tab === id) $("#mover").style.left = `${i * 20}%`; });
 }
 function showSignIn(message = "") {
-  $("#tabs").hidden = $("#refresh").hidden = true;
-  $("#title").textContent = ""; $("#sub").textContent = "";
-  $("#view").className = "in";
-  $("#view").innerHTML = `<div class="gate"><div class="logo">${icon("M3 18l6-6 4 3 8-9M15 6h6v6")}</div><h3>Practise before<br>you pay for it.</h3><p class="mute">Sign in once. Nothing here places a real order.</p></div>
-    <form id="login"><label for="u">Username</label><input id="u" autocomplete="username" autocapitalize="none" required><label for="p">Password</label><input id="p" type="password" autocomplete="current-password" required>
-    <button class="btn gap">Sign in</button><p class="neg gap" id="why">${esc(message)}</p></form>`;
+  $("#tabs").hidden = true;
+  $("#top").innerHTML = `<div></div><button class="link" data-lang="${prefs.lang === "hi" ? "en" : "hi"}">${prefs.lang === "hi" ? "English" : "हिन्दी"}</button>`;
+  $("#view").innerHTML = `<div class="gate">${logo("logo")}<h3>${t("Sign in to Algoveda")}</h3><p class="mute">${t("Practice account. No real orders are placed.")}</p></div>
+    <form id="login"><label for="u">${t("Username")}</label><input id="u" autocomplete="username" autocapitalize="none" required><label for="p">${t("Password")}</label><input id="p" type="password" autocomplete="current-password" required>
+    <button class="btn gap">${t("Sign in")}</button><p class="neg gap">${esc(message)}</p></form>`;
 }
-const skeleton = () => ($("#view").innerHTML = '<div class="skel" style="height:190px"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div>');
-function toast(text) {
-  const t = $("#toast");
-  t.textContent = text; t.hidden = false;
-  clearTimeout(toast.timer); toast.timer = setTimeout(() => (t.hidden = true), 4500);
+const skeleton = () => ($("#view").innerHTML = '<div class="skel"></div>'.repeat(7));
+function toast(text, ok = false) {
+  const x = $("#toast");
+  x.innerHTML = `${ok ? '<svg class="tick" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg>' : ""}<span>${esc(said(text))}</span>`;
+  x.hidden = false;
+  if (ok) phone?.haptic();
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => (x.hidden = true), 4500);
 }
 async function reload(research = false, animate = false) {
   if (loading) return;
-  loading = true; $("#refresh").classList.add("busy");
+  loading = true; $("#busy").hidden = false;
   try {
-    await loadAccount();
     if (research || !data) await loadResearch().catch((e) => toast(e.message));
+    await loadAccount();
     // redrawing under someone's fingers would lose what they are typing
-    if (document.activeElement?.tagName !== "INPUT") render(animate);
+    const draw = (move) => document.activeElement?.matches("input") || render(move);
+    draw(animate);
+    // headlines and index charts are large: once a minute is enough
+    if (research || Date.now() - liveAt > 60000) { await loadLive(); liveAt = Date.now(); draw(false); }
   } catch (e) {
     if (e.message === "signed-out") signOut(); else toast(e.message);
-  } finally { loading = false; $("#refresh").classList.remove("busy"); }
+  } finally { loading = false; $("#busy").hidden = true; }
 }
 
-/* ---------- one share ---------- */
-let open = "";
-function closeSheet() { open = ""; $("#sheet").hidden = $("#shade").hidden = true; }
-function sheet(html) { $("#sheet").innerHTML = `<div class="grab"></div>${html}`; $("#sheet").hidden = $("#shade").hidden = false; }
+/* ---------- the sheet: one share, or the settings ---------- */
+let open = "", range = 1, bars = [], shareNews = [];
+function closeSheet() { open = ""; $("#sheet").hidden = $("#shade").hidden = true; $("#sheet").style.transform = ""; }
+function sheet(html, animate) {
+  const el = $("#sheet"), at = el.scrollTop;
+  el.classList.toggle("in", animate);
+  el.innerHTML = `<div class="grab"></div>${html}`;
+  el.hidden = $("#shade").hidden = false;
+  el.scrollTop = animate ? 0 : at;
+}
+const field = (id, label, value = "", hint = "none") => `<div><label for="${id}">${t(label)}</label><input id="${id}" type="number" inputmode="decimal" value="${value}" placeholder="${hint ? t(hint) : ""}"></div>`;
 function exitsForm(symbols) {
-  return `<h2>Sell by itself at a percentage</h2><div class="two"><div><label>When up %</label><input id="x-target" type="number" inputmode="decimal" step="0.5" value="2"></div><div><label>Stop-loss when down %</label><input id="x-stop" type="number" inputmode="decimal" step="0.5" placeholder="none"></div></div>
-    <button class="btn gap" data-set-exits="${esc(symbols)}">Set</button><button class="btn ghost gap" data-clear-exits="${esc(symbols)}">Remove</button>`;
+  return `<h2>${t("Sell by itself at a percentage")}</h2><div class="two">${field("x-target", "When up %", 2)}${field("x-stop", "Stop-loss when down %")}</div>
+    <div class="two gap"><button class="btn" data-set-exits="${esc(symbols)}">${t("Set")}</button><button class="btn line" data-clear-exits="${esc(symbols)}">${t("Remove")}</button></div>`;
+}
+function drawStock(animate = false) {
+  const s = open, h = book().holdings.find((x) => x.symbol === s), f = facts.get(s), watched = acct.watch.includes(s), price = priceOf(s);
+  const today = range === 1;
+  const shown = today ? (day1 ?? []) : bars.slice(-range), lv = bars.length > 20 ? levels(bars.map((r) => r[1])) : {};
+  const alerts = prefs.alerts.filter((a) => a.s === s);
+  const was = ["qty", "target", "stop", "x-target", "x-stop", "a-price"].map((id) => [id, document.getElementById(id)?.value]);
+  sheet(`<div style="display:flex;justify-content:space-between;gap:12px"><div><h3>${esc(s)}</h3><p class="mute">${esc(nameOf(s))}</p></div><button class="link" data-watch="${esc(s)}">${watched ? `★ ${t("Watching")}` : `☆ ${t("Watch")}`}</button></div>
+    <div class="big gap">${rs(price, 2)}</div><span class="${cls(moveOf(s))}">${pct(moveOf(s))} <span class="mute">${t("today")}</span></span>
+    ${shown.length ? chart("share", shown.map((r) => r[1]), shown.map((r) => `${today ? clock(r[0]) : shortDay(r[0])} · ${rs(r[1], 2)}`), 150, today ? [] : [lv.support, lv.resistance].filter((v) => v && v >= Math.min(...shown.map((r) => r[1])) * 0.93 && v <= Math.max(...shown.map((r) => r[1])) * 1.07), !animate && !drawStock.fresh) : today && day1 ? `<p class="empty">${t("No prices for today yet.")}</p>` : `<div class="skel gap" style="height:150px"></div>`}
+    <div class="chips">${[[1, "1D"], [22, "1M"], [66, "3M"], [126, "6M"], [252, "1Y"], [2000, "All"]].map(([n, label]) => `<button class="chip ${range === n ? "on" : ""}" data-range="${n}">${t(label)}</button>`).join("")}</div>
+    ${lv.support || lv.resistance ? `<p class="mute gap" style="font-size:12.5px">${[lv.support && t("Support {0}", rs(lv.support, 1)), lv.resistance && t("Resistance {0}", rs(lv.resistance, 1))].filter(Boolean).join(" · ")}. ${t("Lines show prices it turned back from before. Not a forecast.")}</p>` : ""}
+    ${h ? `<h2>${t("You hold {0}", h.held)}</h2><div class="row"><span>${t("Bought at {0}", rs(h.cost / h.held, 2))}</span><span class="${cls(h.open)}">${gain(h.open, 2)}</span></div>` : ""}
+    <h2>${t("Number of shares")}</h2><input id="qty" type="number" inputmode="numeric" min="1" value="${h ? h.held : 1}">
+    <div class="chips"><span class="mute" style="font-size:12px;align-self:center">${t("Or invest an amount")}</span>${[5000, 10000, 25000].map((v) => `<button class="chip" data-amount="${v}">${rs(v)}</button>`).join("")}</div>
+    <p class="mute" id="cost" style="font-size:12.5px;margin-top:8px"></p>
+    <div class="two">${field("target", "Buy: sell when up %")}${field("stop", "Buy: stop-loss %")}</div>
+    <div class="two gap"><button class="btn buy" data-order="buy">${t("Buy")}</button><button class="btn sell" data-order="sell" ${h ? "" : "disabled"}>${t("Sell")}</button></div>
+    ${h ? exitsForm(s) : ""}
+    <h2>${t("Price alert")}</h2>${alerts.map((a) => `<div class="row"><span>${t(a.above ? "rises to {0}" : "falls to {0}", rs(a.above ?? a.below, 2))}</span><button class="link" data-drop="${a.id}">${t("Remove")}</button></div>`).join("")}
+    <label for="a-price">${t("Tell me when it reaches")}</label><div class="two"><input id="a-price" type="number" inputmode="decimal" placeholder="${t("Price")}"><button class="btn line" data-alert>${t("Add alert")}</button></div>
+    ${f ? `<h2>${t("Key figures")}</h2><div class="facts">${[["1 month", pct(f.m1), cls(f.m1)], ["6 months", pct(f.m6), cls(f.m6)], ["1 year", pct(f.y1), cls(f.y1)], ["Year high", rs(f.high, 2)], ["Company size", f.mcap ? t("{0} Cr", num(f.mcap, 0)) : "–"], ["P/E", f.pe ? num(f.pe, 1) : "–"], ["Delivery", f.deliv ? `${num(f.deliv, 0)}%` : "–"], ["Sector", esc(f.sector || "–")]].map(([k, v, c]) => `<div><span>${t(k)}</span><b class="${c ?? ""}">${v}</b></div>`).join("")}</div>` : ""}
+    ${shareNews.length ? `<h2>${t("News on this share")}</h2>${shareNews.map((n) => newsRow({ symbol: s, ...n })).join("")}` : ""}
+    <button class="btn line gap" data-share="${esc(s)}">${t("Share")}</button>`, animate);
+  if (!animate) for (const [id, v] of was) if (v != null && document.getElementById(id)) document.getElementById(id).value = v;
+  cost();
+}
+function cost() {
+  const el = $("#cost"), q = Math.floor(Number($("#qty")?.value));
+  if (el) el.textContent = q >= 1 ? t("About {0} including charges", rs(q * priceOf(open) * (1 + FEE))) : "";
 }
 async function openStock(symbol) {
-  open = symbol;
-  const draw = (bars) => {
-    const h = book().holdings.find((x) => x.symbol === symbol), watched = acct.watch.includes(symbol);
-    sheet(`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><h1>${esc(symbol)}</h1><p class="mute">${esc(nameOf(symbol))}</p></div><button class="pill" style="border:0;color:var(--text);padding:8px 14px" data-watch="${esc(symbol)}">${watched ? "★ Watching" : "☆ Watch"}</button></div>
-      <div class="big gap">${rs(priceOf(symbol), 2)}</div><span class="${cls(moveOf(symbol))}">${pct(moveOf(symbol))} today</span>
-      ${bars ? spark(bars.slice(-120).map((r) => r[1])) : '<div class="skel gap" style="height:120px"></div>'}
-      ${h ? `<div class="card gap"><span class="label">You hold ${h.held}</span><p>Bought at ${num(h.cost / h.held)} · <span class="${cls(h.open)}">${signed(h.open, 2)}</span></p></div>` : ""}
-      <label>Number of shares</label><input id="qty" type="number" inputmode="numeric" min="1" value="${h ? h.held : 1}">
-      <div class="two"><div><label>Buy: sell when up %</label><input id="target" type="number" inputmode="decimal" placeholder="none"></div><div><label>Buy: stop-loss %</label><input id="stop" type="number" inputmode="decimal" placeholder="none"></div></div>
-      <div class="two gap"><button class="btn" data-order="buy">Buy</button><button class="btn sell" data-order="sell" ${h ? "" : "disabled"}>Sell</button></div>
-      ${h ? exitsForm(symbol) : ""}`);
-  };
-  draw(null);
-  const [quote, bars] = await Promise.all([rpc("paper_quote", { s: symbol }).catch(() => null), rpc("paper_bars", { s: symbol }).catch(() => [])]);
+  open = symbol; bars = []; day1 = null; shareNews = []; range = 1;
+  drawStock(true);
+  rpc("paper_intraday", { s: symbol }).then((d) => { if (open === symbol) { day1 = d ?? []; drawStock.fresh = true; drawStock(); drawStock.fresh = false; } }, () => {});
+  const [quote, b, n] = await Promise.all([rpc("paper_quote", { s: symbol }).catch(() => null), rpc("paper_bars", { s: symbol }).catch(() => []), api(`stock_news?symbol=eq.${encodeURIComponent(symbol)}&select=at,kind,title,url&order=at.desc&limit=6`).catch(() => [])]);
   if (quote?.symbol) acct.quotes[quote.symbol] = quote;
-  if (open === symbol && !["qty", "target", "stop", "x-target", "x-stop"].includes(document.activeElement?.id)) draw(bars ?? []);
+  if (open !== symbol) return;
+  bars = b ?? []; shareNews = n ?? [];
+  drawStock.fresh = true; drawStock(); drawStock.fresh = false;
 }
-/** A question in the sheet's own style; resolves true when agreed. */
+
+/** While a share is open its price and today's line keep moving. */
+async function tick() {
+  const symbol = open;
+  if (!symbol || symbol === "*settings" || document.hidden || !trading()) return;
+  const [quote, line] = await Promise.all([rpc("paper_quote", { s: symbol }).catch(() => null), rpc("paper_intraday", { s: symbol }).catch(() => null)]);
+  if (quote?.symbol) acct.quotes[quote.symbol] = quote;
+  if (line?.length) day1 = line;
+  // not while a finger is on the chart or a figure is being typed
+  if (open === symbol && !drag && !document.activeElement?.matches("input")) drawStock();
+}
+
+const toggle = (key, label, note) => `<div class="set"><span>${t(label)}${note ? `<small>${t(note)}</small>` : ""}</span><button class="sw ${prefs[key] ? "on" : ""}" role="switch" aria-checked="${!!prefs[key]}" aria-label="${t(label)}" data-toggle="${key}"></button></div>`;
+const choice = (attr, items, on) => `<div class="chips">${items.map(([v, label]) => `<button class="chip ${on === v ? "on" : ""}" data-${attr}="${v}">${label}</button>`).join("")}</div>`;
+function drawSettings(animate = false) {
+  open = "*settings";
+  const allowed = phone?.notificationsAllowed();
+  const alerts = prefs.alerts.map((a) => `<div class="row"><span><b>${esc(a.s)}</b><small>${t(a.above ? "rises to {0}" : "falls to {0}", rs(a.above ?? a.below, 2))}</small></span><button class="link" data-drop="${a.id}">${t("Remove")}</button></div>`);
+  sheet(`<h3>${t("Settings")}</h3>
+    <h2>${t("Language")}</h2>${choice("lang", [["en", "English"], ["hi", "हिन्दी"]], prefs.lang)}
+    <h2>${t("Appearance")}</h2>${choice("theme", [["auto", t("Auto")], ["light", t("Light")], ["dark", t("Dark")]], prefs.theme)}
+    <h2>${t("Notifications")}</h2>${!phone ? `<p class="empty">${t("Notifications work in the installed app.")}</p>` : !phone.hasSession() ? `<p class="empty">${t("Sign out and in again to turn on notifications.")}</p>` : `
+      ${allowed ? "" : `<button class="btn" data-permit>${t("Allow notifications")}</button>`}
+      ${toggle("on", "Phone notifications", "They work with your computer off")}
+      ${prefs.on ? `${toggle("fills", "Orders bought or sold")}${toggle("moves", "Big moves in your shares")}
+        ${prefs.moves ? `<div class="set"><span>${t("When a share moves by")}</span>${choice("move", [[2, "2%"], [3, "3%"], [5, "5%"], [10, "10%"]], prefs.movePct)}</div>` : ""}
+        ${toggle("news", "News on your shares")}${toggle("daily", "Day's result after the close")}${toggle("lists", "New lists from your computer")}
+        ${toggle("instant", "Instant alerts", "Checks every minute in market hours. Uses more battery and keeps a small notice on screen. Off: checks about every 15 minutes.")}
+        <div class="two gap"><button class="btn line" data-test>${t("Send a test")}</button><button class="btn line" data-battery>${t("Let it run in the background")}</button></div>` : ""}`}
+    <h2>${t("Price alerts")}</h2>${list(alerts, t("No price alert set. Open a share to add one."))}
+    <h2>${t("Privacy")}</h2>${toggle("hide", "Hide amounts")}${phone ? toggle("lock", "App lock", "Ask for your phone's lock when opening") : ""}
+    <h2>${t("App")}</h2>${phone ? `<div class="set"><span>${t("Version {0}", phone.version())}</span><button class="link" data-update>${t("Check for update")}</button></div>` : ""}
+    <button class="btn line gap" data-signout>${t("Sign out")}</button>`, animate);
+}
+
+/** A question from the bottom of the screen; resolves true when agreed. */
 function confirmAsk(text) {
   return new Promise((done) => {
     const box = document.createElement("div");
-    box.style.cssText = "position:fixed;inset:0;background:#000b;z-index:8;display:flex;align-items:flex-end;padding:14px";
-    box.innerHTML = `<div class="card" style="width:100%;animation:up .25s"><p style="white-space:pre-line">${esc(text)}</p><div class="two gap"><button class="btn ghost">Cancel</button><button class="btn">Yes</button></div></div>`;
-    box.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b || e.target === box) { box.remove(); done(!!b && !b.classList.contains("ghost")); } });
+    box.id = "confirm";
+    box.style.cssText = "position:fixed;inset:0;background:#0009;z-index:8;display:flex;align-items:flex-end";
+    box.innerHTML = `<div style="width:100%;background:var(--bg);border-top:1px solid var(--line);padding:22px 20px;animation:up .22s ease-out"><p style="white-space:pre-line">${esc(text)}</p><div class="two gap"><button class="btn line">${t("Cancel")}</button><button class="btn">${t("Yes")}</button></div></div>`;
+    box.addEventListener("click", (e) => { e.stopPropagation(); const b = e.target.closest("button"); if (b || e.target === box) { box.remove(); done(!!b && !b.classList.contains("line")); } });
     document.body.append(box);
   });
 }
 async function act(run) {
-  try { const said = await run(); if (said) toast(said); closeSheet(); await reload(); }
+  try { const reply = await run(); closeSheet(); if (reply) toast(reply, !/^(Not done)/.test(reply)); await reload(); }
   catch (e) { toast(e.message); }
 }
 async function setExits(which, clear) {
   const symbols = which === "all" ? book().holdings.map((h) => h.symbol) : [which];
   const target = clear ? null : Number($("#x-target").value) || null, stop = clear ? null : Number($("#x-stop").value) || null;
-  if (!clear && !target && !stop) return toast("Enter a percentage first.");
-  const now = book().holdings.filter((h) => symbols.includes(h.symbol)).filter((h) => { const up = (h.price / (h.cost / h.held) - 1) * 100; return (target && up >= target) || (stop && up <= -stop); });
-  const text = clear ? `Remove automatic selling for ${which === "all" ? "all your shares" : which}?` : `${which === "all" ? `All ${symbols.length} shares` : which}: ${[target && `sell when ${target}% up`, stop && `stop-loss ${stop}% down`].filter(Boolean).join(", ")}.${now.length ? `\n\nAlready past the mark, so these sell at once: ${now.map((h) => h.symbol).join(", ")}` : ""}`;
+  if (!clear && !target && !stop) return toast(t("Enter a percentage first."));
+  const past = book().holdings.filter((h) => symbols.includes(h.symbol)).filter((h) => { const up = (h.price / (h.cost / h.held) - 1) * 100; return (target && up >= target) || (stop && up <= -stop); });
+  const who = which === "all" ? t("All {0} shares", symbols.length) : which;
+  const text = clear ? t("Remove automatic selling for {0}?", which === "all" ? t("all your shares") : which) : `${who}: ${[target && t("sell when {0}% up", target), stop && t("stop-loss {0}% down", stop)].filter(Boolean).join(", ")}.${past.length ? `\n\n${t("Already past the mark, so these sell at once: {0}", past.map((h) => h.symbol).join(", "))}` : ""}`;
   if (!(await confirmAsk(text))) return;
-  act(async () => { let said = ""; for (const s of symbols) said = await rpc("paper_exits", { p_symbol: s, p_target: target, p_stop: stop }); return symbols.length === 1 ? said : "Done."; });
+  act(async () => { let reply = ""; for (const s of symbols) reply = await rpc("paper_exits", { p_symbol: s, p_target: target, p_stop: stop }); return symbols.length === 1 ? reply : t("Done."); });
 }
+async function checkUpdate() {
+  try {
+    const release = await (await fetch("https://api.github.com/repos/push04/algoveda-terminal/releases/tags/app", { signal: AbortSignal.timeout(20000) })).json();
+    const newest = Number(/build (\d+)/.exec(release.name ?? "")?.[1]);
+    if (!(newest > phone.version())) return toast(t("You have the latest version."), true);
+    if (await confirmAsk(t("A newer version is ready. Download it?"))) location.href = release.assets.find((a) => a.name.endsWith(".apk")).browser_download_url;
+  } catch { toast(t("No connection. Check the internet.")); }
+}
+
+/* ---------- theme ---------- */
+function paint() {
+  const dark = prefs.theme === "dark" || (prefs.theme === "auto" && (phone ? phone.systemDark() : matchMedia("(prefers-color-scheme: dark)").matches));
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  document.documentElement.lang = prefs.lang;
+  phone?.setBars(dark);
+}
+window.themeChanged = paint;
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint);
+function redraw() { paint(); if (acct.account) render(); else showSignIn(); if (open === "*settings") drawSettings(); else if (open) drawStock(); }
 
 /* ---------- what you press ---------- */
 $("#shade").addEventListener("click", closeSheet);
-$("#refresh").innerHTML = icon("M20 11a8 8 0 1 0-2 6M20 4v7h-7");
-$("#refresh").addEventListener("click", () => reload(true, true));
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   const d = b.dataset;
   if (d.go) { const [to, sub] = d.go.split(":"); tab = to; if (sub) part = sub; render(true); scrollTo(0, 0); }
   else if (d.part) { part = d.part; render(true); }
+  else if (d.news) { newsPart = d.news; render(true); }
+  else if (d.sort) { sort = d.sort; $("#found").innerHTML = found(); }
   else if (d.stock) openStock(d.stock);
-  else if (d.signout !== undefined) { if (await confirmAsk("Sign out of this phone?")) signOut(); }
-  else if (d.cancel) { if (await confirmAsk("Cancel this order?")) act(async () => { await rpc("paper_cancel", { p_id: Number(d.cancel) }); return "Order cancelled."; }); }
-  else if (d.watch) { const on = !acct.watch.includes(d.watch); await rpc("paper_star", { p_symbol: d.watch, p_on: on }).catch((x) => toast(x.message)); acct.watch = on ? [...acct.watch, d.watch] : acct.watch.filter((s) => s !== d.watch); b.textContent = on ? "★ Watching" : "☆ Watch"; render(); }
-  else if (d.exits) sheet(exitsForm("all"));
+  else if (d.settings !== undefined) drawSettings(true);
+  else if (d.hide !== undefined) { prefs.hide = !prefs.hide; keep(); redraw(); }
+  else if (d.lang) { prefs.lang = d.lang; keep(); redraw(); }
+  else if (d.theme) { prefs.theme = d.theme; keep(); redraw(); }
+  else if (d.move) { prefs.movePct = Number(d.move); keep(); drawSettings(); }
+  else if (d.toggle) {
+    if (d.toggle === "lock" && !prefs.lock && !phone.lockAvailable()) return toast(t("Set a screen lock on your phone first."));
+    prefs[d.toggle] = !prefs[d.toggle]; keep(); redraw();
+  }
+  else if (d.permit !== undefined) phone.askNotifications();
+  else if (d.test !== undefined) phone.test();
+  else if (d.battery !== undefined) phone.batterySettings();
+  else if (d.update !== undefined) checkUpdate();
+  else if (d.signout !== undefined) { if (await confirmAsk(t("Sign out of this phone?"))) signOut(); }
+  else if (d.range) { range = Number(d.range); drawStock.fresh = true; drawStock(); drawStock.fresh = false; }
+  else if (d.amount) { $("#qty").value = Math.max(1, Math.floor(Number(d.amount) / (priceOf(open) * (1 + FEE)))); cost(); }
+  else if (d.alert !== undefined) {
+    const v = Number($("#a-price").value);
+    if (!(v > 0)) return toast(t("Enter a price first."));
+    prefs.alerts.push({ id: Date.now(), s: open, ...(v >= priceOf(open) ? { above: v } : { below: v }) }); keep();
+    $("#a-price").value = ""; toast(t("Alert added."), true); phone?.askNotifications(); drawStock();
+  }
+  else if (d.drop) { prefs.alerts = prefs.alerts.filter((a) => a.id !== Number(d.drop)); keep(); if (open === "*settings") drawSettings(); else drawStock(); }
+  else if (d.share) { const text = `${d.share} ${rs(priceOf(d.share), 2)} (${pct(moveOf(d.share))})`; if (phone) phone.share(text); else navigator.share?.({ text }); }
+  else if (d.cancel) { if (await confirmAsk(t("Cancel this order?"))) act(async () => { await rpc("paper_cancel", { p_id: Number(d.cancel) }); return t("Order cancelled."); }); }
+  else if (d.watch) {
+    const on = !acct.watch.includes(d.watch);
+    await rpc("paper_star", { p_symbol: d.watch, p_on: on }).then(() => { acct.watch = on ? [...acct.watch, d.watch] : acct.watch.filter((s) => s !== d.watch); b.textContent = on ? `★ ${t("Watching")}` : `☆ ${t("Watch")}`; render(); }).catch((x) => toast(x.message));
+  }
+  else if (d.exits) { open = ""; sheet(exitsForm("all"), true); }
   else if (d.setExits) setExits(d.setExits, false);
   else if (d.clearExits) setExits(d.clearExits, true);
   else if (d.order) {
     const symbol = open, qty = Math.floor(Number($("#qty").value)), buy = d.order === "buy";
-    if (!(qty >= 1)) return toast("Enter a number of shares.");
+    if (!(qty >= 1)) return toast(t("Enter a number of shares"));
     const target = buy ? Number($("#target").value) || null : null, stop = buy ? Number($("#stop").value) || null : null;
     const value = qty * priceOf(symbol);
-    if (await confirmAsk(`${buy ? "Buy" : "Sell"} ${qty} ${symbol}, about ${rs(value)} plus ${rs(value * FEE, 2)} charges?${target ? `\nSells when ${target}% up.` : ""}${stop ? `\nStop-loss ${stop}% down.` : ""}\nPractice money.`))
+    if (await confirmAsk(`${t("{0} {1} {2}, about {3} plus {4} charges?", t(buy ? "Buy" : "Sell"), qty, symbol, rs(value), rs(value * FEE, 2))}${target ? `\n${t("Sells when {0}% up.", target)}` : ""}${stop ? `\n${t("Stop-loss {0}% down.", stop)}` : ""}\n${t("Practice money.")}`))
       act(() => rpc("paper_place", { p_symbol: symbol, p_side: d.order, p_qty: qty, p_target: target, p_stop: stop }));
   }
 });
 document.addEventListener("input", (e) => {
-  if (e.target.id !== "search") return;
-  query = e.target.value;
-  render();
+  if (e.target.id === "search") { query = e.target.value; $("#found").innerHTML = found(); }
+  else if (e.target.id === "qty") cost();
 });
 document.addEventListener("submit", async (e) => {
   if (e.target.id !== "login") return;
   e.preventDefault();
-  const button = e.target.querySelector("button");
-  button.disabled = true; button.textContent = "Signing in…"; $("#why").textContent = "";
-  try { await signIn($("#u").value, $("#p").value); document.activeElement?.blur(); skeleton(); await reload(true, true); }
+  const button = e.target.querySelector("button"), user = $("#u").value, password = $("#p").value;
+  button.disabled = true; button.textContent = t("Signing in…");
+  try { await signIn(user, password); document.activeElement?.blur(); skeleton(); await reload(true, true); }
   catch (x) { showSignIn(x.message); }
 });
-/** The phone's back button: closes what is open first. Answers false when the app may close. */
-window.goBack = () => { if (open || !$("#sheet").hidden) { closeSheet(); return true; } if (tab !== "home" && acct.account) { tab = "home"; render(true); return true; } return false; };
 
-setInterval(() => { if (!document.hidden && acct.account && $("#sheet").hidden && token) reload(); }, 30000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden && acct.account) reload(); });
-if (localStorage.getItem("refresh")) { skeleton(); reload(true, true); } else showSignIn();
+/* drag along a chart, pull the page down to refresh, pull the sheet down to close */
+function scrub(e) {
+  const box = e.target.closest?.(".chart");
+  if (!box) return;
+  const c = charts[box.dataset.chart], r = box.getBoundingClientRect(), at = Math.min(1, Math.max(0, (e.touches[0].clientX - r.left) / r.width)), i = Math.round(at * (c.values.length - 1));
+  box.querySelector(".cursor")?.remove(); box.querySelector(".tip")?.remove();
+  box.insertAdjacentHTML("beforeend", `<div class="cursor" style="left:${(i / (c.values.length - 1)) * 100}%"></div><div class="tip" style="left:${Math.min(78, Math.max(22, at * 100))}%">${esc(c.labels[i])}</div>`);
+}
+let drag = null;
+document.addEventListener("touchstart", (e) => {
+  scrub(e);
+  drag = e.target.closest(".grab") ? { what: "sheet", y: e.touches[0].clientY, by: 0 } : scrollY <= 0 && $("#sheet").hidden && acct.account && !e.target.closest(".chart") ? { what: "page", y: e.touches[0].clientY, by: 0 } : null;
+}, { passive: true });
+document.addEventListener("touchmove", (e) => {
+  scrub(e);
+  if (!drag) return;
+  drag.by = e.touches[0].clientY - drag.y;
+  if (drag.what === "sheet") $("#sheet").style.transform = `translateY(${Math.max(0, drag.by)}px)`;
+  else if (drag.by > 0) { $("#pull").style.top = `${Math.min(14, drag.by / 3 - 46)}px`; $("#pull").textContent = t(drag.by > 130 ? "Release to refresh" : "Pull down to refresh"); }
+}, { passive: true });
+document.addEventListener("touchend", () => {
+  document.querySelectorAll(".cursor,.tip").forEach((x) => x.remove());
+  if (drag?.what === "sheet") { if (drag.by > 110) closeSheet(); else $("#sheet").style.transform = ""; }
+  if (drag?.what === "page") { $("#pull").style.top = ""; if (drag.by > 130) reload(true, true); }
+  drag = null;
+});
+
+/** The phone's back button: closes what is open first. Answers false when the app may close. */
+window.goBack = () => {
+  const ask = $("#confirm");
+  if (ask) { ask.querySelector(".line").click(); return true; }
+  if (!$("#sheet").hidden) { closeSheet(); return true; }
+  if (tab !== "home" && acct.account) { tab = "home"; render(true); return true; }
+  return false;
+};
+/** Called when a notification is tapped. */
+window.showStock = (s) => { if (acct.account) openStock(s); else window.pending = s; };
+window.permissionChanged = () => { if (open === "*settings") drawSettings(); };
+
+let last = Date.now();
+setInterval(() => {
+  if (document.hidden || !acct.account || !token) return;
+  if (!$("#sheet").hidden) return tick();
+  // every ten seconds in market hours, once a minute otherwise
+  if (!drag && (trading() || Date.now() - last > 55000)) { last = Date.now(); reload(); }
+}, 10000);
+/** An alert that has been sent is finished with. */
+function dropFired() {
+  const fired = JSON.parse(phone?.fired() || "[]");
+  if (fired.length) prefs.alerts = prefs.alerts.filter((a) => !fired.includes(a.id));
+  keep();
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) return; dropFired(); if (acct.account) reload(); });
+paint();
+dropFired();
+if (localStorage.getItem("refresh")) { skeleton(); reload(true, true).then(() => { if (window.pending) { openStock(window.pending); window.pending = null; } }); } else showSignIn();

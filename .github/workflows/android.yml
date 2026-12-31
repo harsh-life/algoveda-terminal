@@ -1,14 +1,24 @@
-# Builds the Android app and puts it on the repository's Releases page, from where a phone can download it.
+# Builds the Android app, puts it on the repository's Releases page, and starts it on a virtual phone to see it runs.
 name: Android app
 on:
   push:
     branches: [main]
-    paths: ["android/**", "site/config.js", ".github/workflows/android.yml"]
+    paths: ["android/**", "site/config.js", ".github/workflows/android.yml", ".github/smoke.sh"]
   workflow_dispatch:
+  # a cache unused for a week is deleted, and with it the signing key that lets a new version install over the old
+  schedule:
+    - cron: "23 4 * * 1,4"
 permissions:
   contents: write
 jobs:
+  keep-key:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@v4
+        with: { path: ~/.android/debug.keystore, key: apk-signing-1 }
   apk:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,6 +26,9 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
+      # the key is made once by the first build and kept here, never in the public files
+      - uses: actions/cache@v4
+        with: { path: ~/.android/debug.keystore, key: apk-signing-1 }
       - run: cp site/config.js android/app/src/main/assets/config.js
       - run: gradle -p android assembleDebug --no-daemon
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk algoveda.apk
@@ -23,4 +36,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete app --yes --cleanup-tag || true
-          gh release create app algoveda.apk --title "Algoveda Android app" --notes "The Algoveda app. Download algoveda.apk on the phone and open it to install. Built from ${GITHUB_SHA::7}."
+          gh release create app algoveda.apk --title "Algoveda build ${GITHUB_RUN_NUMBER}" --notes "Download algoveda.apk on the phone and open it to install. Built from ${GITHUB_SHA::7}."
+  phone-test:
+    needs: apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download app --pattern algoveda.apk
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          script: bash .github/smoke.sh
+      - if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: '[ ! -f phone.png ] || gh release upload app phone.png --clobber'
