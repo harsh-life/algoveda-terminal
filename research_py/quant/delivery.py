@@ -54,7 +54,10 @@ def main():
                 got += 1
             if i % 200 == 0:
                 print(f"  {i}/{len(todo)}, {got} found", flush=True)
-    pd.concat(parts, ignore_index=True).to_csv(OUT, index=False)
+    # written beside and then swapped in, so another program reading the file never sees half of it
+    part = OUT.with_name("delivery.part.csv.gz")
+    pd.concat(parts, ignore_index=True).to_csv(part, index=False)
+    part.replace(OUT)
     print(f"done: {got} new days, {len(todo) - got} not available")
 
 

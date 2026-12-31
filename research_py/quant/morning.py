@@ -39,7 +39,8 @@ FIELDS = ["day", "list", "rank", "symbol", "expected", "recorded_at", "prices_to
 def run(*cmd) -> None:
     env = {**__import__("os").environ, "PYTHONPATH": "research_py", "PYTHONIOENCODING": "utf-8"}
     r = subprocess.run(cmd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    print("\n".join((r.stdout + r.stderr).strip().splitlines()[-2:]), flush=True)
+    print("\n".join((r.stdout + r.stderr).strip().splitlines()[-2 if r.returncode == 0 else -8:]), flush=True)
+    r.check_returncode()  # a step that crashed must not be reported as done
 
 
 def pumps_now() -> None:
