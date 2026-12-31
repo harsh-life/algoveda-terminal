@@ -38,7 +38,7 @@ FIELDS = ["day", "list", "rank", "symbol", "expected", "recorded_at", "prices_to
 
 def run(*cmd) -> None:
     env = {**__import__("os").environ, "PYTHONPATH": "research_py", "PYTHONIOENCODING": "utf-8"}
-    r = subprocess.run(cmd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
+    r = subprocess.run(cmd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
     print("\n".join((r.stdout + r.stderr).strip().splitlines()[-2:]), flush=True)
 
 
@@ -195,4 +195,7 @@ def show() -> None:
 
 if __name__ == "__main__":
     warnings.filterwarnings("ignore")
+    if sys.platform == "win32":  # hold the laptop awake while this runs; Windows lets go when the process ends
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
     {"show": show, "refresh": refresh, "risk": lambda: refresh(prices=False)}.get(sys.argv[1] if len(sys.argv) > 1 else "", record)()

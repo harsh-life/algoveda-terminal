@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import { gzipSync } from "node:zlib";
 import { indiaDay } from "../terminal/live";
+import { keepAwake } from "./awake";
 
 const URL_ = "https://www.nseindia.com/api/market-data-pre-open?key=ALL";
 const HEADERS = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36", Accept: "application/json", Referer: "https://www.nseindia.com/market-data/pre-open-market-cm-and-emerge-market" };
@@ -25,6 +26,7 @@ async function main() {
   const at = (time: string) => Date.parse(`${day}T${time}+05:30`);
   const once = process.argv.includes("--once");
   if (!once && (Date.now() > at("09:11:00") || [0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay()))) return console.log("pre-open: nothing to record now");
+  keepAwake();
   const rows: string[] = [];
   for (let m = 0; m <= 10; m++) {
     const due = at(`09:${String(m).padStart(2, "0")}:20`);

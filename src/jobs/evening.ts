@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { dataDir, bars, BENCH } from "../terminal/market.js";
 import { holder, mark, take } from "./lock.js";
+import { keepAwake } from "./awake.js";
 
 process.chdir(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.."));
 fs.mkdirSync("logs", { recursive: true });
@@ -38,6 +39,7 @@ if (!take(LOCK)) {
   process.exit(0);
 }
 process.on("exit", () => fs.rmSync(LOCK, { force: true }));
+keepAwake();
 
 // the dashboard button reads these lines to say how far the run has got
 let reached = 0;
