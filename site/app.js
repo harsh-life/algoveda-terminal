@@ -265,6 +265,37 @@ function book() {
   return { holdings, sales, invested, cash, start, worth: cash + invested, today, realised: sales.reduce((s, x) => s + x.gain, 0), wins: sales.filter((x) => x.gain > 0).length };
 }
 
+/* sell by itself at so many per cent: what is typed is kept while the page refreshes */
+const exits = { symbol: "all", target: "2", stop: "" };
+const exitable = () => [...new Set([...book().holdings.map((h) => h.symbol), ...acct.orders.filter((o) => o.status === "open" && o.side === "buy").map((o) => o.symbol)])];
+const exitsForm = () => `<form id="exits" class="card form">
+  <label>Share<select data-x="symbol">${option("all", `All held and waiting to buy (${exitable().length})`, exits.symbol)}${exitable().map((s) => option(esc(s), esc(tick(s)), exits.symbol)).join("")}</select></label>
+  <label>Sell when up %<input data-x="target" type="number" step="0.1" min="0.1" max="499" inputmode="decimal" value="${esc(exits.target)}"></label>
+  <label>Stop-loss when down %<input data-x="stop" type="number" step="0.1" min="0.1" max="89" inputmode="decimal" placeholder="none" value="${esc(exits.stop)}"></label>
+  <button class="buy">Set</button><button name="remove">Remove</button>
+  <p class="hint">Counted from your average buying price, charges included. Checked about once a minute in market hours, so a very short spike can be missed. A price already past the mark sells at once.</p></form>`;
+
+/** Profit taken and still open on each share, beside how far the share moved that day. */
+function profitByStock() {
+  const seen = new Map();
+  for (const o of acct.orders.filter((o) => o.status === "filled").sort((a, b) => a.filled_at.localeCompare(b.filled_at) || a.id - b.id)) {
+    const x = seen.get(o.symbol) ?? { symbol: o.symbol, bought: 0, paid: 0, sold: 0, got: 0, held: 0, cost: 0, booked: 0, sale: null };
+    const value = o.qty * o.price, fee = Number(o.charges);
+    if (o.side === "buy") { x.bought += o.qty; x.paid += value + fee; x.held += o.qty; x.cost += value + fee; }
+    else if (x.held > 0) { const was = (x.cost / x.held) * o.qty; x.sold += o.qty; x.got += value; x.booked += value - fee - was; x.cost -= was; x.held -= o.qty; x.sale = o; }
+    seen.set(o.symbol, x);
+  }
+  const india = (t) => new Date(t).toLocaleDateString("en-CA", { timeZone: isUS() ? "America/New_York" : "Asia/Kolkata" });
+  const rows = [...seen.values()].map((x) => {
+    const q = acct.quotes[x.symbol], open = x.held ? x.held * (priceOf(x.symbol) || x.cost / x.held) - x.cost : 0;
+    // the live quote only speaks for its own day
+    const day = q?.prev > 0 && q.market_at && (!x.sale || india(x.sale.filled_at) === india(q.market_at)) ? { high: (q.high / q.prev - 1) * 100, close: (q.price / q.prev - 1) * 100, sold: x.sale ? (x.sale.price / q.prev - 1) * 100 : null } : null;
+    return { ...x, open, total: x.booked + open, day };
+  }).sort((a, b) => b.total - a.total);
+  const money = (v) => `<span class="${cls(v)}">${rs(v)}</span>`, move = (v) => (v == null || !isFinite(v) ? "-" : `<span class="${cls(v)}">${pct(v)}</span>`);
+  return table(["Stock", "Bought", "Sold", "Held", "Taken", "Open", "Total", "Day high", "Day", "Sold at"], rows.map((r) => `<tr><td class="sym">${symLink(r.symbol)}</td><td>${r.bought} at ${num(r.paid / r.bought)}</td><td>${r.sold ? `${r.sold} at ${num(r.got / r.sold)}` : "-"}</td><td>${r.held || "-"}</td><td>${r.sold ? money(r.booked) : "-"}</td><td>${r.held ? money(r.open) : "-"}</td><td>${money(r.total)}<br><small>${move((r.total / r.paid) * 100)}</small></td><td>${move(r.day?.high)}</td><td>${move(r.day?.close)}</td><td>${move(r.day?.sold)}</td></tr>`), "Nothing has been bought yet.");
+}
+
 /** How often earlier news calls were right, once a later day's close is known. */
 function record() {
   const done = acct.calls.filter((c) => c.later != null && Number(c.price) > 0 && Number(c.later) !== Number(c.price));
@@ -687,9 +718,10 @@ const PAGES = {
     const b = book(), open = acct.orders.filter((o) => o.status === "open"), done = acct.orders.filter((o) => o.status !== "open").slice(0, 60);
     const what = (o) => `${o.side === "buy" ? "Buy" : "Sell"} ${o.kind}${o.note && o.status === "open" ? ` (${esc(o.note)})` : ""}`;
     return `${summary(b)}
-      <div class="grid desk"><div><h2>Order ticket</h2>${ticketForm()}</div>
+      <div class="grid desk"><div><h2>Order ticket</h2>${ticketForm()}<h2>Sell at a percentage</h2>${exitsForm()}</div>
       <div><h2>Holdings</h2><div class="card">${holdingsTable(b)}</div>
       <h2>Waiting orders</h2><div class="card">${table(["Stock", "Order", "Shares", "At", "Now", ""], open.map((o) => `<tr><td class="sym">${symLink(o.symbol)}</td><td>${what(o)}</td><td>${o.qty}</td><td>${o.trigger ? num(o.trigger) : "market"}</td><td>${num(priceOf(o.symbol))}</td><td><button type="button" data-cancel="${o.id}">Cancel</button></td></tr>`), "No order is waiting.")}</div>
+      <h2>Profit by stock</h2><div class="card tscroll">${profitByStock()}<p class="hint">Day high, day and sold at are against the previous close. They show when the latest price is from that day; older days are on the computer dashboard.</p></div>
       <h2>Order history</h2><div class="card">${table(["When", "Stock", "Order", "Shares", "Price", "Result"], done.map((o) => `<tr><td>${ago(o.filled_at ?? o.created_at)}</td><td class="sym">${symLink(o.symbol)}</td><td>${what(o)}</td><td>${o.qty}</td><td>${o.price ? num(o.price) : ""}</td><td class="${o.status === "filled" ? "pos" : "mute"}">${esc(o.status === "rejected" ? o.note : o.status)}</td></tr>`))}</div></div></div>
       <h2>Start again</h2><form id="reset" class="card form narrow"><label>New starting money (${isUS() ? "dollars" : "rupees"})<input name="amount" type="number" min="100" max="100000000" inputmode="numeric" value="${esc(Math.round(b.start))}" required></label><button>Erase everything and start again</button></form>
       <p class="hint">Practice money. Orders fill at the live Yahoo price (which can lag a little), slightly worse than shown, with about ${isUS() ? "0.05%" : "0.12%"} charges each way. Works with your computer off.${isUS() ? " The US market is open about 7 pm to 1:30 am India time (8 pm to 2:30 am in winter). Exchange rate costs of a real investment are not counted." : ""}</p>`;
@@ -940,6 +972,7 @@ document.addEventListener("input", (e) => {
     }, 350);
     return;
   }
+  if (e.target.dataset?.x) { exits[e.target.dataset.x] = e.target.value; return; }
   const field = e.target.dataset?.t;
   if (!field) return;
   if (field === "symbol") setSymbol(e.target.value);
@@ -953,6 +986,18 @@ document.addEventListener("submit", (e) => {
   if (e.target.id === "login") return;
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target));
+  if (e.target.id === "exits") {
+    const remove = e.submitter?.name === "remove", all = exitable(), list = exits.symbol === "all" || !all.includes(exits.symbol) ? all : [exits.symbol];
+    const target = remove ? null : Number(exits.target) || null, stop = remove ? null : Number(exits.stop) || null;
+    if (!list.length) toast = "Nothing is held or waiting.";
+    else if (!remove && !target && !stop) toast = "Enter a percentage to sell at, or press Remove.";
+    else if (confirm(remove ? `Remove automatic selling for ${list.map(tick).join(", ")}?` : `For ${list.map(tick).join(", ")}: ${[target ? `sell when ${target}% up` : "", stop ? `stop-loss ${stop}% down` : ""].filter(Boolean).join(", ")}. Any already past the mark sells at once. Practice money.`)) {
+      document.activeElement?.blur();
+      (async () => { for (const s of list) await rpc("paper_exits", { p_symbol: s, p_target: target, p_stop: stop }).catch((err) => { toast = `${tick(s)}: ${err.message}`; }); toast ||= "Done."; await loadAccount(false); render(true); })();
+      return;
+    }
+    return render(true);
+  }
   if (e.target.id === "order") {
     const n = ticketQty(), s = ticket.symbol;
     if (!(n >= 1)) { toast = ticket.by === "rupees" ? "That amount buys no share." : "Enter a number of shares."; return render(); }

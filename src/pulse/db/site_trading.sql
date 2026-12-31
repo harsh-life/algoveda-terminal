@@ -132,7 +132,8 @@ end $$;
 create or replace function paper_run(many int default 12) returns void language plpgsql security definer set search_path = public as $$
 declare r record; q paper_quotes; worth numeric; c paper_calls;
 begin
-  for r in select id from paper_orders where status = 'open' order by id limit many loop perform paper_fill(r.id); end loop;
+  -- the longest unchecked price first, so with more open orders than `many` none is left waiting for ever
+  for r in select o.id from paper_orders o left join paper_quotes p using (symbol) where o.status = 'open' order by p.fetched_at nulls first, o.id limit many loop perform paper_fill(r.id); end loop;
   for r in select w.symbol from (
       select symbol from paper_orders group by owner, symbol having sum(case when status = 'filled' then case side when 'buy' then qty else -qty end else 0 end) > 0 or bool_or(status = 'open')
       union select symbol from paper_watch) w
@@ -223,6 +224,47 @@ begin
   return 'Waiting: fills when the price is reached';
 end $$;
 
+-- "Sell when it is so many per cent up (or down)", for shares already held and for buys still waiting. The percentage is
+-- counted from the average price paid. It replaces any earlier such order for that share; leaving both empty removes them.
+create or replace function paper_exits(p_symbol text, p_target numeric default null, p_stop numeric default null)
+returns text language plpgsql security definer set search_path = public as $$
+declare who text; held bigint := 0; cost numeric := 0; waiting int; r record; first_id bigint; second_id bigint; said text := '';
+begin
+  perform paper_viewer();
+  who := paper_owner();
+  p_symbol := upper(trim(p_symbol));
+  if (p_stop is not null and not (p_stop > 0 and p_stop < 90)) or (p_target is not null and not (p_target > 0 and p_target < 500)) then raise exception 'Stop-loss is 0 to 90%%, target 0 to 500%%'; end if;
+  -- not while a fill is changing what is held
+  perform 1 from paper_account where owner = who and id = case when paper_us(p_symbol) then 2 else 1 end for update;
+  for r in select side, qty, price, charges from paper_orders where owner = who and symbol = p_symbol and status = 'filled' order by filled_at, id loop
+    if r.side = 'buy' then held := held + r.qty; cost := cost + r.qty * r.price + coalesce(r.charges, 0);
+    elsif held > 0 then cost := cost - cost / held * r.qty; held := held - r.qty;
+    end if;
+  end loop;
+  update paper_orders set target_pct = p_target, stop_pct = p_stop where owner = who and symbol = p_symbol and side = 'buy' and status = 'open';
+  get diagnostics waiting = row_count;
+  if held <= 0 and waiting = 0 then raise exception 'You neither hold nor are buying %', p_symbol; end if;
+  update paper_orders set status = 'cancelled' where owner = who and symbol = p_symbol and side = 'sell' and status = 'open' and grp is not null;
+  if p_target is null and p_stop is null then return format('%s: automatic selling removed', p_symbol); end if;
+  if held > 0 then
+    if p_target is not null then
+      insert into paper_orders (owner, symbol, side, kind, trigger, qty, note) values (who, p_symbol, 'sell', 'limit', round(cost / held * (1 + p_target / 100), 2), held, 'Target') returning id into first_id;
+      update paper_orders set grp = first_id where id = first_id;
+      said := format(' sells %s at %s or higher.', held, round(cost / held * (1 + p_target / 100), 2));
+    end if;
+    if p_stop is not null then
+      insert into paper_orders (owner, symbol, side, kind, trigger, qty, note) values (who, p_symbol, 'sell', 'stop', round(cost / held * (1 - p_stop / 100), 2), held, 'Stop-loss') returning id into second_id;
+      update paper_orders set grp = coalesce(first_id, second_id) where id = second_id;
+      said := said || format(' Stop-loss at %s.', round(cost / held * (1 - p_stop / 100), 2));
+    end if;
+    -- a price already past either mark sells at once
+    if first_id is not null then perform paper_fill(first_id); end if;
+    if second_id is not null then perform paper_fill(second_id); end if;
+  end if;
+  if waiting > 0 then said := said || ' The waiting buy gets the same when it fills.'; end if;
+  return p_symbol || ':' || said;
+end $$;
+
 create or replace function paper_cancel(p_id bigint) returns void language plpgsql security definer set search_path = public as $$
 begin perform paper_viewer(); update paper_orders set status = 'cancelled' where id = p_id and owner = paper_owner() and status = 'open'; end $$;
 
@@ -261,7 +303,7 @@ begin
     execute format('revoke execute on function %s from public, anon, authenticated', f);
   end loop;
 end $$;
-grant execute on function paper_refresh(), paper_quote(text), paper_chart(text), paper_bars(text), paper_place(text, text, int, text, numeric, numeric, numeric), paper_cancel(bigint), paper_reset(numeric, text), paper_star(text, boolean), paper_owner() to authenticated;
+grant execute on function paper_refresh(), paper_quote(text), paper_chart(text), paper_bars(text), paper_place(text, text, int, text, numeric, numeric, numeric), paper_exits(text, numeric, numeric), paper_cancel(bigint), paper_reset(numeric, text), paper_star(text, boolean), paper_owner() to authenticated;
 
 -- every minute of the Indian and the US trading day (times here are UTC; US hours cover summer and winter time)
 select cron.schedule('algoveda-paper', '* 3-10 * * 1-5', 'select public.paper_run(40)');

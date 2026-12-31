@@ -26,7 +26,7 @@ const SECTIONS = [
   { label: "Data", icon: I.data, pages: ["data", "library"] },
 ];
 const PARTS = {
-  paper: [["account", "My account"], ["orders", "All orders"], ["day", "Day trading"], ["bots", "Bot tests"]],
+  paper: [["account", "My account"], ["stocks", "Profit by stock"], ["orders", "All orders"], ["day", "Day trading"], ["bots", "Bot tests"]],
   news: [["headlines", "Headlines"], ["filings", "Company filings"], ["metals", "Metals & oil"], ["briefing", "Briefing"]],
 };
 const PAGE_NAMES = { portfolio: "Bot test history", today: "Tonight", leaders: "Momentum leaders", risky: "Risky shares", results: "Results", learning: "What it learned", data: "Prices", library: "All data" };
@@ -623,6 +623,35 @@ setInterval(() => { if (isHome() && HOME?.running) loadHome(); }, 10000);
 
 /* ---------- paper testing ---------- */
 let PT = null, ptNote = "";
+/* sell by itself at so many per cent: what is typed is kept, so the page refreshing does not wipe it */
+const exitForm = { symbol: "all", target: "2", stop: "" };
+function exitsCard(m) {
+  const symbols = [...new Set([...m.holdings.map((h) => h.symbol), ...m.open.filter((o) => o.side.startsWith("buy")).map((o) => o.symbol)])];
+  const set = m.open.filter((o) => o.note === "Target" || o.note === "Stop-loss").map((o) => `<tr><td class="sym">${esc(o.symbol)}</td><td>${o.qty}</td><td>${esc(o.note)}</td><td>${esc(o.side.replace(/^sell (limit|stop) at /, ""))}</td><td>${num(o.price)}</td><td><button type="button" data-cancel="${o.id}">Cancel</button></td></tr>`).join("");
+  const later = m.open.filter((o) => o.side.startsWith("buy") && (o.target || o.stop)).map((o) => `<li><b>${esc(o.symbol)}</b>: once the buy fills, ${[o.target ? `sells ${Number(o.target)}% up` : "", o.stop ? `stop-loss ${Number(o.stop)}% down` : ""].filter(Boolean).join(", ")}</li>`).join("");
+  return `<div class="card tscroll" style="margin-top:10px"><b>Sell by itself at a percentage</b>
+    <form id="pt-exits" class="row" style="margin-top:6px">
+      <label>Share <select name="symbol" data-exit="symbol"><option value="all">All held and waiting to buy (${symbols.length})</option>${symbols.map((s) => `<option value="${esc(s)}" ${exitForm.symbol === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></label>
+      <label>Sell when up % <input name="target" data-exit="target" type="number" step="0.1" min="0.1" max="499" value="${esc(exitForm.target)}" style="width:80px"></label>
+      <label>Stop-loss when down % <input name="stop" data-exit="stop" type="number" step="0.1" min="0.1" max="89" value="${esc(exitForm.stop)}" placeholder="none" style="width:80px"></label>
+      <button class="primary">Set</button><button name="remove">Remove</button></form>
+    <p class="hint">Counted from your average buying price, charges included, so "up 2" leaves a little under 2% after the selling charge. The database checks prices about once a minute in market hours and works with this computer off. A price already past the mark sells at once. A spike that comes and goes between two checks can be missed. In the past year's prices, selling at +2% or +3% with no stop-loss lost money on average for the shares tested on 31 December.</p>
+    ${later ? `<ul>${later}</ul>` : ""}
+    ${set ? `<table><tr><th>Stock</th><th>Shares</th><th>Kind</th><th>Sells at</th><th>Now</th><th></th></tr>${set}</table>` : ""}</div>`;
+}
+/** Profit taken and still open on each share, beside how far the share itself moved that day. */
+function profitByStock(rows) {
+  if (!rows?.length) return '<h2>Profit by stock</h2><div class="card"><p class="mute">Nothing has been bought yet.</p></div>';
+  const money = (v) => `<span class="${cls(v)}">${v > 0 ? "+" : v < 0 ? "-" : ""}Rs ${Math.abs(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>`, move = (v) => `<span class="${cls(v)}">${pct(v)}</span>`;
+  const sum = (k) => rows.reduce((s, r) => s + r[k], 0);
+  const body = rows.map((r) => { const d = r.day;
+    return `<tr><td class="sym">${esc(r.symbol)}</td><td>${r.bought} at ${num(r.avgBuy)}</td><td>${r.sold ? `${r.sold} at ${num(r.avgSell)}` : "-"}</td><td>${r.held || "-"}</td><td>${r.sold ? money(r.booked) : "-"}</td><td>${r.held ? money(r.open) : "-"}</td><td>${money(r.total)}<br><small>${move(r.totalPct)}</small></td>
+      <td>${d ? `${esc(d.date.slice(5))}${d.final ? "" : ' <span class="mute">so far</span>'}` : '<span class="mute">not traded yet</span>'}</td><td>${d ? move(d.high) : ""}</td><td>${d ? move(d.close) : ""}</td><td>${d?.sold == null ? "-" : move(d.sold)}</td></tr>`; }).join("");
+  return `<h2>Profit by stock</h2>
+  <div class="grid g4">${stat(I.wallet, "Total on all shares", money(sum("total")), `after Rs ${num(sum("charges"))} of charges`)}${stat(I.cash, "Taken by selling", money(sum("booked")), "Closed for good")}${stat(I.results, "Still open", money(sum("open")), "Changes with the price")}</div>
+  <div class="card tscroll" style="margin-top:10px"><table><tr><th>Stock</th><th>Bought</th><th>Sold</th><th>Held</th><th>Taken</th><th>Open</th><th>Total</th><th>Day</th><th>Highest that day</th><th>Ended that day</th><th>You sold at</th></tr>${body}</table>
+  <p class="hint">The last four columns are against the previous day's close. For a share you sold, the day is the day of your last sale, so you can see how much further it went. For one not sold, it is the latest trading day.</p></div>`;
+}
 function viewPaper() {
   if (!PT) return '<div class="card empty">Loading...</div>';
   if (PT.error) return empty(esc(PT.error));
@@ -632,6 +661,7 @@ function viewPaper() {
   const tests = (S?.paper ?? []).filter((p) => p.name !== "demo").map((p) => `<tr><td class="sym">${esc(p.name)}</td><td>${esc(p.strategy)}</td><td>${esc(p.startedOn)}</td><td>${inr(p.equity)}</td><td class="${cls(p.equity / p.start - 1)}">${pct((p.equity / p.start - 1) * 100)}</td><td><button type="button" data-remove="${esc(p.name)}">Remove</button></td></tr>`).join("");
   const note = ptNote ? `<div class="note-box">${esc(ptNote)}</div>` : "";
   if (part.paper === "day") return note;
+  if (part.paper === "stocks") return note + (PT.shared ? profitByStock(m.results) : '<div class="card empty">This needs the online account.</div>');
   if (part.paper === "orders") return `${note}<h2>My orders</h2>
   <div class="card tscroll"><b>Waiting</b>${open ? `<table><tr><th>Stock</th><th>Order</th><th>Shares</th><th>Last close</th><th>Placed</th><th></th></tr>${open}</table>` : '<p class="mute">No orders waiting.</p>'}</div>
   ${done ? `<div class="card" style="margin-top:10px"><b>Past orders</b><table><tr><th>Filled</th><th>Stock</th><th>Order</th><th>Shares</th><th>Price</th></tr>${done}</table></div>` : ""}`;
@@ -646,8 +676,10 @@ function viewPaper() {
   <p class="hint">${PT.shared ? "Pretend money. This is the same account as on the website: trades made on your phone show here. An order fills at the live price when the market is open, otherwise soon after it next opens." : "Pretend money. An order fills at the opening price of the next trading day, with 0.15% cost on each side. It fills after that day's prices are downloaded."}</p>
   <div class="grid g4">${stat(I.wallet, "Worth now", rupees(m.equity), `<span class="${cls(ret)}">${pct(ret)}</span> on ${rupees(m.start)}`)}${stat(I.cash, "Cash", rupees(m.cash), "Not invested")}</div>
   <div class="card" style="margin-top:10px"><form id="pt-order" class="row"><input name="symbol" list="pt-symbols" placeholder="Stock symbol" required autocomplete="off"><select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select><input name="qty" type="number" min="1" step="1" placeholder="Shares" required><button class="primary">Place order</button></form><datalist id="pt-symbols">${PT.symbols.map((s) => `<option value="${esc(s.symbol ?? s)}">`).join("")}</datalist></div>
+  ${PT.shared ? exitsCard(m) : ""}
   <div class="row" style="margin-top:8px"><form id="pt-reset" class="row"><input name="amount" type="number" min="10000" value="${m.start}"><button>Start this account again</button></form></div>`;
 }
+document.addEventListener("input", (e) => { const f = e.target.dataset?.exit; if (f) exitForm[f] = e.target.value; });
 async function loadPaper() {
   try { PT = await (await fetch("/api/paper")).json(); } catch { PT = { error: "The dashboard server did not answer." }; }
   if (location.hash === "#paper") render();
@@ -660,6 +692,18 @@ async function paperPost(body) {
   await loadPaper();
 }
 document.addEventListener("submit", (e) => {
+  if (e.target.id === "pt-exits") {
+    e.preventDefault();
+    const remove = e.submitter?.name === "remove", m = PT.manual;
+    const all = [...new Set([...m.holdings.map((h) => h.symbol), ...m.open.filter((o) => o.side.startsWith("buy")).map((o) => o.symbol)])];
+    const symbols = exitForm.symbol === "all" || !all.includes(exitForm.symbol) ? all : [exitForm.symbol];
+    const target = remove ? "" : exitForm.target, stop = remove ? "" : exitForm.stop;
+    if (!remove && !target && !stop) { ptNote = "Enter a percentage to sell at, or press Remove."; return render(); }
+    const what = [target ? `sell when ${target}% up` : "", stop ? `stop-loss ${stop}% down` : ""].filter(Boolean).join(", ");
+    if (!confirm(remove ? `Remove automatic selling for ${symbols.join(", ")}?` : `For ${symbols.join(", ")}: ${what}. Any already past the mark sells at once. Practice money.`)) return;
+    document.activeElement?.blur();
+    return void paperPost({ action: "exits", symbols, target, stop });
+  }
   const action = { "pt-order": "order", "pt-reset": "reset", "pt-start": "start" }[e.target.id];
   if (!action) return;
   e.preventDefault();

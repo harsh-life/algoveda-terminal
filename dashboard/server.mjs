@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { runCommand, symbolList, functionList } from "../src/terminal/functions.ts";
 import { dataDir } from "../src/terminal/market.ts";
 import { liveNews } from "../src/terminal/live_news.ts";
+import { readBars } from "../src/data/store.ts";
 import { leaders } from "../src/terminal/leaders.ts";
 import { overview } from "../src/terminal/overview.ts";
 import { marketMap } from "../src/terminal/heat.ts";
@@ -260,7 +261,7 @@ function handle(req, res) {
       try {
         const b = JSON.parse(body || "{}");
         // orders go to the website's account when there is one; starting and removing tests stays on this computer
-        const answer = hasCloudAccount() && ["order", "cancel", "reset"].includes(b.action) ? { note: await cloudAction(b) } : paperAction(b);
+        const answer = hasCloudAccount() && ["order", "cancel", "reset", "exits"].includes(b.action) ? { note: await cloudAction(b) } : paperAction(b);
         if (b.action === "order" && b.side === "buy" && weakToday().includes(String(b.symbol ?? "").toUpperCase())) answer.note = `${answer.note ?? ""} Note: this morning's model expects ${String(b.symbol).toUpperCase()} to fall today.`.trim();
         if (b.action === "order" && b.side === "buy") {
           const s = String(b.symbol ?? "").toUpperCase(), c = read("state/crash.json");
@@ -274,7 +275,7 @@ function handle(req, res) {
     return;
   }
   if (url.pathname === "/api/paper") {
-    Promise.resolve().then(async () => ({ manual: hasCloudAccount() ? await cloudView() : manualView(), shared: hasCloudAccount(), profiles: profiles(), symbols: [...new Set([...symbolList(), ...(hasCloudAccount() ? await cloudSymbols() : [])])].sort() }))
+    Promise.resolve().then(async () => ({ manual: hasCloudAccount() ? await cloudView((s) => readBars(s, DATA)) : manualView(), shared: hasCloudAccount(), profiles: profiles(), symbols: [...new Set([...symbolList(), ...(hasCloudAccount() ? await cloudSymbols() : [])])].sort() }))
       .then((r) => send(200, JSON.stringify(r)), (e) => send(200, JSON.stringify({ error: e.message })));
     return;
   }

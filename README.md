@@ -308,7 +308,7 @@ Everything runs on your computer. `site/` is a read-only page that Vercel serves
 
 ### Practice trading on the website
 
-Run `src/pulse/db/site_trading.sql` once in the database. Orders (market, limit, stop, stop-loss and target) are filled by the database itself from Yahoo prices, checked every minute of the trading day, so no computer needs to be on. News stories list the shares they could lift or hurt; each call is recorded and scored against a later close.
+Run `src/pulse/db/site_trading.sql` once in the database. Orders (market, limit, stop, stop-loss and target) are filled by the database itself from Yahoo prices, checked every minute of the trading day, so no computer needs to be on. On the Portfolio page, or the website's Trade page, you can have any share you hold or are buying sell itself at so many per cent up (with an optional stop-loss), and see the profit taken and still open on each share beside how far it moved that day. News stories list the shares they could lift or hurt; each call is recorded and scored against a later close.
 
 ### News while the computer is off
 
