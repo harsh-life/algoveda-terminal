@@ -1,0 +1,13 @@
+plugins { id "com.android.application" version "8.5.2" }
+
+android {
+    namespace "in.algoveda.app"
+    compileSdk 34
+    defaultConfig {
+        applicationId "in.algoveda.app"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+}
