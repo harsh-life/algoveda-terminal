@@ -24,6 +24,7 @@ const SECTIONS = [
   { label: "Track record", icon: I.results, pages: ["results", "learning"] },
   { label: "Learn", icon: I.learn, pages: ["learn"] },
   { label: "Data", icon: I.data, pages: ["data", "library"] },
+  { label: "Control", icon: I.refresh, pages: ["control"] },
 ];
 const PARTS = {
   paper: [["account", "My account"], ["stocks", "Profit by stock"], ["orders", "All orders"], ["day", "Day trading"], ["bots", "Bot tests"]],
@@ -623,6 +624,9 @@ setInterval(() => { if (isHome() && HOME?.running) loadHome(); }, 10000);
 
 /* ---------- paper testing ---------- */
 let PT = null, ptNote = "";
+/* the percentages typed in the order form are remembered on this computer, and apply to each new buy */
+const kept = (name) => localStorage.getItem(`algoveda.order.${name}`) ?? "";
+document.addEventListener("input", (e) => { const k = e.target.dataset?.keep; if (k) localStorage.setItem(`algoveda.order.${k}`, e.target.value); });
 /* sell by itself at so many per cent: what is typed is kept, so the page refreshing does not wipe it */
 const exitForm = { symbol: "all", target: "2", stop: "" };
 function exitsCard(m) {
@@ -663,7 +667,7 @@ function viewPaper() {
   if (part.paper === "day") return note;
   if (part.paper === "stocks") return note + (PT.shared ? profitByStock(m.results) : '<div class="card empty">This needs the online account.</div>');
   if (part.paper === "orders") return `${note}<h2>My orders</h2>
-  <div class="card tscroll"><b>Waiting</b>${open ? `<table><tr><th>Stock</th><th>Order</th><th>Shares</th><th>Last close</th><th>Placed</th><th></th></tr>${open}</table>` : '<p class="mute">No orders waiting.</p>'}</div>
+  <div class="card tscroll"><b>Waiting</b>${m.open.length > 1 ? ' <button type="button" data-cancel-all>Cancel all waiting orders</button>' : ""}${open ? `<table><tr><th>Stock</th><th>Order</th><th>Shares</th><th>Last close</th><th>Placed</th><th></th></tr>${open}</table>` : '<p class="mute">No orders waiting.</p>'}</div>
   ${done ? `<div class="card" style="margin-top:10px"><b>Past orders</b><table><tr><th>Filled</th><th>Stock</th><th>Order</th><th>Shares</th><th>Price</th></tr>${done}</table></div>` : ""}`;
   if (part.paper === "bots") return `${note}
   <h2>Strategy tests</h2>
@@ -675,7 +679,7 @@ function viewPaper() {
   <h2>Your own trades</h2>
   <p class="hint">${PT.shared ? "Pretend money. This is the same account as on the website: trades made on your phone show here. An order fills at the live price when the market is open, otherwise soon after it next opens." : "Pretend money. An order fills at the opening price of the next trading day, with 0.15% cost on each side. It fills after that day's prices are downloaded."}</p>
   <div class="grid g4">${stat(I.wallet, "Worth now", rupees(m.equity), `<span class="${cls(ret)}">${pct(ret)}</span> on ${rupees(m.start)}`)}${stat(I.cash, "Cash", rupees(m.cash), "Not invested")}</div>
-  <div class="card" style="margin-top:10px"><form id="pt-order" class="row"><input name="symbol" list="pt-symbols" placeholder="Stock symbol" required autocomplete="off"><select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select><input name="qty" type="number" min="1" step="1" placeholder="Shares" required><button class="primary">Place order</button></form><datalist id="pt-symbols">${PT.symbols.map((s) => `<option value="${esc(s.symbol ?? s)}">`).join("")}</datalist></div>
+  <div class="card" style="margin-top:10px"><form id="pt-order" class="row"><input name="symbol" list="pt-symbols" placeholder="Stock symbol" required autocomplete="off"><select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select><input name="qty" type="number" min="1" step="1" placeholder="Shares" required>${PT.shared ? `<input name="target" data-keep="target" type="number" step="0.1" min="0.1" max="499" placeholder="Sell at up %" value="${esc(kept("target"))}" style="width:110px"><input name="stop" data-keep="stop" type="number" step="0.1" min="0.1" max="89" placeholder="Stop at down %" value="${esc(kept("stop"))}" style="width:120px">` : ""}<button class="primary">Place order</button></form><datalist id="pt-symbols">${PT.symbols.map((s) => `<option value="${esc(s.symbol ?? s)}">`).join("")}</datalist></div>
   ${PT.shared ? exitsCard(m) : ""}
   <div class="row" style="margin-top:8px"><form id="pt-reset" class="row"><input name="amount" type="number" min="10000" value="${m.start}"><button>Start this account again</button></form></div>`;
 }
@@ -715,6 +719,7 @@ document.addEventListener("submit", (e) => {
 document.addEventListener("click", (e) => {
   const cancel = e.target.closest("[data-cancel]"), remove = e.target.closest("[data-remove]");
   if (cancel) paperPost({ action: "cancel", id: cancel.dataset.cancel });
+  if (e.target.closest("[data-cancel-all]") && confirm(`Cancel all ${PT.manual.open.length} waiting orders, automatic sells included?`)) (async () => { for (const o of PT.manual.open) await paperPost({ action: "cancel", id: o.id }); })();
   if (remove && confirm(`Remove the test "${remove.dataset.remove}"? Its file is kept in state/removed.`)) paperPost({ action: "remove", name: remove.dataset.remove });
 });
 window.addEventListener("hashchange", () => { if (location.hash === "#paper") loadPaper(); });
@@ -733,6 +738,7 @@ const VIEWS = {
   learning: ["What it learned", "A diary of how the bot changes its mind", viewLearning, ["forecast", "learn"]],
   portfolio: ["Practice portfolio", "Pretend money, real rules", viewPortfolio, ["paper"]],
   data: ["Prices", "The history everything is built from", viewData, ["refresh"]],
+  control: ["Control", "What runs by itself, whether it worked, and the buttons to run it", () => Control.view(), []],
   library: ["All data", "Every dataset: company filings, money flows, mutual funds, headlines", null, []],
 };
 const JOB_LABEL = { pumps: [I.refresh, "Check again"], news: [I.data, "Get headlines"], daily: [I.calendar, "Run the evening routine"], forecast: [I.brain, "Replay and forecast"], refresh: [I.refresh, "Download fresh prices"], learn: [I.brain, "Learn and rebuild"], picks: [I.today, "Rebuild tonight's list"], paper: [I.wallet, "Update practice portfolio"] };

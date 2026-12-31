@@ -8,6 +8,8 @@ import { runCommand, symbolList, functionList } from "../src/terminal/functions.
 import { dataDir } from "../src/terminal/market.ts";
 import { liveNews } from "../src/terminal/live_news.ts";
 import { readBars } from "../src/data/store.ts";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { leaders } from "../src/terminal/leaders.ts";
 import { overview } from "../src/terminal/overview.ts";
 import { marketMap } from "../src/terminal/heat.ts";
@@ -188,6 +190,40 @@ function startJob(name, custom) {
   return { id };
 }
 
+// ---- the Control page ----
+const run = promisify(execFile);
+const powershell = async (args) => (await run("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", ...args], { cwd: root, windowsHide: true, timeout: 60_000 })).stdout;
+/** When the newest of the program's own files was changed: an older start than that means old code is running. */
+const codeTime = () => Math.max(...[path.join(here, "server.mjs"), ...fs.readdirSync(path.join(root, "src"), { recursive: true }).filter((f) => f.endsWith(".ts")).map((f) => path.join(root, "src", f))].map((f) => fs.statSync(f).mtimeMs));
+const STARTED_CODE = codeTime();
+let machine = null, machineAt = 0;
+async function systemView() {
+  if (process.platform !== "win32") return { battery: null, tasks: [], steps: [], stale: false, canRestart: false };
+  if (!machine || Date.now() - machineAt > 20_000) {
+    machineAt = Date.now();
+    machine = powershell(["-File", "scripts/system.ps1"]).then((out) => JSON.parse(out));
+    machine.catch(() => (machine = null));
+  }
+  const { battery, tasks } = await machine;
+  return { battery, tasks: [tasks].flat(), steps: read("state/evening.json")?.steps ?? [], stale: codeTime() > STARTED_CODE, canRestart: !!process.env.ALGOVEDA_BAT };
+}
+const TASK_VERBS = { run: "Start-ScheduledTask", enable: "Enable-ScheduledTask", disable: "Disable-ScheduledTask" };
+async function systemAction(b) {
+  if (b.action === "restart" || b.action === "stop") {
+    if (!process.env.ALGOVEDA_BAT) throw new Error("This needs the dashboard to be started with Start_Algoveda.bat.");
+    // 75 tells the start file to run it again
+    setTimeout(() => process.exit(b.action === "restart" ? 75 : 0), 500);
+    return { note: b.action === "restart" ? "Restarting. This page reloads in a few seconds." : "The dashboard has stopped." };
+  }
+  const verb = TASK_VERBS[b.action];
+  // the name reaches a command line, so it must be one that the computer itself listed
+  const task = [(await systemView()).tasks].flat().find((t) => t.name === b.name && /^Algoveda [A-Za-z ]+$/.test(t.name));
+  if (!verb || !task) throw new Error("Unknown action");
+  await powershell(["-Command", `${verb} -TaskName '${task.name}' -ErrorAction Stop | Out-Null`]);
+  machine = null;
+  return { note: `${task.name}: ${b.action === "run" ? "started" : b.action === "enable" ? "switched on" : "switched off"}.` };
+}
+
 // ---- paper testing ----
 const profiles = () => Object.entries(read("config/profiles.json") ?? {}).filter(([k]) => !k.startsWith("_")).map(([name, p]) => ({ name, about: p.description, strategy: p.strategy }));
 const sessionFile = (name) => path.join(root, "state", `paper_${name}.json`);
@@ -290,6 +326,18 @@ function handle(req, res) {
   if (url.pathname === "/api/pumps") return send(200, JSON.stringify(read("state/pumps.json") ?? {}));
   if (url.pathname === "/api/leaders") {
     try { return send(200, JSON.stringify(leaders())); } catch (e) { return send(200, JSON.stringify({ error: e.message })); }
+  }
+  if (url.pathname === "/api/system" && req.method === "POST") {
+    let body = "";
+    req.on("data", (c) => (body = (body + c).slice(0, 500)));
+    req.on("end", async () => {
+      try { send(200, JSON.stringify(await systemAction(JSON.parse(body || "{}")))); } catch (e) { send(200, JSON.stringify({ error: e.message })); }
+    });
+    return;
+  }
+  if (url.pathname === "/api/system") {
+    systemView().then((r) => send(200, JSON.stringify(r)), (e) => send(200, JSON.stringify({ error: e.message, tasks: [], steps: [] })));
+    return;
   }
   if (url.pathname === "/api/summary") return send(200, JSON.stringify(summary()));
   if (url.pathname === "/api/job" && req.method === "POST") {

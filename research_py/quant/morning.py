@@ -48,7 +48,7 @@ def pumps_now() -> None:
     now()
 
 
-def refresh(prices: bool = True, ratings: bool = True) -> None:
+def refresh(prices: bool = True, ratings: bool = True) -> list[str]:
     """Each source on its own: one that fails leaves the older figures and is named in the log.
     The list and the orders need the prices and filings, not the ratings."""
     days = [dt.datetime.strptime(f.name[2:11], "%d%b%Y").date() for f in Path("bhav").glob("cm*.csv")]
@@ -57,6 +57,7 @@ def refresh(prices: bool = True, ratings: bool = True) -> None:
         Path(f"bhav/.none_{start + dt.timedelta(n)}").unlink(missing_ok=True)
     from .events import fetch
     from .events_deep import deals
+    failed = []
     for name, job in [("NSE prices", lambda: run(sys.executable, "-m", "quant.bhav_download", str(start))),
                       ("delivery", lambda: run(sys.executable, "-m", "quant.delivery")),
                       ("world markets", lambda: run(sys.executable, "-m", "quant.global_data")),
@@ -67,7 +68,9 @@ def refresh(prices: bool = True, ratings: bool = True) -> None:
             job()
             print(f"{name}: done", flush=True)
         except Exception as e:
+            failed.append(name)
             print(f"{name}: not updated ({str(e)[:150]})", flush=True)
+    return failed
 
 
 def read() -> pd.DataFrame:
@@ -199,4 +202,6 @@ if __name__ == "__main__":
     if sys.platform == "win32":  # hold the laptop awake while this runs; Windows lets go when the process ends
         import ctypes
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
-    {"show": show, "refresh": refresh, "risk": lambda: refresh(prices=False)}.get(sys.argv[1] if len(sys.argv) > 1 else "", record)()
+    out = {"show": show, "refresh": refresh, "risk": lambda: refresh(prices=False)}.get(sys.argv[1] if len(sys.argv) > 1 else "", record)()
+    if out:  # something was not updated: say so to whoever started this, so it can try again
+        sys.exit(1)

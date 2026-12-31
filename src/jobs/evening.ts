@@ -18,7 +18,8 @@ const note = (s: string) => { fs.appendFileSync(log, s); process.stdout.write(s)
 const env = { ...process.env, ALGOVEDA_DATA: dataDir() };
 
 // no time limit on any step: a slow download is finished, not cut off
-function run(args: string[], cmd = process.execPath, extra: Record<string, string> = {}): Promise<{ code: number; out: string }> {
+// a step that fails is tried once more a minute later: most failures are a slow or dropped download
+function run(args: string[], cmd = process.execPath, extra: Record<string, string> = {}, again = true): Promise<{ code: number; out: string }> {
   return new Promise((resolve) => {
     let out = "";
     const child = spawn(cmd, cmd === process.execPath ? ["--import", "tsx", ...args] : args, { env: { ...env, ...extra }, windowsHide: true });
@@ -26,7 +27,11 @@ function run(args: string[], cmd = process.execPath, extra: Record<string, strin
     child.stdout.on("data", add);
     child.stderr.on("data", add);
     child.on("error", (e) => { out += e.message; });
-    child.on("close", (code) => { resolve({ code: code ?? 1, out }); });
+    child.on("close", (code) => {
+      if (code === 0 || !again) return resolve({ code: code ?? 1, out });
+      note(`\nThat failed (code ${code}). Trying once more in a minute.\n`);
+      setTimeout(() => run(args, cmd, extra, false).then(resolve), 60_000);
+    });
   });
 }
 
@@ -109,7 +114,8 @@ progress("risk ratings");
 // today's exchange files and the risk ratings made from them, before the tests decide tomorrow's orders
 const rated = await run(["-u", "-W", "ignore", "-m", "quant.morning", "refresh"], process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
 const written = /crash risk written for [^:]+/.exec(rated.out)?.[0];
-steps.push({ name: "Risk ratings", ok: rated.code === 0 && !!written, detail: written ?? lastLine(rated.out) });
+const missed = rated.out.split(/\r?\n/).filter((l) => l.includes(": not updated")).map((l) => l.slice(0, 80)).join("; ");
+steps.push({ name: "Risk ratings", ok: rated.code === 0 && !!written, detail: (rated.code === 0 && written) || missed || lastLine(rated.out) });
 progress("opening list");
 const opening = await run(["-u", "-W", "ignore", "-m", "quant.opening"], process.platform === "win32" ? "python" : "python3", { PYTHONPATH: path.resolve("research_py"), PYTHONIOENCODING: "utf-8" });
 steps.push({ name: "Opening list", ok: opening.code === 0, detail: lastLine(opening.out) });

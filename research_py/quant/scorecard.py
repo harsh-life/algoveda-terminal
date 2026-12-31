@@ -63,8 +63,9 @@ def day_of(path: Path) -> pd.DataFrame:
     d = d[d["series"].isin(["EQ", "BE", "BZ"])].copy()
     d["s"] = d["s"].map(clean)
     d["gap"], d["day"], d["intra"] = (d["o"] / d["prev"] - 1) * 100, (d["c"] / d["prev"] - 1) * 100, (d["c"] / d["o"] - 1) * 100
-    # a move this large is a split or bonus that the previous close was not adjusted for
-    return d[d["day"].abs() < 25].drop_duplicates("s").set_index("s")
+    # a price that opens this far from the last close is a split or bonus the previous close was not adjusted for;
+    # a move this large made during the day is real and counts
+    return d[d["gap"].abs() < 25].drop_duplicates("s").set_index("s")
 
 
 def measure(d: pd.DataFrame) -> dict:

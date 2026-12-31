@@ -52,8 +52,15 @@ echo   Opening the dashboard in your browser...
 echo   Close this window to stop Algoveda.
 echo.
 
+rem an older copy still running would keep serving old pages, so it is closed first
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\stop_dashboard.ps1
+
 start "" "http://localhost:4177"
+set "ALGOVEDA_BAT=1"
+:run
 node --import tsx dashboard\server.mjs
+rem 75 means the Restart button was pressed
+if !errorlevel! equ 75 goto run
 
 echo.
 echo   Algoveda has stopped.

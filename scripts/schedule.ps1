@@ -18,6 +18,17 @@ if ($Remove) {
 }
 
 $node = (Get-Command node).Source
+
+# -IfMissing normally leaves tasks alone, but when this script has changed since it last set them up they are set up
+# again, so a fix here reaches this computer. A task switched off stays off and the evening job keeps its time
+$stampFile = Join-Path $root "state\schedule.version"
+$stamp = (Get-FileHash $PSCommandPath).Hash
+$off = @(Get-ScheduledTask -TaskName $names -ErrorAction SilentlyContinue | Where-Object State -eq "Disabled" | ForEach-Object TaskName)
+if ($IfMissing -and (-not (Test-Path $stampFile) -or (Get-Content $stampFile -Raw).Trim() -ne $stamp)) {
+  $IfMissing = $false
+  $old = Get-ScheduledTask -TaskName "Algoveda evening job" -ErrorAction SilentlyContinue
+  if ($old -and $old.Triggers[0].StartBoundary) { $At = ([datetime]$old.Triggers[0].StartBoundary).ToString("HH:mm") }
+}
 # $hours = 0 means no time limit
 function Add-Task($name, $script, $trigger, $about, $hours = 1) {
   if ($IfMissing -and (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue)) { return }
@@ -25,6 +36,8 @@ function Add-Task($name, $script, $trigger, $about, $hours = 1) {
   $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" -Argument "--headless `"$node`" --import tsx $script" -WorkingDirectory $root
   # StartWhenAvailable: a run missed because the PC was off happens at the next chance
   $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours $hours)
+  if ($hours -eq 0) { $settings.WakeToRun = $true } # the evening job wakes a sleeping computer too
+  if ((Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue).State -eq "Running") { return }
   Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Settings $settings -Description $about -Force | Out-Null
   Write-Output "Scheduled '$name'. Next run: $((Get-ScheduledTaskInfo -TaskName $name).NextRunTime)"
 }
@@ -44,7 +57,7 @@ if (Test-Path (Join-Path $root "bhav\cm*.csv")) {
   $name = "Algoveda morning record"
   if (-not ($IfMissing -and (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue))) {
     $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" -Argument "--headless cmd /c `"$root\scripts\morning.cmd`"" -WorkingDirectory $root
-    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -WakeToRun -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 1)
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -WakeToRun -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 4)
     Register-ScheduledTask -TaskName $name -Action $action -Trigger (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday, Tuesday, Wednesday, Thursday, Friday -At "08:15") -Settings $settings -Description "Algoveda: the intraday model's picks, written before the open. Record in $root\state\morning_record.csv" -Force | Out-Null
     Write-Output "Scheduled '$name'. Next run: $((Get-ScheduledTaskInfo -TaskName $name).NextRunTime)"
   }
@@ -60,3 +73,7 @@ if (Test-Path "$env:USERPROFILE\.kaggle\*") {
     Write-Output "Scheduled '$name'. Next run: $((Get-ScheduledTaskInfo -TaskName $name).NextRunTime)"
   }
 }
+
+foreach ($name in $off) { Disable-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue | Out-Null }
+New-Item -ItemType Directory -Force (Split-Path $stampFile) | Out-Null
+Set-Content $stampFile $stamp

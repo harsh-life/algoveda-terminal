@@ -118,7 +118,10 @@ export async function cloudSymbols() {
 
 /** An order, cancel or reset asked for on the dashboard. Returns what to tell the person. */
 export async function cloudAction(b: Record<string, unknown>): Promise<string> {
-  if (b.action === "order") return String(await call("paper_place", { p_symbol: String(b.symbol ?? ""), p_side: String(b.side), p_qty: Math.floor(Number(b.qty)) }));
+  if (b.action === "order") {
+    const percent = (v: unknown) => (b.side === "buy" && Number(v) > 0 ? Number(v) : null);
+    return String(await call("paper_place", { p_symbol: String(b.symbol ?? ""), p_side: String(b.side), p_qty: Math.floor(Number(b.qty)), p_stop: percent(b.stop), p_target: percent(b.target) }));
+  }
   if (b.action === "exits") {
     // empty means "no such order"; anything else must be a number, or it would be read as "remove"
     const number = (v: unknown) => { if (v === "" || v == null) return null; if (!Number.isFinite(Number(v))) throw new Error("Enter the percentage as a number"); return Number(v); };
