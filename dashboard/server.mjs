@@ -285,6 +285,7 @@ function handle(req, res) {
     liveNow().then((r) => send(200, JSON.stringify(r)), (e) => send(200, JSON.stringify({ error: e.message })));
     return;
   }
+  if (url.pathname === "/api/commodities") return send(200, JSON.stringify(read("state/commodities.json") ?? {}));
   if (url.pathname === "/api/pumps") return send(200, JSON.stringify(read("state/pumps.json") ?? {}));
   if (url.pathname === "/api/leaders") {
     try { return send(200, JSON.stringify(leaders())); } catch (e) { return send(200, JSON.stringify({ error: e.message })); }

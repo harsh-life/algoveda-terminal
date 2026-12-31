@@ -1,4 +1,4 @@
-﻿"""Download global market series that are known before the Indian open (free, via yfinance).
+"""Download global market series that are known before the Indian open (free, via yfinance).
 US session of day D ends about 1:30am IST on D+1, so it is safe to use for forecasting the open of D+1."""
 from __future__ import annotations
 import warnings
@@ -9,7 +9,7 @@ import yfinance as yf
 warnings.filterwarnings("ignore")
 SERIES = {"SP500": "^GSPC", "NASDAQ": "^IXIC", "USVIX": "^VIX", "CRUDE": "CL=F", "GOLD": "GC=F", "USDINR": "USDINR=X", "US10Y": "^TNX", "DOLLAR": "DX-Y.NYB", "INDIAVIX": "^INDIAVIX", "BANKNIFTY": "^NSEBANK",
           "DOW": "^DJI", "NDX": "^NDX", "RUSSELL": "^RUT", "NIKKEI": "^N225", "HANGSENG": "^HSI", "SHANGHAI": "000001.SS", "KOSPI": "^KS11", "ASX": "^AXJO", "TAIWAN": "^TWII", "STI": "^STI",
-          "DAX": "^GDAXI", "FTSE": "^FTSE", "CAC": "^FCHI", "STOXX50": "^STOXX50E", "BRENT": "BZ=F", "SILVER": "SI=F"}
+          "DAX": "^GDAXI", "FTSE": "^FTSE", "CAC": "^FCHI", "STOXX50": "^STOXX50E", "BRENT": "BZ=F", "SILVER": "SI=F", "COPPER": "HG=F", "ALUMINIUM": "ALI=F", "ZINC": "ZINC.L"}
 OUT = Path("data_global")
 
 

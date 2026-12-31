@@ -1,5 +1,6 @@
 // Functions that need the internet. Every one names its source and time, and fails loudly rather than
 // showing stand in figures.
+import { today } from "./intraday_chart.js";
 import { bars, companyNames, nseSymbol } from "./market.js";
 import { col, f, fileSymbol, need, p, table, text, type Block, type Column, type Fn } from "./kit.js";
 import { callTool, listTools, servers } from "../sources/mcp.js";
@@ -305,16 +306,11 @@ export const ONLINE: Fn[] = [
     },
   },
   {
-    code: "GIP", usage: "TCS GIP", help: "Today's price through the day, in five minute steps", symbol: true,
+    code: "GIP", usage: "TCS GIP  or  SENSEX GIP", help: "Today's price through the day, minute by minute", symbol: true,
     run: async ({ symbol }) => {
       const s = need(symbol);
-      const c = await yahooChart(`${nseSymbol(s)}.NS`, "1d", "5m", 60);
-      if (c.points.length < 2) throw new Error(`No trades yet today for ${s}`);
-      const ist = (t: number) => new Date((t + 19800) * 1000).toISOString().slice(0, 16).replace("T", " ");
-      return { title: `${s} intraday`, symbol: s, asOf: `${ist(c.time)} IST`, source: "Yahoo Finance, unofficial, may be delayed", refresh: 60, blocks: [
-        { type: "line", points: c.points.map((x) => ({ t: ist(x.time), v: x.close })) },
-        { type: "line", title: "Volume", points: c.points.map((x) => ({ t: ist(x.time), v: x.volume })), unit: "shares" },
-      ] };
+      const day = await today(s);
+      return { title: `${s} today`, symbol: s, asOf: day.asOf, source: "Yahoo Finance, unofficial, may be delayed", refresh: 30, blocks: day.blocks };
     },
   },
   {

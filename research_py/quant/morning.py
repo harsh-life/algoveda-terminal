@@ -3,6 +3,7 @@ and later note what each one did. Lists are never changed once written.
 
     python -m quant.morning          (repo root) score earlier lists, then record this morning's
     python -m quant.morning refresh  only bring the exchange files, filings and risk ratings up to date
+    python -m quant.morning risk     only the risk ratings, which take a quarter of an hour
     python -m quant.morning show     what the record says so far
 
 Three lists a day: "all sizes", the 5 weakest of every share trading Rs 5 crore a day; "large", 10 trading
@@ -46,8 +47,9 @@ def pumps_now() -> None:
     now()
 
 
-def refresh() -> None:
-    """Each source on its own: one that fails leaves the older figures and is named in the log."""
+def refresh(prices: bool = True, ratings: bool = True) -> None:
+    """Each source on its own: one that fails leaves the older figures and is named in the log.
+    The list and the orders need the prices and filings, not the ratings."""
     days = [dt.datetime.strptime(f.name[2:11], "%d%b%Y").date() for f in Path("bhav").glob("cm*.csv")]
     start = max(days) - dt.timedelta(days=7)
     for n in range((dt.date.today() - start).days + 1):  # a day asked for too early was remembered as a holiday
@@ -57,7 +59,9 @@ def refresh() -> None:
     for name, job in [("NSE prices", lambda: run(sys.executable, "-m", "quant.bhav_download", str(start))),
                       ("delivery", lambda: run(sys.executable, "-m", "quant.delivery")),
                       ("world markets", lambda: run(sys.executable, "-m", "quant.global_data")),
-                      ("filings", lambda: fetch(update=True)), ("bulk deals", lambda: deals(update=True)), ("risky shares", pumps_now), ("crash risk", lambda: run(sys.executable, "-m", "quant.crash"))]:
+                      ("metals", lambda: run(sys.executable, "-m", "quant.commodities")), ("filings", lambda: fetch(update=True)), ("bulk deals", lambda: deals(update=True)), ("risky shares", pumps_now), ("crash risk", lambda: run(sys.executable, "-m", "quant.crash"))]:
+        if not (ratings if name in ("risky shares", "crash risk") else prices):
+            continue
         try:
             job()
             print(f"{name}: done", flush=True)
@@ -71,9 +75,9 @@ def read() -> pd.DataFrame:
     return pd.read_csv(RECORD, dtype={"broker_allowed": str, "note": str, "day": str, "prices_to": str}).reindex(columns=FIELDS)
 
 
-def limit_price(close: float) -> float:
-    """The lowest price NSE accepts that is 2% or more above the last close."""
-    at = close * (1 + ABOVE / 100)
+def limit_price(close: float, above: float = ABOVE) -> float:
+    """The lowest price NSE accepts that is `above` percent or more over the last close."""
+    at = close * (1 + above / 100)
     tick = next(size for below, size in ((250, 0.01), (1000, 0.05), (5000, 0.1), (10000, 0.5), (20000, 1), (float("inf"), 5)) if at < below)
     return round(float(np.ceil(at / tick - 1e-6)) * tick, 2)
 
@@ -138,7 +142,7 @@ def lists(today: pd.DataFrame) -> list[tuple[str, int, str, float]]:
 
 
 def record() -> None:
-    refresh()
+    refresh(ratings=False)
     now = dt.datetime.now()
     day = pd.Timestamp(now.date())
     log = read()
@@ -164,7 +168,7 @@ def record() -> None:
     for name in ("all sizes", "large"):
         print(f"  {name}: " + ", ".join(r["symbol"] for r in rows if r["list"] == name))
     print_orders(pd.DataFrame(rows, columns=FIELDS))
-    if stamp.time() < dt.time(9, 0):
+    if stamp.time() < dt.time(9, 8):  # the last minute a limit order can still join the opening auction
         daytrade.update(bhav(), today, str(day.date()))
 
 
@@ -191,4 +195,4 @@ def show() -> None:
 
 if __name__ == "__main__":
     warnings.filterwarnings("ignore")
-    {"show": show, "refresh": refresh}.get(sys.argv[1] if len(sys.argv) > 1 else "", record)()
+    {"show": show, "refresh": refresh, "risk": lambda: refresh(prices=False)}.get(sys.argv[1] if len(sys.argv) > 1 else "", record)()

@@ -5,7 +5,7 @@ export interface Column { key: string; label: string; kind: Kind }
 export type Block =
   | { type: "stats"; items: { label: string; value: string; note?: string; tone?: number }[] }
   | { type: "table"; title?: string; columns: Column[]; rows: Record<string, unknown>[] }
-  | { type: "line"; title?: string; points: { t: string; v: number; v2?: number }[]; legend?: [string, string]; unit?: string; range?: 252 }
+  | { type: "line"; title?: string; points: { t: string; v: number; v2?: number }[]; legend?: [string, string]; unit?: string; range?: 252; levels?: import("./levels.js").Level[] }
   | { type: "news"; title?: string; items: { at: string; source: string; title: string; link: string }[] }
   | { type: "text"; text: string };
 

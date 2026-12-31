@@ -25,10 +25,21 @@ async function yahoo(code: string): Promise<Quote | null> {
   return quoteFrom(x.meta.regularMarketPrice, x.meta.regularMarketTime * 1000, x.timestamp.map((t, i) => ({ t: t * 1000, close: x.indicators.quote[0].close[i] })));
 }
 
+/** Sensex figures seen today, for its chart: Yahoo often has no intraday series for it. */
+const trail: { t: string; v: number }[] = [];
+export async function sensexToday() {
+  await bseSensex();
+  return trail.filter((p) => p.t.startsWith(indiaDay()));
+}
+
 let sensexLast: { at: number; value: Awaited<ReturnType<typeof askBse>> } | null = null;
 /** BSE refuses a caller who asks often, so its answer is kept for 30 seconds. */
 async function bseSensex() {
-  if (!sensexLast || Date.now() - sensexLast.at > 30_000) sensexLast = { at: Date.now(), value: await askBse().catch(() => sensexLast?.value ?? null) };
+  if (!sensexLast || Date.now() - sensexLast.at > 30_000) {
+    sensexLast = { at: Date.now(), value: await askBse().catch(() => sensexLast?.value ?? null) };
+    const x = sensexLast.value, t = x ? `${indiaDay()} ${x.asOf}` : "";
+    if (x && x.asOf >= "09:15" && trail.at(-1)?.t !== t) trail.push({ t, v: x.price });
+  }
   return sensexLast.value;
 }
 
@@ -99,7 +110,7 @@ async function nse(symbol: string): Promise<Quote | null> {
 
 /** NSE first; Yahoo only when NSE does not answer. */
 export async function liveQuotes(symbols: string[]): Promise<Record<string, Quote>> {
-  const list = [...new Set(symbols)].slice(0, 60);
+  const list = [...new Set(symbols)].slice(0, 120);
   const got: (Quote | null)[] = [];
   // a few at a time, so as not to look like a flood
   for (let i = 0; i < list.length; i += 8) {

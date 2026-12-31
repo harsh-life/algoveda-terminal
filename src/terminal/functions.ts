@@ -21,6 +21,8 @@ import { WORLD_FNS } from "./world.js";
 import { healthList, offline } from "../sources/http.js";
 import { hasRecords, records, warnings } from "./company.js";
 import { googleNews, yahooChart, yahooNews } from "../sources/open.js";
+import { levels } from "./levels.js";
+import { INDICES, today } from "./intraday_chart.js";
 import { compileFilter } from "./screen.js";
 
 const source = () => `local prices (${path.basename(dataDir())})`;
@@ -40,6 +42,8 @@ function live(minTurnover = 1) {
   return { date, rows: all.filter((r) => r.date === date && r.turnover >= minTurnover) };
 }
 
+const LEVELS_NOTE = "Support (green) and resistance (red): up to two prices below and two above the last close where the share turned twice or more in the past year. A side with no line has none. They show the past; they have not been tested here as a buy or sell signal.";
+
 const FNS: Fn[] = [
   {
     code: "DES", usage: "RELIANCE DES", help: "One stock at a glance: price, returns, trend, forecast and headlines", symbol: true,
@@ -55,7 +59,9 @@ const FNS: Fn[] = [
       const mine = fc?.byGap?.find((x) => x.symbol === s);
       const [quote, found] = await Promise.all([liveQuote(s).catch((e: Error) => e), headlines(s)]);
       const news = found.items.slice(0, 8);
+      const day = offline() ? null : await today(s).catch(() => null);
       const blocks: Block[] = [
+        ...(day?.blocks ?? []),
         ...warnings(s),
         ...(quote instanceof Error ? (offline() ? [] : [text(`No live quote. ${quote.message}`)]) : [quoteBlock(quote)]),
         { type: "stats", items: [
@@ -72,11 +78,13 @@ const FNS: Fn[] = [
           { label: "Sortino, 1 year", value: f(sortino(changes(b.slice(-253).map((x) => x.c)))), note: "return against downward swings; over 1 is good" },
           ...(mine ? [{ label: "Opening forecast", value: p(mine.gapPct), note: `made on ${fc!.asOf}, right ${mine.hitRate == null ? "n/a" : Math.round(mine.hitRate * 100) + "%"} so far`, tone: mine.gapPct }] : []),
         ] },
-        { type: "line", title: "Last year", points: b.slice(-252).map((x) => ({ t: x.t, v: x.c })) },
+        { type: "line", title: "Last year", points: b.slice(-252).map((x) => ({ t: x.t, v: x.c })), levels: levels(b) },
+        { type: "line", title: "Volume", points: b.slice(-252).map((x) => ({ t: x.t, v: x.v })), unit: "shares" },
+        text(LEVELS_NOTE),
         news.length ? { type: "news", items: news } : text(found.note ?? "No headline names this company."),
         ...records(s),
       ];
-      return { title: `${s}${name ? ` · ${name}` : ""}${r.sector ? ` · ${r.sector}` : ""}`, symbol: s, asOf: r.date, source: quote instanceof Error ? source() : `${source()} and NSE MCP`, blocks };
+      return { title: `${s}${name ? ` · ${name}` : ""}${r.sector ? ` · ${r.sector}` : ""}`, symbol: s, asOf: r.date, source: quote instanceof Error ? source() : `${source()} and NSE MCP`, refresh: day ? 60 : undefined, blocks };
     },
   },
   {
@@ -90,8 +98,9 @@ const FNS: Fn[] = [
         return { t: x.t, v: x.c, v2: i >= 49 ? sum / 50 : undefined };
       });
       return { title: `${s} price`, symbol: s, asOf: b.at(-1)!.t, source: source(), blocks: [
-        { type: "line", points, legend: ["Close", "50 day average"], range: 252 },
+        { type: "line", points, legend: ["Close", "50 day average"], range: 252, levels: levels(b) },
         { type: "line", title: "Volume", points: b.map((x) => ({ t: x.t, v: x.v })), unit: "shares", range: 252 },
+        text(LEVELS_NOTE),
       ] };
     },
   },
@@ -425,11 +434,11 @@ export function parseCommand(input: string, isSymbol: (s: string) => boolean): {
 
 export async function runCommand(input: string, loaded?: string): Promise<Result> {
   const known = new Set(listSymbols(dataDir()));
-  const parsed = parseCommand(input, (s) => known.has(s) || hasRecords(s));
+  const parsed = parseCommand(input, (s) => known.has(s) || hasRecords(s) || s in INDICES);
   const fn = BY_CODE.get(parsed.code)!;
   // Carry the loaded stock into functions that need one. CN, COMP and W mean the whole list without it.
   const carry = fn.symbol && !["CN", "COMP", "W", "ANN", "DLV", "DEALS", "SHP", "NA", "FUT", "LEARN"].includes(fn.code);
-  const symbol = parsed.symbol ?? (carry && loaded && (known.has(loaded) || hasRecords(loaded)) ? loaded : undefined);
+  const symbol = parsed.symbol ?? (carry && loaded && (known.has(loaded) || hasRecords(loaded) || loaded in INDICES) ? loaded : undefined);
   return { code: fn.code, ...(await fn.run({ symbol, args: parsed.args })) };
 }
 

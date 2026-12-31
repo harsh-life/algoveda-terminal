@@ -1,12 +1,13 @@
 """An automatic day-trading test with Rs 10,000 of pretend money. It places no order anywhere.
 
-Every morning, from the model's ranking: the 10 weakest larger shares get a sell limit 2% above the last close,
+Every morning, from the model's ranking: the 10 weakest larger shares get a sell limit at the last close,
 a tenth of the balance each, never borrowing. One that opens there is sold at the opening price and bought back at
 a stop 3% higher, or else at the close. Buying first is left out: in testing it lost.
 
-Tested 2022-26 before it was started (larger shares, charges and slippage taken): about Rs 2,300 a year in
-2024-26, worst day -Rs 199, worst fall from a high -Rs 543, one month in four lost. The settings were chosen on
-those years, so expect less. It assumes the share may be sold short, which no free source says.
+The limit was 2% above the last close on 31 December 2026, which often filled nothing. At the last close, each year
+predicted from earlier ones (charges and slippage taken): Rs 7,000 (2024), 6,500 (2025), 2,600 (2026) on Rs 10,000,
+worst day -Rs 266, worst fall from a high -Rs 945. At 2% it was Rs 2,500, 3,700, 1,800 and -Rs 398. The limit was
+chosen on those years, so expect less. It assumes the share may be sold short, which no free source says.
 """
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ from .morning import SLIPPAGE, limit_price
 from .short_open import charges
 
 ORDERS_FILE, VIEW = Path("state/daytrade_orders.csv"), Path("state/daytrade.json")
-CAPITAL, ORDERS, STOP, LARGE, WORSE = 10000.0, 10, 3.0, 2e8, 0.3  # WORSE: a stop fills this much above its level
+GAP, CAPITAL, ORDERS, STOP, LARGE, WORSE = 0.0, 10000.0, 10, 3.0, 2e8, 0.3  # WORSE: a stop fills this much above its level
 FIELDS = ["day", "symbol", "limit", "qty", "status", "sold", "bought", "pnl"]
 
 
@@ -37,7 +38,7 @@ def plan(today: pd.DataFrame, money: float) -> list[dict]:
     """The weakest larger shares whose price fits in a tenth of the money."""
     budget, out = money / ORDERS, []
     for r in today[today["turnover"] >= LARGE].sort_values("pred").itertuples():
-        limit = limit_price(r.c)
+        limit = limit_price(r.c, GAP)
         if limit <= budget:
             out.append({"symbol": r.s, "limit": limit, "qty": int(budget // limit)})
         if len(out) == ORDERS:

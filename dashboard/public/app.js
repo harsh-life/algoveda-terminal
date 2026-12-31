@@ -14,21 +14,41 @@ const I = {
   warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 15.5H3L12 4z"/><path d="M12 10v4.2M12 17.2v.01"/></svg>',
   empty: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="9" width="34" height="30" rx="4"/><path d="M13 29l7-7 5 5 10-11"/><path d="M13 35h22" opacity=".4"/></svg>',
 };
-const TABS = [
-  ["home", "Overview", I.today],
-  ["paper", "Paper testing", I.wallet],
-  ["terminal", "Terminal", I.results],
-  ["news", "Live news", I.data],
-  ["learn", "Learn", I.learn],
-  ["risky", "Risky shares", I.today],
-  ["leaders", "Momentum leaders", I.results],
-  ["today", "Tonight", I.today],
-  ["results", "Track record", I.results],
-  ["learning", "What it learned", I.learn],
-  ["portfolio", "Practice portfolio", I.wallet],
-  ["data", "Prices", I.data],
-  ["library", "All data", I.data],
+// the menu: each entry is a section, and a section with several pages or parts shows them as tabs under the title
+const SECTIONS = [
+  { label: "Overview", icon: I.today, pages: ["home"] },
+  { label: "Portfolio & orders", icon: I.wallet, pages: ["paper", "portfolio"] },
+  { label: "Terminal", icon: I.results, pages: ["terminal"] },
+  { label: "News & filings", icon: I.data, pages: ["news"] },
+  { label: "Stock ideas", icon: I.today, pages: ["today", "leaders", "risky"] },
+  { label: "Track record", icon: I.results, pages: ["results", "learning"] },
+  { label: "Learn", icon: I.learn, pages: ["learn"] },
+  { label: "Data", icon: I.data, pages: ["data", "library"] },
 ];
+const PARTS = {
+  paper: [["account", "My account"], ["orders", "All orders"], ["day", "Day trading"], ["bots", "Bot tests"]],
+  news: [["headlines", "Headlines"], ["filings", "Company filings"], ["metals", "Metals & oil"], ["briefing", "Briefing"]],
+};
+const PAGE_NAMES = { portfolio: "Bot test history", today: "Tonight", leaders: "Momentum leaders", risky: "Risky shares", results: "Results", learning: "What it learned", data: "Prices", library: "All data" };
+const part = { paper: "account", news: "headlines" };
+window.PART = part;
+
+/** The tabs under the title: the parts of the section's first page, then its other pages. */
+function tabs(key) {
+  const { pages } = SECTIONS.find((x) => x.pages.includes(key));
+  const main = pages[0];
+  const own = (PARTS[main] ?? []).map(([id, label]) => `<a href="#${main}" data-part="${id}" class="${key === main && part[main] === id ? "on" : ""}">${label}</a>`);
+  const rest = pages.length > 1 ? (PARTS[main] ? pages.slice(1) : pages).map((p) => `<a href="#${p}" class="${p === key ? "on" : ""}">${PAGE_NAMES[p]}</a>`) : [];
+  return own.join("") + rest.join("");
+}
+document.addEventListener("click", (e) => {
+  const tab = e.target.closest("[data-part]");
+  if (!tab) return;
+  const page = tab.getAttribute("href").slice(1);
+  part[page] = tab.dataset.part;
+  // the same address does not tell the pages to redraw, so it is done here
+  if (location.hash === `#${page}`) { e.preventDefault(); render(); window.dispatchEvent(new Event("partchange")); }
+});
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const pct = (n, d = 2) => (n == null || !isFinite(n) ? "n/a" : (n > 0 ? "+" : "") + n.toFixed(d) + "%");
@@ -50,10 +70,11 @@ function empty(msg, action) {
 const CH = [];
 const LW = 760, LH = 230, LPAD = { l: 54, r: 12, t: 12, b: 22 };
 
-function lineSvg(points, base, fmt, W = LW) {
+function lineSvg(points, base, fmt, W = LW, levels = []) {
   if (!points.length) return "";
   const vals = points.flatMap((p) => (p.v2 != null ? [p.v, p.v2] : [p.v]));
-  let lo = Math.min(...vals, base ?? Infinity), hi = Math.max(...vals, base ?? -Infinity);
+  const marks = levels.map((l) => l.v);
+  let lo = Math.min(...vals, ...marks, base ?? Infinity), hi = Math.max(...vals, ...marks, base ?? -Infinity);
   if (hi === lo) { hi += 1; lo -= 1; }
   const x = (i) => LPAD.l + (i / Math.max(1, points.length - 1)) * (W - LPAD.l - LPAD.r);
   const y = (v) => LPAD.t + (1 - (v - lo) / (hi - lo)) * (LH - LPAD.t - LPAD.b);
@@ -61,10 +82,17 @@ function lineSvg(points, base, fmt, W = LW) {
   const baseLine = base != null ? `<line x1="${LPAD.l}" x2="${W - LPAD.r}" y1="${y(base)}" y2="${y(base)}" stroke="#8a93a0" stroke-dasharray="4 4"/>` : "";
   const path = (key) => { let pen = "M"; return points.map((p, i) => { if (p[key] == null) return ""; const cmd = `${pen}${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`; pen = "L"; return cmd; }).join(""); };
   const d = path("v");
+  // names are written from the top down, each at least a line below the one before, so close levels stay readable
+  let written = 0;
+  const held = [...levels].sort((p, q) => q.v - p.v).map((l) => {
+    const c = l.kind === "support" ? "#0b7a3b" : "#c0272d";
+    written = Math.max(y(l.v) - 4, written + 13);
+    return `<line x1="${LPAD.l}" x2="${W - LPAD.r}" y1="${y(l.v)}" y2="${y(l.v)}" stroke="${c}" stroke-width="1.2" stroke-dasharray="6 4"/><text x="${W - LPAD.r}" y="${written}" text-anchor="end" style="fill:${c}">${esc(l.label)}</text>`;
+  }).join("");
   const second = points.some((p) => p.v2 != null) ? `<path d="${path("v2")}" fill="none" stroke="#8a93a0" stroke-width="1.3" stroke-linejoin="round"/>` : "";
   const area = `${d}L${x(points.length - 1).toFixed(1)},${y(Math.max(lo, Math.min(hi, base ?? lo)))}L${x(0).toFixed(1)},${y(Math.max(lo, Math.min(hi, base ?? lo)))}Z`;
   return `<svg class="chart" viewBox="0 0 ${W} ${LH}" width="100%" style="touch-action:none;cursor:crosshair">${grid}${baseLine}
-    <path d="${area}" fill="#1d4f8f" opacity=".07"/>${second}<path d="${d}" fill="none" stroke="#1d4f8f" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="${area}" fill="#1d4f8f" opacity=".07"/>${second}<path d="${d}" fill="none" stroke="#1d4f8f" stroke-width="1.6" stroke-linejoin="round"/>${held}
     <rect class="sel" x="0" y="${LPAD.t}" width="0" height="${LH - LPAD.t - LPAD.b}" fill="#1d4f8f" opacity=".15"/>
     <g class="cross" style="display:none"><line y1="${LPAD.t}" y2="${LH - LPAD.b}" stroke="#15191f" stroke-width="1" stroke-dasharray="3 3"/><circle r="4" fill="#fff" stroke="#1d4f8f" stroke-width="2"/></g>
     <text x="${LPAD.l}" y="${LH - 5}">${points[0].t ?? ""}</text><text x="${W - LPAD.r - 66}" y="${LH - 5}">${points[points.length - 1].t ?? ""}</text></svg>`;
@@ -72,9 +100,9 @@ function lineSvg(points, base, fmt, W = LW) {
 
 /** Line chart with hover readout, range buttons and drag to zoom. A point may carry v2 for a second grey line.
  *  opts.tip(p, i, pts) replaces the default readout; opts.legend names the two lines. */
-function lineChart(points, { base = null, fmt = (v) => v.toFixed(1), val = (v) => v.toFixed(2), unit = "", tip = null, legend = null, ranges = true } = {}) {
+function lineChart(points, { base = null, fmt = (v) => v.toFixed(1), val = (v) => v.toFixed(2), unit = "", tip = null, legend = null, ranges = true, levels = [] } = {}) {
   if (!points.length) return "";
-  const id = CH.push({ kind: "line", points, base, fmt, val, unit, tip, from: 0, to: points.length }) - 1;
+  const id = CH.push({ kind: "line", points, base, fmt, val, unit, tip, levels, from: 0, to: points.length }) - 1;
   const btn = (label, n) => (n < points.length ? `<button data-range="${n}" type="button">${label}</button>` : ""); // a range longer than the data is the same as All
   const lg = legend ? `<span><i class="lg" style="background:#1d4f8f"></i>${esc(legend[0])} <i class="lg" style="background:#8a93a0;margin-left:10px"></i>${esc(legend[1])}</span>` : `<span class="mute">Hover to read, drag to zoom, double click to reset</span>`;
   return `<div class="cbox" data-cid="${id}"><div class="ctools">${lg}${ranges ? `<span>${btn("3M", 63)}${btn("6M", 126)}${btn("1Y", 252)}${btn("All", 0)}</span>` : ""}</div><div class="cplot"></div></div>`;
@@ -91,11 +119,12 @@ function drawLine(box) {
   const pts = c.points.slice(c.from, c.to);
   const plot = box.querySelector(".cplot");
   const W = c.width = Math.max(320, Math.round(plot.clientWidth) || LW);
-  plot.innerHTML = lineSvg(pts, c.base, c.fmt, W) + '<div class="ctip" style="display:none"></div>';
+  plot.innerHTML = lineSvg(pts, c.base, c.fmt, W, c.levels) + '<div class="ctip" style="display:none"></div>';
   const svg = plot.querySelector("svg"), tip = plot.querySelector(".ctip"), cross = svg.querySelector(".cross"), sel = svg.querySelector(".sel");
   box.querySelectorAll("[data-range]").forEach((b) => b.classList.toggle("on", (+b.dataset.range === 0 && c.from === 0 && c.to === c.points.length) || (+b.dataset.range > 0 && c.points.length - c.from === +b.dataset.range && c.to === c.points.length)));
   const vals = pts.flatMap((p) => (p.v2 != null ? [p.v, p.v2] : [p.v]));
-  const lo0 = Math.min(...vals, c.base ?? Infinity), hi0 = Math.max(...vals, c.base ?? -Infinity), lo1 = lo0 === hi0 ? lo0 - 1 : lo0, hi1 = lo0 === hi0 ? hi0 + 1 : hi0;
+  const marks = (c.levels ?? []).map((l) => l.v);
+  const lo0 = Math.min(...vals, ...marks, c.base ?? Infinity), hi0 = Math.max(...vals, ...marks, c.base ?? -Infinity), lo1 = lo0 === hi0 ? lo0 - 1 : lo0, hi1 = lo0 === hi0 ? hi0 + 1 : hi0;
   const xOf = (i) => LPAD.l + (i / Math.max(1, pts.length - 1)) * (W - LPAD.l - LPAD.r);
   const yOf = (v) => LPAD.t + (1 - (v - lo1) / (hi1 - lo1)) * (LH - LPAD.t - LPAD.b);
   const idxAt = (ev) => { const r = svg.getBoundingClientRect(); const xv = ((ev.clientX - r.left) / r.width) * W; return Math.max(0, Math.min(pts.length - 1, Math.round(((xv - LPAD.l) / (W - LPAD.l - LPAD.r)) * (pts.length - 1)))); };
@@ -396,6 +425,7 @@ const mood = (t) => (t > 0.15 ? ["g", "good"] : t < -0.15 ? ["r", "bad"] : ["a",
 const ago = (at) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000)); return m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
 
 function viewNews() {
+  if (part.news === "metals") return viewMetals();
   if (!NEWS) return '<div class="card empty">Loading headlines...</div>';
   if (NEWS.error) return empty(esc(NEWS.error));
   const m = NEWS.market;
@@ -403,23 +433,43 @@ function viewNews() {
   const chips = ["all", "good", "bad"].map((f) => `<button data-news="${f}" class="${newsFilter === f ? "primary" : ""}">${f === "all" ? "All" : f === "good" ? "Good news" : "Bad news"}</button>`).join("");
   const rows = NEWS.companies.map((c) => `<tr><td class="sym">${company(c.symbol)}</td><td><button type="button" class="co" data-news="${esc(c.symbol)}" title="Show these headlines">${c.count}</button></td><td class="${cls(c.tone)}">${c.tone > 0 ? "+" : ""}${c.tone.toFixed(2)}</td></tr>`).join("");
   const list = shown.slice(0, 120).map((s) => { const [c, word] = mood(s.tone); return `<li><span class="mute" style="width:78px;flex:none">${ago(s.at)}</span><span class="pill ${c}" style="width:64px;flex:none;text-align:center">${word}</span><span><a href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a><div class="mute" style="font-size:11.5px">${esc(s.source)}${s.symbols.length ? " · " + s.symbols.map(company).join(" ") : ""}</div></span></li>`; }).join("");
-  return `
+  const warnings = (NEWS.filings ?? []).filter((f) => f.kind.startsWith("Warning") && (NEWS.held ?? []).includes(f.symbol)).map((f) => `<div class="note-box" style="border-left-color:var(--loss);background:var(--lossbg)"><b>${company(f.symbol)}, in your practice portfolio: ${esc(f.kind)}.</b> ${esc(f.text)}</div>`).join("");
+  if (part.news === "filings") return `${warnings}
+  <h2>Company filings that can move a price</h2>
+  <p class="hint">Straight from NSE, checked every minute or two while this page is open. A filing is a reason to look, not a buy signal.</p>
+  <div class="card">${(NEWS.filings ?? []).length ? `<ul class="story" style="max-height:420px;overflow:auto">${NEWS.filings.slice(0, 60).map((f) => `<li><span class="mute" style="width:78px;flex:none">${ago(f.at)}</span><span class="pill ${f.kind === "Order win" ? "g" : f.kind.startsWith("Warning") ? "r" : "a"}" style="width:110px;flex:none;text-align:center">${esc(f.kind)}</span><span>${company(f.symbol)} ${f.link ? `<a href="${esc(f.link)}" target="_blank" rel="noopener noreferrer">${esc(f.text)}</a>` : esc(f.text)}</span></li>`).join("")}</ul>` : `<div class="empty">${NEWS.filingsProblem ? esc(NEWS.filingsProblem) : "Waiting for NSE..."}</div>`}</div>`;
+  if (part.news === "briefing") return viewEvents() || '<div class="card empty">No briefing yet.</div>';
+  return `${warnings}
   <div class="grid g4">
     ${stat(I.today, "Mood, last 24 hours", `<span class="${cls(m.tone)}">${m.tone > 0.05 ? "Positive" : m.tone < -0.05 ? "Negative" : "Mixed"}</span>`, `Score ${m.tone.toFixed(2)} on a scale of -1 to +1`)}
     ${stat(I.data, "Headlines, last 24 hours", String(m.count), `${m.good} good, ${m.bad} bad, the rest neutral`)}
     ${stat(I.refresh, "Last updated", NEWS.updated ? ago(NEWS.updated) : "never", NEWS.refreshing ? "Fetching new headlines now" : "New headlines are fetched every minute")}
   </div>
   <div class="note-box">The mood is a count of good and bad words in each headline. It misses sarcasm and "not", and it has not been shown to predict prices.</div>
-  ${viewEvents()}
-  ${rows ? `<h2>Companies in the news today</h2><div class="card"><table><tr><th>Company</th><th>Headlines</th><th>Tone</th></tr>${rows}</table></div>` : ""}
-  ${(NEWS.filings ?? []).filter((f) => f.kind.startsWith("Warning") && (NEWS.held ?? []).includes(f.symbol)).map((f) => `<div class="note-box" style="border-left-color:var(--loss);background:var(--lossbg)"><b>${company(f.symbol)}, in your practice portfolio: ${esc(f.kind)}.</b> ${esc(f.text)}</div>`).join("")}
-  <h2>Company filings that can move a price</h2>
-  <p class="hint">Straight from NSE, checked every minute or two while this page is open. A filing is a reason to look, not a buy signal.</p>
-  <div class="card">${(NEWS.filings ?? []).length ? `<ul class="story" style="max-height:420px;overflow:auto">${NEWS.filings.slice(0, 60).map((f) => `<li><span class="mute" style="width:78px;flex:none">${ago(f.at)}</span><span class="pill ${f.kind === "Order win" ? "g" : f.kind.startsWith("Warning") ? "r" : "a"}" style="width:110px;flex:none;text-align:center">${esc(f.kind)}</span><span>${company(f.symbol)} ${f.link ? `<a href="${esc(f.link)}" target="_blank" rel="noopener noreferrer">${esc(f.text)}</a>` : esc(f.text)}</span></li>`).join("")}</ul>` : `<div class="empty">${NEWS.filingsProblem ? esc(NEWS.filingsProblem) : "Waiting for NSE..."}</div>`}</div>
   <h2>Headlines</h2>
   <div class="row" style="margin-bottom:8px">${chips}${["all", "good", "bad"].includes(newsFilter) ? "" : `<button class="primary" data-news="all">${esc(newsFilter)} (clear)</button>`}</div>
-  <div class="card">${list ? `<ul class="story">${list}</ul>` : '<div class="empty">No headline matches.</div>'}</div>`;
+  <div class="card">${list ? `<ul class="story">${list}</ul>` : '<div class="empty">No headline matches.</div>'}</div>
+  ${rows ? `<h2>Companies in the news today</h2><div class="card"><table><tr><th>Company</th><th>Headlines</th><th>Tone</th></tr>${rows}</table></div>` : ""}`;
 }
+
+/** Metals and oil that moved overnight, and the shares whose openings have followed them. */
+let METALS = null;
+function viewMetals() {
+  if (!METALS?.series) return '<div class="card empty">Not worked out yet. The 8:15 morning job does it.</div>';
+  const names = (list, up) => list.filter((x) => x.expected > 0 === up).map((x) => `<span class="chip" title="Link ${x.link}">${company(x.symbol)} <span class="${cls(x.expected)}">${pct(x.expected, 1)}</span></span>`).join("") || '<span class="mute">none</span>';
+  const both = (list) => `<p class="pos">May open higher</p><div class="chips">${names(list, true)}</div><p class="neg">May open lower</p><div class="chips">${names(list, false)}</div>`;
+  const one = (r, i) => `<div class="card" style="margin-top:8px"><details ${r.big && i === 0 ? "open" : ""}><summary><b>${esc(r.name)}</b> <span class="${cls(r.move)}">${pct(r.move, 1)}</span> <span class="mute">on ${esc(r.of)}</span>${r.big ? ' <span class="pill r">big move</span>' : ""} <span class="mute">· ${r.shares.length} shares follow it</span></summary>
+    ${both(r.shares.slice(0, 10))}
+    ${r.shares.length > 10 ? `<details><summary class="mute">${r.shares.length - 10} more, weaker links</summary>${both(r.shares.slice(10))}</details>` : ""}
+    <p class="mute">${r.best == null ? "Too few big days to check." : `Past tests: the ten strongest opened the expected way ${r.best}% of the time on ${r.hitDays} big days. A coin gets 50%.`}</p></details></div>`;
+  return `<p class="hint">Worked out ${esc(METALS.made)}. The percentage is how a share usually opens against the others after a move this size. A warning, not a buy or sell call: by the open the move is mostly in the price.</p>${METALS.series.map(one).join("")}`;
+}
+async function loadMetals() {
+  try { METALS = await (await fetch("/api/commodities")).json(); } catch { return; }
+  if (location.hash === "#news" || isHome()) render();
+}
+setInterval(loadMetals, 300000);
+setTimeout(loadMetals, 0);
 
 const company = (s) => `<button type="button" class="co" data-open="${esc(s)}" title="Open in the terminal">${esc(s)}</button>`;
 document.addEventListener("click", (e) => {
@@ -540,6 +590,7 @@ function viewHome() {
   ${HOME.warnings.map((w) => `<div class="note-box bad"><b>${esc(w.symbol)}, in a practice portfolio: ${esc(w.kind)}.</b> ${esc(w.text)}</div>`).join("")}
   ${ev?.failed?.length ? `<div class="note-box bad">The last evening run had failed steps: ${esc(ev.failed.join(", "))}.</div>` : ""}
   ${eveningBar(HOME.running)}
+  ${METALS?.series?.some((r) => r.big) ? `<div class="note-box">Big overnight move: ${METALS.series.filter((r) => r.big).map((r) => `<b>${esc(r.name)}</b> <span class="${cls(r.move)}">${pct(r.move, 1)}</span>`).join(", ")}. <a href="#news" data-part="metals">See which shares may move</a></div>` : ""}
   ${Market.html()}
   <div class="strip">
     ${m ? fact("Nifty 50", m.close.toLocaleString("en-IN", { maximumFractionDigits: 0 }), `<span class="${cls(m.day)}">${pct(m.day)}</span> on ${esc(m.asOf)}`) : ""}
@@ -551,9 +602,7 @@ function viewHome() {
     ${HOME.mine ? stat(I.wallet, "Your account", rupees(HOME.mine.equity), `<span class="${cls(HOME.mine.equity - HOME.mine.start)}">${pct((HOME.mine.equity / HOME.mine.start - 1) * 100)}</span> on ${rupees(HOME.mine.start)}. Same account as your phone.<br><a href="#paper">${HOME.mine.holdings.length ? `See your ${HOME.mine.holdings.length} holdings` : "Nothing held yet"}</a>`) : ""}
     ${sessionStats}
   </div>
-  <h2>Practice portfolios</h2>
-  <p class="hint">Pretend money. Prices are the latest daily close, not live.</p>
-  <div class="packed">${HOME.sessions.map(session).join("") || '<div class="card empty">No practice portfolio yet.</div>'}</div>
+  <p><a href="#paper" data-part="account">My holdings and Sell</a> · <a href="#paper" data-part="orders">All orders</a> · <a href="#paper" data-part="day">Day trading</a> · <a href="#paper" data-part="bots">Bot tests</a></p>
   <h2>How well can it predict?</h2>
   <p class="hint">What testing showed, as of ${esc(HOME.scorecard?.asOf ?? "n/a")}. History results are not a promise, and many ideas were tried on the same years, so expect less.</p>
   <div class="card tscroll"><table class="score"><tr><th>Idea</th><th class="wrap">What happened</th><th>Verdict</th></tr>${score}</table></div>`;
@@ -573,31 +622,26 @@ function viewPaper() {
   if (!PT) return '<div class="card empty">Loading...</div>';
   if (PT.error) return empty(esc(PT.error));
   const m = PT.manual, ret = (m.equity / m.start - 1) * 100;
-  const percent = (v) => (v == null ? "n/a" : pct(v, 2));
-  const paid = m.holdings.reduce((t, h) => t + h.paid * h.qty, 0), gained = m.holdings.reduce((t, h) => t + h.gain, 0), worth = m.holdings.reduce((t, h) => t + h.value, 0);
-  const row = (h) => `<tr><td class="sym">${esc(h.symbol)}</td><td>${h.qty}</td><td>${num(h.paid)}</td><td>${num(h.price)}</td><td class="${cls(h.day)}">${percent(h.day)}</td><td>${rupees(h.value)}</td><td class="${cls(h.gain)}">${rupees(h.gain)}</td><td class="${cls(h.gain)}">${percent((h.gain / (h.paid * h.qty)) * 100)}</td></tr>`;
-  const total = m.holdings.length > 1 ? `<tr class="total"><td>Total</td><td></td><td></td><td></td><td></td><td>${rupees(worth)}</td><td class="${cls(gained)}">${rupees(gained)}</td><td class="${cls(gained)}">${percent((gained / paid) * 100)}</td></tr>` : "";
-  const held = m.holdings.map(row).join("");
   const open = m.open.map((o) => `<tr><td class="sym">${esc(o.symbol)}</td><td>${esc(o.side)}</td><td>${o.qty}</td><td>${num(o.price)}</td><td>${esc(o.placed)}</td><td><button type="button" data-cancel="${o.id}">Cancel</button></td></tr>`).join("");
-  const done = m.done.map((d) => `<tr><td>${esc(d.date)}</td><td class="sym">${esc(d.symbol)}</td><td>${esc(d.side)}</td><td>${d.qty}</td><td>${d.price == null ? esc(d.note ?? "") : num(d.price)}</td></tr>`).join("");
+  const done = m.done.map((d) => `<tr><td>${esc(d.date)}</td><td class="sym">${esc(d.symbol)}</td><td>${esc(d.side)}</td><td>${d.qty}</td><td>${d.price == null ? `<span class="mute">not done: ${esc(d.note ?? "")}</span>` : num(d.price)}</td></tr>`).join("");
   const tests = (S?.paper ?? []).filter((p) => p.name !== "demo").map((p) => `<tr><td class="sym">${esc(p.name)}</td><td>${esc(p.strategy)}</td><td>${esc(p.startedOn)}</td><td>${inr(p.equity)}</td><td class="${cls(p.equity / p.start - 1)}">${pct((p.equity / p.start - 1) * 100)}</td><td><button type="button" data-remove="${esc(p.name)}">Remove</button></td></tr>`).join("");
-  return `
-  ${ptNote ? `<div class="note-box">${esc(ptNote)}</div>` : ""}
-  <h2>Your own trades</h2>
-  <p class="hint">${PT.shared ? "Pretend money. This is the same account as on the website: trades made on your phone show here. An order fills at the live price when the market is open, otherwise soon after it next opens." : "Pretend money. An order fills at the opening price of the next trading day, with 0.15% cost on each side. It fills after that day's prices are downloaded."}</p>
-  <div class="grid g4">${stat(I.wallet, "Worth now", rupees(m.equity), `<span class="${cls(ret)}">${pct(ret)}</span> on ${rupees(m.start)}`)}${stat(I.cash, "Cash", rupees(m.cash), "Not invested")}</div>
-  <div class="card" style="margin-top:10px"><form id="pt-order" class="row"><input name="symbol" list="pt-symbols" placeholder="Stock symbol" required autocomplete="off"><select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select><input name="qty" type="number" min="1" step="1" placeholder="Shares" required><button class="primary">Place order</button></form><datalist id="pt-symbols">${PT.symbols.map((s) => `<option value="${esc(s.symbol ?? s)}">`).join("")}</datalist></div>
-  <div class="grid" style="margin-top:10px">
-    <div class="card"><b>Holding</b>${held ? `<table><tr><th>Stock</th><th>Shares</th><th>Paid</th><th>Price</th><th title="The share's move today, including before you bought">Share today</th><th>Value</th><th>Gain</th><th>Gain %</th></tr>${held}${total}</table>` : '<p class="mute">Nothing held.</p>'}</div>
-    <div class="card"><b>Waiting</b>${open ? `<table><tr><th>Stock</th><th>Order</th><th>Shares</th><th>Last close</th><th>Placed</th><th></th></tr>${open}</table>` : '<p class="mute">No orders waiting.</p>'}</div>
-  </div>
-  ${done ? `<div class="card" style="margin-top:10px"><b>Past orders</b><table><tr><th>Filled</th><th>Stock</th><th>Order</th><th>Shares</th><th>Price</th></tr>${done}</table></div>` : ""}
-  <div class="row" style="margin-top:8px"><form id="pt-reset" class="row"><input name="amount" type="number" min="10000" value="${m.start}"><button>Start this account again</button></form></div>
+  const note = ptNote ? `<div class="note-box">${esc(ptNote)}</div>` : "";
+  if (part.paper === "day") return note;
+  if (part.paper === "orders") return `${note}<h2>My orders</h2>
+  <div class="card tscroll"><b>Waiting</b>${open ? `<table><tr><th>Stock</th><th>Order</th><th>Shares</th><th>Last close</th><th>Placed</th><th></th></tr>${open}</table>` : '<p class="mute">No orders waiting.</p>'}</div>
+  ${done ? `<div class="card" style="margin-top:10px"><b>Past orders</b><table><tr><th>Filled</th><th>Stock</th><th>Order</th><th>Shares</th><th>Price</th></tr>${done}</table></div>` : ""}`;
+  if (part.paper === "bots") return `${note}
   <h2>Strategy tests</h2>
   <p class="hint">The bot trades these by its rules. They move forward with the 7 pm run, or press Update practice portfolio above.</p>
   <div class="card">${tests ? `<table><tr><th>Name</th><th>Rules</th><th>Started</th><th>Worth</th><th>Change</th><th></th></tr>${tests}</table>` : '<p class="mute">No tests yet.</p>'}</div>
   <div class="card" style="margin-top:10px"><form id="pt-start" class="row"><input name="name" placeholder="Name, for example mytest" pattern="[a-z0-9_\-]{1,20}" required><select name="profile">${PT.profiles.map((p) => `<option value="${esc(p.name)}" ${p.name === "stocks" ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select><input name="amount" type="number" min="10000" value="100000" required><button class="primary">Start a test</button></form>
   <table class="score" style="margin-top:8px">${PT.profiles.map((p) => `<tr><td class="sym">${esc(p.name)}</td><td class="wrap">${esc(p.about)}</td></tr>`).join("")}</table></div>`;
+  return `${note}
+  <h2>Your own trades</h2>
+  <p class="hint">${PT.shared ? "Pretend money. This is the same account as on the website: trades made on your phone show here. An order fills at the live price when the market is open, otherwise soon after it next opens." : "Pretend money. An order fills at the opening price of the next trading day, with 0.15% cost on each side. It fills after that day's prices are downloaded."}</p>
+  <div class="grid g4">${stat(I.wallet, "Worth now", rupees(m.equity), `<span class="${cls(ret)}">${pct(ret)}</span> on ${rupees(m.start)}`)}${stat(I.cash, "Cash", rupees(m.cash), "Not invested")}</div>
+  <div class="card" style="margin-top:10px"><form id="pt-order" class="row"><input name="symbol" list="pt-symbols" placeholder="Stock symbol" required autocomplete="off"><select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select><input name="qty" type="number" min="1" step="1" placeholder="Shares" required><button class="primary">Place order</button></form><datalist id="pt-symbols">${PT.symbols.map((s) => `<option value="${esc(s.symbol ?? s)}">`).join("")}</datalist></div>
+  <div class="row" style="margin-top:8px"><form id="pt-reset" class="row"><input name="amount" type="number" min="10000" value="${m.start}"><button>Start this account again</button></form></div>`;
 }
 async function loadPaper() {
   try { PT = await (await fetch("/api/paper")).json(); } catch { PT = { error: "The dashboard server did not answer." }; }
@@ -626,11 +670,11 @@ window.addEventListener("hashchange", () => { if (location.hash === "#paper") lo
 setInterval(() => { if (location.hash === "#paper" && !document.activeElement?.closest("form")) loadPaper(); }, 20000);
 
 const VIEWS = {
-  paper: ["Paper testing", "Try trades and strategies with pretend money", viewPaper, ["paper"]],
+  paper: ["Portfolio & orders", "Your practice account, its orders and the bot's tests", viewPaper, ["paper"]],
   home: ["Overview", "Your practice money, today's orders and what testing has shown", viewHome, ["daily", "paper"]],
   leaders: ["Momentum leaders", "The strongest steady risers among liquid stocks", viewLeaders, ["refresh"]],
   risky: ["Risky shares", "Shares that have shot up, and what happened to others like them", viewRisky, ["pumps"]],
-  news: ["Live news", "Headlines as they arrive, with their tone", viewNews, []],
+  news: ["News & filings", "Headlines, company filings, metals and the daily briefing", viewNews, []],
   learn: ["Learn", "What each reading means, what followed it, and where to see it", null, []],
   terminal: ["Terminal", "Type a stock, then a function. HELP lists them all", null, ["daily", "refresh", "news", "forecast"]],
   today: ["Tonight", "Stocks to look at before tomorrow's open", viewToday, ["daily", "forecast", "picks"]],
@@ -648,19 +692,25 @@ function render() {
   document.body.classList.toggle("term", key === "terminal" || key === "library");
   $("#title").textContent = v[0];
   $("#subtitle").textContent = v[1];
-  $("#nav").innerHTML = TABS.map(([k, label, icon]) => `<a href="#${k}" class="${k === key ? "on" : ""}">${icon}${label}</a>`).join("");
+  $("#nav").innerHTML = SECTIONS.map((x) => `<a href="#${x.pages[0]}" class="${x.pages.includes(key) ? "on" : ""}">${x.icon}${x.label}</a>`).join("");
+  let bar = $("#subnav");
+  if (!bar) { bar = document.createElement("div"); bar.id = "subnav"; $("#jobbar").before(bar); }
+  bar.innerHTML = tabs(key);
   $("#actions").innerHTML = v[3].map((j) => `<button data-job="${j}" ${busy ? "disabled" : ""} class="${j === "daily" || j === "learn" ? "primary" : ""}">${JOB_LABEL[j][0]}${JOB_LABEL[j][1]}</button>`).join("");
   // left alone once drawn, so an opened lesson stays open
   if (key === "learn") { if (!$("#learn")) drawLearn(); return; }
   if (key === "terminal") { if (!$(".panels")) { CH.length = 0; Term.mount($("#view")); } return; }
   // the website's own data pages, so there is one of them to keep right. Left alone once open, so it keeps its place
   if (key === "library") { if (!$("#library")) $("#view").innerHTML = '<iframe id="library" src="/web/?embed=1#data" title="All data"></iframe>'; return; }
+  // the minute's redraw would close what has been opened on the metals part
+  const drawn = key === "news" && part.news === "metals" ? `news:metals:${METALS?.made}` : key;
+  if (drawn !== key && $("#view").dataset.page === drawn) return;
   CH.length = 0;
   // the page is redrawn every minute, so keep the reader's place in the lists that scroll on their own
   const scrolling = () => [...document.querySelectorAll('#view ul.story[style]')];
   const places = $("#view").dataset.page === key ? scrolling().map((l) => l.scrollTop) : [];
   $("#view").innerHTML = S ? v[2]() : '<div class="card empty">Loading...</div>';
-  $("#view").dataset.page = key;
+  $("#view").dataset.page = drawn;
   scrolling().forEach((l, i) => (l.scrollTop = places[i] ?? 0));
   wireCharts();
   if ($("#market-live")) Market.show(async () => {

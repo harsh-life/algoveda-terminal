@@ -37,7 +37,7 @@ const Term = (() => {
       const big = Math.max(...b.points.map((p) => p.v));
       const fmt = b.unit === "shares" ? short : (v) => (big >= 1000 ? Math.round(v).toLocaleString("en-IN") : v.toFixed(1));
       const tip = b.unit === "shares" ? (p) => `<b>${esc(p.t)}</b><div>${short(p.v)} shares</div>` : b.legend ? (p) => `<b>${esc(p.t)}</b><div>${esc(b.legend[0])} ${num(p.v)}</div><div class="mute">${esc(b.legend[1])} ${num(p.v2)}</div>` : null;
-      return `${title}<div data-start="${b.range ?? 0}">${lineChart(b.points, { fmt, val: (v) => v.toLocaleString("en-IN", { maximumFractionDigits: 2 }), legend: b.legend ?? null, tip })}</div>`;
+      return `${title}<div data-start="${b.range ?? 0}">${lineChart(b.points, { fmt, val: (v) => v.toLocaleString("en-IN", { maximumFractionDigits: 2 }), legend: b.legend ?? null, tip, levels: b.levels ?? [] })}</div>`;
     }
     if (b.type === "table") {
       if (!b.rows.length) return `${title}<p class="tnote">Nothing to show.</p>`;
@@ -129,7 +129,7 @@ const Term = (() => {
     const title = box.querySelector(".ptitle"), typed = title.querySelector("[data-qty]")?.value, said = title.dataset.symbol === r.symbol ? title.querySelector(".tsaid")?.textContent : "";
     title.innerHTML = `<b>${esc(r.code)}</b> ${esc(r.title)}`;
     title.dataset.symbol = r.symbol ?? "";
-    if (r.symbol && !/^NIFTY/.test(r.symbol)) tradeBar(title, r.symbol, quiet ? typed : "", said);
+    if (r.symbol && !/^(NIFTY|SENSEX|BANKNIFTY)/.test(r.symbol)) tradeBar(title, r.symbol, quiet ? typed : "", said);
     box.querySelector(".pfoot").textContent = `${r.asOf ? "As of " + r.asOf + " · " : ""}${r.source}${r.refresh ? ` · updates every ${r.refresh} seconds` : ""}`;
     if (!quiet) box.querySelector("input").value = "";
     box.querySelector("input").placeholder = p.symbol ? `${p.symbol} loaded. Type a function or a stock` : "Type a stock or a function, then Enter";
@@ -163,7 +163,7 @@ const Term = (() => {
     while (panels.length < count) panels.push({ cmd: ["HELP", "MOST", "SEC", "DATA"][panels.length] });
     active = Math.min(active, count - 1);
     root.innerHTML = `<div class="tbar">
-        <span class="tkeys">${["LEARN", "MON", "MOST", "SEC", "EQS", "MOOD", "FII", "JUMP", "SCORE", "POI", "PRED", "WEI", "YC", "FX", "CN", "WN", "ANN", "OMON", "DLV", "DEALS", "COT", "CRD", "CBRT", "ECFC", "NA", "RISK", "SCORE", "ALRT", "FCST", "PORT", "DATA", "HELP"].map((c) => `<button type="button" data-key="${c}">${c}</button>`).join("")}</span>
+        <span class="tkeys">${["LEARN", "GP", "MON", "MOST", "SEC", "EQS", "MOOD", "FII", "JUMP", "SCORE", "POI", "PRED", "WEI", "YC", "FX", "CN", "WN", "ANN", "OMON", "DLV", "DEALS", "COT", "CRD", "CBRT", "ECFC", "NA", "RISK", "ALRT", "FCST", "PORT", "DATA", "HELP"].map((c) => `<button type="button" data-key="${c}">${c}</button>`).join("")}</span>
         <span>Panels ${[1, 2, 4].map((n) => `<button type="button" data-count="${n}" class="${n === count ? "on" : ""}">${n}</button>`).join("")}</span>
       </div>
       <div class="panels n${count}">${Array.from({ length: count }, (_, i) => panelHtml(i)).join("")}</div>

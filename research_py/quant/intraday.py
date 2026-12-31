@@ -54,7 +54,7 @@ def panel(today: pd.Timestamp | None = None) -> pd.DataFrame:
 
     market = d[d["turnover"] >= 5e7].groupby("t")[["r", "gap0", "day0"]].median().add_prefix("mkt_")
     d = d.join(market, on="t")
-    for name in ("SP500", "NASDAQ", "USVIX", "NIKKEI", "HANGSENG", "CRUDE", "GOLD", "USDINR"):
+    for name in ("SP500", "NASDAQ", "USVIX", "NIKKEI", "HANGSENG", "CRUDE", "GOLD", "USDINR", "COPPER", "ALUMINIUM", "ZINC"):
         f = Path(f"data_global/{name}.csv")
         if not f.exists():
             continue
@@ -62,6 +62,19 @@ def panel(today: pd.Timestamp | None = None) -> pd.DataFrame:
         # by 9:00 the next morning every market's session of the same date has closed
         cal = pd.DatetimeIndex(sorted(d["t"].unique()))
         d[name] = d["t"].map(x[~x.index.duplicated()].sort_index().reindex(cal, method="ffill", limit=4))
+
+    # a market-wide figure says nothing about which share: this is each share's own past response to the metal
+    cal = pd.DatetimeIndex(sorted(d["t"].unique()))
+    for name in ("COPPER", "ALUMINIUM", "ZINC"):
+        if name not in d.columns:
+            continue
+        by_day = d.drop_duplicates("t").set_index("t")[name].reindex(cal)
+        x = d["t"].map(by_day.shift(1))  # the session before this day's open
+        y = d["gap0"] - d["mkt_gap0"]
+        sums = pd.DataFrame({"s": d["s"], "x": x, "y": y, "xy": x * y, "xx": x * x}).dropna()
+        r = sums.groupby("s")[["x", "y", "xy", "xx"]].rolling(250, min_periods=120).mean().reset_index(level=0, drop=True)
+        slope = (r["xy"] - r["x"] * r["y"]) / (r["xx"] - r["x"] ** 2)
+        d[f"push_{name}"] = slope.reindex(d.index) * d[name]
 
     g = d.groupby("s", sort=False)
     for col in ("t", "o", "c", "prev", "h", "l", "last", "series"):

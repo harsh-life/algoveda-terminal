@@ -5,10 +5,32 @@
   box.id = "live";
   document.querySelector("#view").before(box);
   box.innerHTML = '<div id="live-strip" class="card mute">Asking the exchange...</div><div id="live-held"></div>';
+  const tables = box.querySelector("#live-held");
   let data = null, problem = "";
+  // selling from the table: the first press asks, the second within a few seconds sends
+  let asked = "", askedAt = 0, sending = "", said = "";
+  const sellable = (symbol, qty) => `<button type="button" class="tsell" data-sell="${esc(symbol)}" data-qty="${qty}" ${sending ? "disabled" : ""}>${sending === symbol ? "Selling..." : asked === symbol && Date.now() - askedAt < 5000 ? `Sell all ${qty}?` : "Sell"}</button>`;
+  box.querySelector("#live-strip").addEventListener("click", (e) => {
+    const a = e.target.closest("[data-index]");
+    if (a) { e.preventDefault(); Term.command(`${a.dataset.index} GIP`); render(); }
+  });
+  tables.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-sell]");
+    if (!b || sending) return;
+    const symbol = b.dataset.sell, qty = b.dataset.qty;
+    if (asked !== symbol || Date.now() - askedAt >= 5000) { asked = symbol; askedAt = Date.now(); said = ""; return held(); }
+    asked = ""; sending = symbol; held();
+    try {
+      const r = await (await fetch("/api/paper", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "order", symbol, side: "sell", qty }) })).json();
+      said = r.error ?? (r.note || `Sell order for ${qty} ${symbol} placed`);
+    } catch { said = "The server is not answering, so nothing may have been sold. Check before pressing again."; }
+    sending = "";
+    held();
+    load(true);
+  });
 
   const india = () => new Date(Date.now() + 19800000);
-  const index = (name, x) => `<span><b>${name}</b> ${x ? `${x.price.toLocaleString("en-IN", { maximumFractionDigits: 2 })} <span class="${cls(x.change)}">${x.points > 0 ? "+" : ""}${x.points.toFixed(0)} (${pct(x.change)})</span>${x.asOf && /^\d\d:\d\d$/.test(x.asOf) ? ` <span class="mute">at ${x.asOf}</span>` : ""}` : '<span class="mute">from 9:15</span>'}</span>`;
+  const index = (name, x) => `<span><a href="#terminal" data-index="${name === "SENSEX" ? "SENSEX" : "NIFTY50"}" title="Today's chart"><b>${name}</b></a> ${x ? `${x.price.toLocaleString("en-IN", { maximumFractionDigits: 2 })} <span class="${cls(x.change)}">${x.points > 0 ? "+" : ""}${x.points.toFixed(0)} (${pct(x.change)})</span>${x.asOf && /^\d\d:\d\d$/.test(x.asOf) ? ` <span class="mute">at ${x.asOf}</span>` : ""}` : '<span class="mute">from 9:15</span>'}</span>`;
 
   function strip() {
     const el = document.querySelector("#live-strip");
@@ -23,15 +45,26 @@
   }
 
   function held() {
-    const el = document.querySelector("#live-held"), page = location.hash.slice(1) || "home";
-    if (!data || !["home", "paper"].includes(page)) { el.innerHTML = ""; return; }
+    const el = tables, page = location.hash.slice(1) || "home";
+    // holdings and orders live on the portfolio page, under what that page itself shows
+    const view = document.querySelector("#view");
+    if (el.previousElementSibling !== view) view.after(el);
+    if (!data || page !== "paper") { el.innerHTML = ""; return; }
+    const tab = window.PART.paper;
     const price = (s) => data.quotes[s];
     const today = india().toISOString().slice(0, 10);
     // redrawn every few seconds: each short scrolling table keeps the reader's place
     const places = [...el.children].map((c) => c.scrollTop);
-    el.innerHTML = dayTest() + data.groups.filter((g) => g.holdings.length || g.waiting.length).map((g) => {
+    const shown = data.groups.filter((g) => {
+      const own = g.name === "your account";
+      if (tab === "account") return own && g.holdings.length;
+      if (tab === "bots") return !own && (g.holdings.length || g.waiting.length);
+      return tab === "orders" && !own && g.waiting.length;
+    });
+    el.innerHTML = (tab === "day" || tab === "orders" ? dayTest() : "") + shown.map((g) => {
       let gain = 0, owned = 0;
-      const line = (symbol, qty, bought, state, q) => {
+      const mine = g.name === "your account";
+      const line = (symbol, qty, bought, state, q, sell = false) => {
         const made = bought && q ? (q.price - bought) * qty : null;
         if (made != null) { gain += made; owned++; }
         const weak = data.weak?.includes(symbol) ? ` <span class="pill r" title="On this morning's list of shares the model expects to fall today">expected to fall</span>` : "";
@@ -39,9 +72,9 @@
           : data.crash?.third.includes(symbol) ? ` <span class="pill a" title="The crash model puts it in the riskiest third for a 15% fall within five days">crash risk</span>` : "";
         const soon = data.crash?.next.includes(symbol) ? ` <span class="pill r" title="Among the 20 shares rated likeliest to fall 8% or more on the next trading day">may fall hard</span>` : "";
         const avoid = data.crash?.avoid?.includes(symbol) ? ` <span class="pill a" title="In the tenth the model expects to trail the typical share most over five days. In past testing that tenth did 0.7% to 1% worse than the average share. Not a sell order">avoid for now</span>` : "";
-        return `<tr><td class="sym">${esc(symbol)}${weak}${soon}${crash}${avoid}</td><td>${qty}</td><td>${bought ? num(bought) : ""}${state ? ` <span class="mute">${state}</span>` : ""}</td><td>${q ? num(q.price) : "from 9:15"}</td><td class="${cls(q?.change)}">${q ? pct(q.change) : ""}</td><td class="${cls(made)}">${made == null ? "" : inr(made)}</td></tr>`;
+        return `<tr><td class="sym">${esc(symbol)}${weak}${soon}${crash}${avoid}</td><td>${qty}</td><td>${bought ? num(bought) : ""}${state ? ` <span class="mute">${state}</span>` : ""}</td><td>${q ? num(q.price) : "from 9:15"}</td><td class="${cls(q?.change)}">${q ? pct(q.change) : ""}</td><td class="${cls(made)}">${made == null ? "" : inr(made)}</td>${mine ? `<td>${q ? inr(q.price * qty) : ""}</td><td class="${cls(made)}">${made == null ? "" : pct((made / (bought * qty)) * 100)}</td>` : ""}${mine ? `<td>${sell ? sellable(symbol, qty) : ""}</td>` : ""}</tr>`;
       };
-      const rows = g.holdings.map((h) => line(h.symbol, h.qty, h.paid, "", price(h.symbol))).join("");
+      const rows = tab === "orders" ? "" : g.holdings.map((h) => line(h.symbol, h.qty, h.paid, "", price(h.symbol), true)).join("");
       // a test's order decided before today was filled by this morning's opening, though it is only booked at 7 pm
       const waiting = g.waiting.map((o) => {
         const q = price(o.symbol), filled = o.decidedOn && o.decidedOn < today && q?.open;
@@ -50,8 +83,8 @@
         if (filled) return line(o.symbol, o.qty, 0, `sold at the open, ${num(q.open)}`, q);
         return line(o.symbol, o.qty, 0, `waiting to ${esc(o.side)}`, q);
       }).join("");
-      return `<div class="card tscroll" style="margin-top:8px"><div class="row" style="justify-content:space-between"><b>Live: ${esc(g.name)}</b>${owned ? `<span class="${cls(gain)}">${inr(gain)} now</span>` : ""}</div>
-        <table><tr><th>Stock</th><th>Shares</th><th>Bought at</th><th>Now</th><th>Today</th><th>Gain</th></tr>${rows}${waiting}</table><p class="mute">${esc(g.note)}</p></div>`;
+      return `<div class="card tscroll" style="margin-top:8px"><div class="row" style="justify-content:space-between"><b>${tab === "orders" ? "Orders: " : "Live: "}${esc(g.name)}</b>${owned ? `<span class="${cls(gain)}">${inr(gain)} now</span>` : ""}</div>
+        <table><tr><th>Stock</th><th>Shares</th><th>Bought at</th><th>Now</th><th>Today</th><th>Gain</th>${mine ? "<th>Value</th><th>Gain %</th><th></th>" : ""}</tr>${rows}${waiting}</table>${mine && said ? `<p>${esc(said)}</p>` : ""}<p class="mute">${esc(g.note)}</p></div>`;
     }).join("");
     [...el.children].forEach((c, i) => (c.scrollTop = places[i] ?? 0));
   }
@@ -60,7 +93,7 @@
   function dayTest() {
     const d = data.daytrade;
     const head = `<div class="card tscroll" style="margin-top:8px"><div class="row" style="justify-content:space-between"><b>Automatic day-trading test</b>`;
-    const about = `<p class="mute">Pretend money; no order goes to a broker. At 8:15 the model writes up to 10 sell limit orders, 2% above the last close. A share that opens there is sold, then bought back ${d?.stopPct ?? 3}% higher as a stop, or else at the close. It assumes your broker allows the short sale.</p>`;
+    const about = `<p class="mute">Pretend money; no order goes to a broker. At 8:15 the model writes up to 10 sell limit orders at the last close (2% above it for the orders of 31 December). A share that opens there is sold, then bought back ${d?.stopPct ?? 3}% higher as a stop, or else at the close. It assumes your broker allows the short sale.</p>`;
     if (!d) return `${head}<span>Rs 10,000</span></div><p>First orders are written at 8:15 on the next trading morning.</p>${about}</div>`;
     const today = india().toISOString().slice(0, 10);
     let open = 0;
@@ -84,8 +117,8 @@
       <p>Finished trades: ${d.trades}, won ${d.won}${d.days ? `, worst day ${inr(d.worstDay)}` : ""}</p>${about}</div>`;
   }
 
-  async function load() {
-    if (document.hidden) return;
+  async function load(now) {
+    if (document.hidden && now !== true) return;
     try {
       const r = await (await fetch("/api/live")).json();
       if (r.error) throw new Error(r.error);
@@ -96,6 +129,7 @@
     held();
   }
   window.addEventListener("hashchange", held);
+  window.addEventListener("partchange", held);
   document.addEventListener("visibilitychange", load);
   setInterval(load, 10000);
   setInterval(strip, 1000);

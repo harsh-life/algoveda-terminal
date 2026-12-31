@@ -9,7 +9,7 @@ def bar(s, o, h, c, prev=100.0, day="2026-01-05"):
 
 def test_orders_fit_the_money_and_skip_small_shares():
     today = pd.DataFrame({"s": ["A", "B", "C"], "c": [100.0, 5000.0, 50.0], "turnover": [3e8, 3e8, 1e7], "pred": [-3.0, -2.0, -1.0]})
-    assert daytrade.plan(today, 10000) == [{"symbol": "A", "limit": 102.0, "qty": 9}]
+    assert daytrade.plan(today, 10000) == [{"symbol": "A", "limit": 100.0, "qty": 10}]
 
 
 def test_fill_stop_and_close():

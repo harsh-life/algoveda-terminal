@@ -322,7 +322,7 @@ Current lead: a GPU ensemble ranking stocks by their chance of beating the typic
 
 ### Morning record (intraday model, no money)
 
-Every weekday at 8:15 (`scripts/morning.cmd`, set up by `npm run schedule`) `quant.morning` brings NSE files and filings up to date and writes the shares `quant.intraday` expects to fall into `state/morning_record.csv`, before the open. No order is placed. The next morning's run adds what each did. Put `y` or `n` under `broker_allowed`, then `python -m quant.morning show` (with `PYTHONPATH=research_py`) gives the totals. Past tests flatter it: they assume every pick could be shorted at the official open.
+Every weekday at 8:15 (`scripts/morning.cmd`, set up by `npm run schedule`) `quant.morning` brings NSE files and filings up to date (the risk ratings follow afterwards) and writes the shares `quant.intraday` expects to fall into `state/morning_record.csv`, before the open. No order is placed. The next morning's run adds what each did. Put `y` or `n` under `broker_allowed`, then `python -m quant.morning show` (with `PYTHONPATH=research_py`) gives the totals. Past tests flatter it: they assume every pick could be shorted at the official open.
 
 ### Weekly forward test
 
