@@ -3,6 +3,10 @@
   "installCommand": "",
   "buildCommand": "",
   "outputDirectory": "site",
+  "redirects": [
+    { "source": "/algoveda.apk", "destination": "https://github.com/push04/algoveda-terminal/releases/latest/download/algoveda.apk", "permanent": false },
+    { "source": "/app", "destination": "/download.html", "permanent": false }
+  ],
   "headers": [
     {
       "source": "/(.*)",

@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/cache/restore@v4
-        with: { path: ~/.android/debug.keystore, key: apk-signing-1 }
+        with: { path: ~/.android/algoveda.jks, key: apk-release-key-1 }
   apk:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
@@ -28,15 +28,24 @@ jobs:
         with: { gradle-version: "8.9" }
       # the key is made once by the first build and kept here, never in the public files
       - uses: actions/cache@v4
-        with: { path: ~/.android/debug.keystore, key: apk-signing-1 }
+        with: { path: ~/.android/algoveda.jks, key: apk-release-key-1 }
+      - run: |
+          mkdir -p ~/.android
+          [ -f ~/.android/algoveda.jks ] || keytool -genkeypair -keystore ~/.android/algoveda.jks -storepass algoveda -keypass algoveda -alias algoveda -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Algoveda, O=Algoveda, C=IN"
       - run: cp site/config.js android/app/src/main/assets/config.js
-      - run: gradle -p android assembleDebug --no-daemon
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk algoveda.apk
+      - run: gradle -p android assembleRelease --no-daemon
+      - run: cp android/app/build/outputs/apk/release/app-release.apk algoveda.apk
+      # the signature is checked, and a build that could be debugged on someone's phone is never published
+      - run: |
+          tools=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
+          $tools/apksigner verify --print-certs algoveda.apk
+          ! $tools/aapt dump badging algoveda.apk | grep -q application-debuggable
+          echo "::notice::signed by $($tools/apksigner verify --print-certs algoveda.apk | grep -m1 'SHA-256' | awk '{print $NF}')"
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete app --yes --cleanup-tag || true
-          gh release create app algoveda.apk --title "Algoveda build ${GITHUB_RUN_NUMBER}" --notes "Download algoveda.apk on the phone and open it to install. Built from ${GITHUB_SHA::7}."
+          gh release create app algoveda.apk --title "Algoveda build ${GITHUB_RUN_NUMBER}" --notes "Download algoveda.apk on the phone and open it to install. Built from ${GITHUB_SHA::7}. SHA-256 $(sha256sum algoveda.apk | cut -d' ' -f1)"
   phone-test:
     needs: apk
     runs-on: ubuntu-latest
