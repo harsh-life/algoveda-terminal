@@ -700,7 +700,9 @@ document.addEventListener("submit", (e) => {
     const target = remove ? "" : exitForm.target, stop = remove ? "" : exitForm.stop;
     if (!remove && !target && !stop) { ptNote = "Enter a percentage to sell at, or press Remove."; return render(); }
     const what = [target ? `sell when ${target}% up` : "", stop ? `stop-loss ${stop}% down` : ""].filter(Boolean).join(", ");
-    if (!confirm(remove ? `Remove automatic selling for ${symbols.join(", ")}?` : `For ${symbols.join(", ")}: ${what}. Any already past the mark sells at once. Practice money.`)) return;
+    const now = m.holdings.filter((h) => symbols.includes(h.symbol) && h.qty).map((h) => ({ symbol: h.symbol, up: (h.price / h.paid - 1) * 100 })).filter((h) => (target && h.up >= Number(target)) || (stop && h.up <= -Number(stop)));
+    const atOnce = now.length ? `\n\nALREADY PAST THE MARK, so ${now.length === 1 ? "this sells" : `these ${now.length} sell`} at once (or when the market next opens):\n${now.map((h) => `${h.symbol} ${pct(h.up)}`).join(", ")}` : "";
+    if (!confirm(remove ? `Remove automatic selling for ${symbols.join(", ")}?` : `For ${symbols.length === 1 ? symbols[0] : `all ${symbols.length} shares`}: ${what}. Practice money.${atOnce}`)) return;
     document.activeElement?.blur();
     return void paperPost({ action: "exits", symbols, target, stop });
   }

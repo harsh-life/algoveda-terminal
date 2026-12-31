@@ -275,6 +275,12 @@ const exitsForm = () => `<form id="exits" class="card form">
   <button class="buy">Set</button><button name="remove">Remove</button>
   <p class="hint">Counted from your average buying price, charges included. Checked about once a minute in market hours, so a very short spike can be missed. A price already past the mark sells at once.</p></form>`;
 
+/** The holdings a new percentage would sell straight away, named before anything is set. */
+function atOnce(list, target, stop) {
+  const now = book().holdings.filter((h) => list.includes(h.symbol)).map((h) => ({ symbol: h.symbol, up: (h.price / h.paid - 1) * 100 })).filter((h) => (target && h.up >= target) || (stop && h.up <= -stop));
+  return now.length ? `\n\nALREADY PAST THE MARK, so ${now.length === 1 ? "this sells" : `these ${now.length} sell`} at once (or when the market next opens):\n${now.map((h) => `${tick(h.symbol)} ${pct(h.up)}`).join(", ")}` : "";
+}
+
 /** Profit taken and still open on each share, beside how far the share moved that day. */
 function profitByStock() {
   const seen = new Map();
@@ -991,7 +997,7 @@ document.addEventListener("submit", (e) => {
     const target = remove ? null : Number(exits.target) || null, stop = remove ? null : Number(exits.stop) || null;
     if (!list.length) toast = "Nothing is held or waiting.";
     else if (!remove && !target && !stop) toast = "Enter a percentage to sell at, or press Remove.";
-    else if (confirm(remove ? `Remove automatic selling for ${list.map(tick).join(", ")}?` : `For ${list.map(tick).join(", ")}: ${[target ? `sell when ${target}% up` : "", stop ? `stop-loss ${stop}% down` : ""].filter(Boolean).join(", ")}. Any already past the mark sells at once. Practice money.`)) {
+    else if (confirm(remove ? `Remove automatic selling for ${list.map(tick).join(", ")}?` : `For ${list.length === 1 ? tick(list[0]) : `all ${list.length} shares`}: ${[target ? `sell when ${target}% up` : "", stop ? `stop-loss ${stop}% down` : ""].filter(Boolean).join(", ")}. Practice money.${atOnce(list, target, stop)}`)) {
       document.activeElement?.blur();
       (async () => { for (const s of list) await rpc("paper_exits", { p_symbol: s, p_target: target, p_stop: stop }).catch((err) => { toast = `${tick(s)}: ${err.message}`; }); toast ||= "Done."; await loadAccount(false); render(true); })();
       return;
