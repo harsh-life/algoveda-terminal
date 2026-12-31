@@ -3,7 +3,7 @@
    computer off. The research lists are whatever the computer last sent. Practice money only. */
 const $ = (s) => document.querySelector(s);
 const phone = window.Phone; // the installed app; absent in a browser
-const DEFAULTS = { lang: "en", theme: "auto", hide: false, lock: false, on: true, fills: true, moves: true, movePct: 3, news: true, daily: true, lists: true, instant: false, alerts: [] };
+const DEFAULTS = { lang: "en", theme: "auto", hide: false, lock: false, on: true, fills: true, moves: true, movePct: 3, news: true, events: true, daily: true, lists: true, instant: false, alerts: [] };
 let prefs = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("prefs") || "{}") };
 const keep = () => { localStorage.setItem("prefs", JSON.stringify(prefs)); phone?.setSettings(JSON.stringify(prefs)); };
 
@@ -37,7 +37,7 @@ const SHADES = ["var(--text)", "var(--accent)", "#7d8a99", "#a3785c", "#5f7f6d",
 
 let tab = "home", part = "holdings", newsPart = "mine", board = null, data = null, stocks = null, facts = new Map();
 let token = "", loading = false, query = "", sort = "up", news = [], seenTab = "";
-let holdSort = "value", side = "", feed = null, indices = [], day1 = [], liveAt = 0;
+let events = [], holidays = [], mood = null, moodAt = 0, month = "", picked = "", shareNse = null, holdSort = "value", side = "", feed = null, indices = [], day1 = [], liveAt = 0;
 let acct = { account: null, orders: [], quotes: {}, history: [], watch: [] };
 
 /* ---------- kept on the phone ---------- */
@@ -116,6 +116,9 @@ async function loadLive() {
   const [fresh, map] = await Promise.all([rpc("live_fresh").catch(() => rpc("live_feed").catch(() => feed)), rpc("live_map", { shares: [] }).catch(() => null)]);
   feed = fresh ?? feed;
   indices = map?.indices ?? indices;
+  const from = day(Date.now());
+  [events, holidays] = await Promise.all([api(`stock_events?select=*&day=gte.${from}&order=day&limit=1000`).catch(() => events), api("market_holidays?select=*&order=day").catch(() => holidays)]);
+  if (phone && Date.now() - moodAt > 600000) { moodAt = Date.now(); nse("eod", "get_market_mood", { date: "" }).then((m) => { mood = m; if (tab === "home" && !document.activeElement?.matches("input")) render(); }, () => {}); }
   const mine = [...new Set([...book().holdings.map((h) => h.symbol), ...acct.watch])];
   news = mine.length ? await api(`stock_news?symbol=in.(${mine.map((s) => encodeURIComponent(`"${s}"`)).join(",")})&select=symbol,at,kind,title,url&order=at.desc&limit=60`).catch(() => news) : [];
 }
@@ -127,6 +130,25 @@ async function loadResearch() {
   }
   if (rows[0] && base) data = { ...(await unlock(rows[0], base).catch(() => ({}))), sentAt: rows[0].updated_at };
 }
+
+/* NSE's official MCP server does not answer web pages, so the installed app asks it from the phone itself. */
+const asked = new Map();
+let asks = 0;
+function nse(server, tool, args) {
+  if (!phone) return Promise.reject(new Error("no phone"));
+  return new Promise((done, fail) => {
+    const id = ++asks;
+    asked.set(id, { done, fail });
+    setTimeout(() => window.nseReply(id, ""), 25000);
+    phone.nse(id, server, tool, JSON.stringify(args));
+  });
+}
+window.nseReply = (id, text) => {
+  const wait = asked.get(id);
+  if (!wait) return;
+  asked.delete(id);
+  try { wait.done(JSON.parse(text)); } catch (e) { wait.fail(e); }
+};
 
 /* ---------- the figures ---------- */
 const priceOf = (s) => Number(acct.quotes[s]?.price ?? facts.get(s)?.close);
@@ -141,7 +163,16 @@ const clock = (at) => new Date(at * 1000).toLocaleTimeString("en-IN", { hour: "2
 function trading() {
   const [wd, h, m] = new Intl.DateTimeFormat("en-US", { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Kolkata" }).format(new Date()).split(/[ :]/);
   const at = Number(h) * 60 + Number(m);
-  return !/Sat|Sun/.test(wd) && at >= 540 && at <= 945;
+  return !/Sat|Sun/.test(wd) && !holidays.some((x) => x.day === day(Date.now())) && at >= 540 && at <= 945;
+}
+/** What a holding made today: from yesterday's close, or from the price paid for any bought today. */
+function dayGain(symbol, held, price) {
+  const q = acct.quotes[symbol], now = day(Date.now());
+  if (!(q?.prev > 0) || !q.market_at || day(q.market_at) !== now) return 0;
+  let fresh = 0, paid = 0;
+  for (const o of acct.orders) if (o.symbol === symbol && o.side === "buy" && o.status === "filled" && day(o.filled_at) === now) { fresh += o.qty; paid += o.qty * o.price; }
+  const counted = Math.min(fresh, held);
+  return held * price - (held - counted) * q.prev - (fresh ? (paid / fresh) * counted : 0);
 }
 function book() {
   const seen = new Map();
@@ -154,12 +185,13 @@ function book() {
   }
   const all = [...seen.values()].map((x) => {
     const price = priceOf(x.symbol) || (x.held ? x.cost / x.held : 0), value = x.held * price, open = x.held ? value - x.cost : 0;
-    const move = moveOf(x.symbol), today = x.held && isFinite(move) ? value - value / (1 + move / 100) : 0;
-    return { ...x, price, value, open, total: x.booked + open, today };
+    return { ...x, price, value, open, total: x.booked + open, today: x.held ? dayGain(x.symbol, x.held, price) : 0 };
   });
   const holdings = all.filter((x) => x.held > 0).sort((a, b) => b.value - a.value);
   const cash = Number(acct.account?.cash ?? 0), start = Number(acct.account?.start ?? 0), invested = holdings.reduce((s, x) => s + x.value, 0);
-  return { all: all.sort((a, b) => b.total - a.total), holdings, cash, start, invested, worth: cash + invested, today: holdings.reduce((s, x) => s + x.today, 0) };
+  // the whole account since the last close: this counts what was sold and the charges, which the shares alone miss
+  const before = acct.history.filter((h) => h.day < day(Date.now())).at(-1);
+  return { all: all.sort((a, b) => b.total - a.total), holdings, cash, start, invested, worth: cash + invested, today: cash + invested - Number(before?.equity ?? start) };
 }
 const waiting = () => acct.orders.filter((o) => o.status === "open");
 /** Prices a share has turned back from twice or more in a year, from closing prices; the same rule as the dashboard. */
@@ -197,6 +229,37 @@ function exportHistory() {
   const rows = acct.orders.filter((o) => o.status === "filled").map((o) => [day(o.filled_at), o.symbol, o.side, o.qty, o.price, o.charges].join(","));
   const text = ["date,symbol,side,qty,price,charges", ...rows].join("\n");
   if (phone) phone.share(text); else navigator.share?.({ text });
+}
+
+/* ---------- what is coming, and the calendar ---------- */
+const KIND = { results: "Results", dividend: "Dividend", split: "Share split", bonus: "Bonus issue", rights: "Rights issue", meeting: "Board meeting", other: "Corporate action" };
+const eventRow = (e, held) => `<button class="row" data-stock="${esc(e.symbol)}"><span><b>${esc(e.symbol)} · ${t(KIND[e.kind] ?? "Corporate action")}</b><small>${esc(e.detail)}</small>
+  ${held && (e.kind === "split" || e.kind === "bonus") ? `<small class="neg">${t("The practice account does not adjust for this: the price will drop and a stop-loss may sell.")}</small>` : ""}</span><span class="r"><b>${shortDay(e.day)}</b></span></button>`;
+/** Profit or loss of each day the market was open, from the account's value at the end of each. */
+function daily() {
+  let before = Number(acct.account?.start ?? 0);
+  const out = new Map();
+  for (const h of acct.history) { out.set(h.day, Number(h.equity) - before); before = Number(h.equity); }
+  return out;
+}
+const small = (v) => (prefs.hide ? "••" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v) >= 1000 ? `${(Math.abs(v) / 1000).toFixed(1)}k` : Math.abs(v).toFixed(0)}`);
+function calendar() {
+  const days = daily(), first = acct.history[0]?.day.slice(0, 7), now = day(Date.now()).slice(0, 7);
+  if (!first) return "";
+  month = month || now;
+  const [y, m] = month.split("-").map(Number), count = new Date(Date.UTC(y, m, 0)).getUTCDate(), lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  const shift = (by) => new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7);
+  const name = new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString(prefs.lang === "hi" ? "hi-IN" : "en-IN", { month: "long", year: "numeric" });
+  const total = [...days].filter(([d]) => d.startsWith(month)).reduce((a, [, v]) => a + v, 0), peak = Math.max(1, ...[...days.values()].map(Math.abs));
+  const cells = Array.from({ length: count }, (_, i) => {
+    const d = `${month}-${String(i + 1).padStart(2, "0")}`, v = days.get(d), off = [0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay()), holiday = holidays.find((x) => x.day === d);
+    const shade = v && !off && !holiday ? `background:color-mix(in srgb, var(--${v > 0 ? "up" : "down"}) ${Math.round(12 + (Math.abs(v) / peak) * 38)}%, transparent)` : "";
+    return `<button class="cell ${off || holiday ? "off" : ""} ${picked === d ? "on" : ""}" style="${shade}" data-day="${d}"><span>${i + 1}</span><b>${v != null && !off && !holiday ? small(v) : holiday ? "•" : ""}</b></button>`;
+  });
+  const chosen = picked.startsWith(month) ? picked : "", holiday = holidays.find((x) => x.day === chosen);
+  return `<h2>${t("Profit by day")}</h2><div class="calhead"><button class="link" data-month="${shift(-1)}" ${month <= first ? "disabled" : ""}>‹</button><span><b>${name}</b> <span class="${cls(total)}">${gain(total)}</span></span><button class="link" data-month="${shift(1)}" ${month >= now ? "disabled" : ""}>›</button></div>
+    <div class="cal">${["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => `<i>${t(d)}</i>`).join("")}${"<span></span>".repeat(lead)}${cells.join("")}</div>
+    ${chosen ? `<p class="gap">${shortDay(chosen)}: ${holiday ? `${t("Market holiday")}, ${esc(holiday.name)}` : days.has(chosen) ? `<span class="${cls(days.get(chosen))}">${gain(days.get(chosen), 2)}</span>` : t("No record for this day.")}</p>` : ""}`;
 }
 
 /* ---------- pieces ---------- */
@@ -239,6 +302,7 @@ const SCREENS = {
       ${chart("equity", acct.history.map((h) => Number(h.equity)), acct.history.map((h) => `${shortDay(h.day)} · ${money(h.equity)}`), 96, [], seenTab === "home")}
       <div class="stats"><div><span class="label">${t("Today")}</span><b class="${cls(b.today)}">${gain(b.today)}</b></div><div><span class="label">${t("Cash")}</span><b>${money(b.cash)}</b></div>${index("Nifty", "^NSEI", board?.nifty)}${index("Sensex", "^BSESN", board?.sensex)}</div>
       ${waiting().length ? `<button class="row" data-go="portfolio:orders"><span><b>${t("{0} orders waiting", waiting().length)}</b><small>${t("They fill by themselves in market hours")}</small></span><span class="mute">›</span></button>` : ""}
+      ${ahead(b)}
       <h2>${t("Biggest moves in your shares today")}</h2>${list([...b.holdings].sort((x, y) => Math.abs(y.today) - Math.abs(x.today)).slice(0, 5).map((h) => row(h.symbol, shares(h.held), `<span class="${cls(h.today)}">${gain(h.today)}</span>`, pct(moveOf(h.symbol)))), t("You hold nothing yet. Open Trade to buy."))}
       ${b.worth > 0 && b.holdings.length ? `<h2>${t("Where your money is")}</h2><div class="bar">${parts.map(([, v], i) => `<i style="width:${(v / b.worth) * 100}%;background:${SHADES[i]}"></i>`).join("")}</div>${parts.map(([k, v], i) => `<div class="key"><i style="background:${SHADES[i]}"></i><span>${esc(k)}</span>${((v / b.worth) * 100).toFixed(0)}%</div>`).join("")}` : ""}`;
   },
@@ -248,7 +312,7 @@ const SCREENS = {
     if (part === "profit") {
       const booked = b.all.reduce((s, x) => s + x.booked, 0), open = b.all.reduce((s, x) => s + x.open, 0);
       return `${head}<h2>${t("Profit on all shares")}</h2><div class="big ${cls(booked + open)}">${gain(booked + open)}</div><p class="mute">${t("Taken by selling {0} · still open {1}", gain(booked), gain(open))}</p>
-        ${record(b)}<h2>${t("By share")}</h2><div>${list(b.all.map((x) => { const q = acct.quotes[x.symbol], sameDay = q?.prev > 0 && q.market_at && (!x.sale || day(x.sale.filled_at) === day(q.market_at));
+        ${calendar()}${record(b)}<h2>${t("By share")}</h2><div>${list(b.all.map((x) => { const q = acct.quotes[x.symbol], sameDay = q?.prev > 0 && q.market_at && (!x.sale || day(x.sale.filled_at) === day(q.market_at));
           return row(x.symbol, `${t("bought {0}", x.bought)}${x.sold ? ` · ${t("sold {0}", x.sold)}` : ""}${sameDay ? `<br>${t("day high {0}, now {1}", pct((q.high / q.prev - 1) * 100), pct((q.price / q.prev - 1) * 100))}${x.sale ? `, ${t("you sold at {0}", pct((x.sale.price / q.prev - 1) * 100))}` : ""}` : ""}`, `<span class="${cls(x.total)}">${gain(x.total, 2)}</span>`, pct((x.total / x.paid) * 100)); }), t("Nothing bought yet."))}</div>${b.all.length ? `<button class="btn line gap" data-export>${t("Share my trade history")}</button>` : ""}`;
     }
     if (part === "orders") {
@@ -286,6 +350,16 @@ const SCREENS = {
       <h2>${t("Latest headlines")}</h2>${list((feed?.news ?? []).slice(0, 40).map((n) => link(n.url, `<small>${esc(n.source)} · ${ago(n.published_utc)}</small><b>${esc(n.title)}</b>`)), t("No stories yet."))}`;
   },
 };
+/** On Home: the next results, ex dates and holiday that matter, and how the whole exchange did. */
+function ahead(b) {
+  const held = new Set(b.holdings.map((h) => h.symbol)), mine = new Set([...held, ...acct.watch]), until = day(Date.now() + 30 * 86400000);
+  const coming = events.filter((e) => mine.has(e.symbol) && e.day <= until && e.kind !== "other").slice(0, 6);
+  const shut = holidays.find((x) => x.day >= day(Date.now()) && x.day <= day(Date.now() + 10 * 86400000));
+  const breadth = mood?.stock_breadth ? `<h2>${t("The whole exchange")} · NSE</h2><div class="stats" style="margin-top:4px"><div><span class="label">${t("Rose / fell")}</span><b><span class="pos">${num(mood.stock_breadth.up, 0)}</span> / <span class="neg">${num(mood.stock_breadth.down, 0)}</span></b></div>${mood.india_vix ? `<div><span class="label">${t("Fear index (VIX)")}</span><b>${num(mood.india_vix.level)} <small class="${cls(-mood.india_vix.change_1d_pct)}">${pct(mood.india_vix.change_1d_pct)}</small></b></div>` : ""}</div>` : "";
+  return `${shut ? `<div class="row"><span><b>${t("Market holiday")}</b><small>${esc(shut.name)}</small></span><span class="r"><b>${shortDay(shut.day)}</b></span></div>` : ""}
+    <h2>${t("Coming up on your shares")}</h2>${list(coming.map((e) => eventRow(e, held.has(e.symbol))), t("Nothing announced in the next 30 days."))}${breadth}`;
+}
+
 /** What Trade shows under the search box. */
 function found() {
   const q = query.trim().toUpperCase();
@@ -335,6 +409,8 @@ async function reload(research = false, animate = false) {
     // redrawing under someone's fingers would lose what they are typing
     const draw = (move) => document.activeElement?.matches("input") || render(move);
     draw(animate);
+    const now = book(), priced = Object.values(acct.quotes).some((q) => q.market_at && day(q.market_at) === day(Date.now()));
+    phone?.widget(now.worth, priced ? String(now.today) : "");
     // headlines and index charts are large: once a minute is enough
     if (research || Date.now() - liveAt > 60000) { await loadLive(); liveAt = Date.now(); draw(false); }
   } catch (e) {
@@ -383,9 +459,12 @@ function drawStock(animate = false) {
     ${lv.support || lv.resistance ? `<p class="mute gap" style="font-size:12.5px">${[lv.support && t("Support {0}", rs(lv.support, 1)), lv.resistance && t("Resistance {0}", rs(lv.resistance, 1))].filter(Boolean).join(" · ")}. ${t("Lines show prices it turned back from before. Not a forecast.")}</p>` : ""}
     ${h ? `<h2>${t("You hold {0}", h.held)}</h2><div class="row"><span>${t("Bought at {0}", rs(h.cost / h.held, 2))}</span><span class="${cls(h.open)}">${gain(h.open, 2)}</span></div>` : ""}
     ${h ? exitsForm(s) : ""}
+    ${events.filter((e) => e.symbol === s).map((e, i) => `${i ? "" : `<h2>${t("Coming up")}</h2>`}${eventRow(e, !!h)}`).join("")}
+    ${shareNse?.quote ? `<h2>${t("NSE official")}</h2><div class="row"><span>${rs(shareNse.quote.lastTradedPrice, 2)} <span class="${cls(shareNse.quote.perChange)}">${pct(shareNse.quote.perChange)}</span><small>${t("Day {0} to {1}", rs(shareNse.quote.lowPrice, 2), rs(shareNse.quote.highPrice, 2))} · ${t("delayed 1 to 3 minutes")}</small></span></div>` : ""}
+    ${shareNse?.actions?.length ? `<h2>${t("Past dividends and splits")} · NSE</h2>${shareNse.actions.map((a) => `<div class="row"><span><small>${esc(a.purpose)}</small></span><span class="r"><small>${isNaN(Date.parse(a.exDate)) ? esc(a.exDate) : shortDay(a.exDate)}</small></span></div>`).join("")}` : ""}
     <h2>${t("Price alert")}</h2>${alerts.map((a) => `<div class="row"><span>${t(a.above ? "rises to {0}" : "falls to {0}", rs(a.above ?? a.below, 2))}</span><button class="link" data-drop="${a.id}">${t("Remove")}</button></div>`).join("")}
     <label for="a-price">${t("Tell me when it reaches")}</label><div class="two"><input id="a-price" type="number" inputmode="decimal" placeholder="${t("Price")}"><button class="btn line" data-alert>${t("Add alert")}</button></div>
-    ${f ? `<h2>${t("Key figures")}</h2><div class="facts">${[["1 month", pct(f.m1), cls(f.m1)], ["6 months", pct(f.m6), cls(f.m6)], ["1 year", pct(f.y1), cls(f.y1)], ["Year high", rs(f.high, 2)], ["Company size", f.mcap ? t("{0} Cr", num(f.mcap, 0)) : "–"], ["P/E", f.pe ? num(f.pe, 1) : "–"], ["Delivery", f.deliv ? `${num(f.deliv, 0)}%` : "–"], ["Sector", esc(f.sector || "–")]].map(([k, v, c]) => `<div><span>${t(k)}</span><b class="${c ?? ""}">${v}</b></div>`).join("")}</div>` : ""}
+    ${f ? `<h2>${t("Key figures")}</h2><div class="facts">${[["1 month", pct(f.m1), cls(f.m1)], ["6 months", pct(f.m6), cls(f.m6)], ["1 year", pct(f.y1), cls(f.y1)], ["From year high", pct(f.high), cls(f.high)], ["Company size", f.mcap ? t("{0} Cr", num(f.mcap, 0)) : "–"], ["P/E", f.pe ? num(f.pe, 1) : "–"], ["Delivery", f.deliv ? `${num(f.deliv, 0)}%` : "–"], ["Sector", esc(f.sector || "–")]].map(([k, v, c]) => `<div><span>${t(k)}</span><b class="${c ?? ""}">${v}</b></div>`).join("")}</div>` : ""}
     ${shareNews.length ? `<h2>${t("News on this share")}</h2>${shareNews.map((n) => newsRow({ symbol: s, ...n })).join("")}` : ""}
     <button class="btn line gap" data-share="${esc(s)}">${t("Share")}</button>
     <div class="dock"><button class="btn buy" data-side="buy">${t("Buy")}</button>${h ? `<button class="btn sell" data-side="sell">${t("Sell")}</button>` : ""}</div>`, animate);
@@ -400,9 +479,12 @@ function cost() {
   $("#risk").textContent = side === "buy" && q >= 1 && worth > 0 ? [t("{0}% of your account in one share.", ((value / worth) * 100).toFixed(value / worth < 0.01 ? 2 : 0)), stop > 0 ? t("The stop-loss would lose about {0}.", rs(value * (stop / 100 + 2 * FEE), value < 1000 ? 2 : 0)) : t("No stop-loss set.")].join(" ") : "";
 }
 async function openStock(symbol) {
-  open = symbol; side = ""; bars = []; day1 = null; shareNews = []; range = 1;
+  open = symbol; side = ""; shareNse = null; bars = []; day1 = null; shareNews = []; range = 1;
   drawStock(true);
   rpc("paper_intraday", { s: symbol }).then((d) => { if (open === symbol) { day1 = d ?? []; drawStock.fresh = true; drawStock(); drawStock.fresh = false; } }, () => {});
+  const redrawNse = (part) => { if (open !== symbol) return; shareNse = { ...shareNse, ...part }; drawStock(); };
+  nse("live", "cm_get_stock_quote", { symbol }).then((q) => redrawNse({ quote: q.stock }), () => {});
+  nse("eod", "get_corporate_actions", { symbol, fromDate: day(Date.now() - 1095 * 86400000), toDate: day(Date.now()) }).then((r) => redrawNse({ actions: [...(r.actions ?? [])].reverse().slice(0, 6) }), () => {});
   const [quote, b, n] = await Promise.all([rpc("paper_quote", { s: symbol }).catch(() => null), rpc("paper_bars", { s: symbol }).catch(() => []), api(`stock_news?symbol=eq.${encodeURIComponent(symbol)}&select=at,kind,title,url&order=at.desc&limit=6`).catch(() => [])]);
   if (quote?.symbol) acct.quotes[quote.symbol] = quote;
   if (open !== symbol) return;
@@ -435,7 +517,7 @@ function drawSettings(animate = false) {
       ${toggle("on", "Phone notifications", "They work with your computer off")}
       ${prefs.on ? `${toggle("fills", "Orders bought or sold")}${toggle("moves", "Big moves in your shares")}
         ${prefs.moves ? `<div class="set"><span>${t("When a share moves by")}</span>${choice("move", [[2, "2%"], [3, "3%"], [5, "5%"], [10, "10%"]], prefs.movePct)}</div>` : ""}
-        ${toggle("news", "News on your shares")}${toggle("daily", "Day's result after the close")}${toggle("lists", "New lists from your computer")}
+        ${toggle("news", "News on your shares")}${toggle("events", "Results, dividends and splits")}${toggle("daily", "Day's result after the close")}${toggle("lists", "New lists from your computer")}
         ${toggle("instant", "Instant alerts", "Checks every minute in market hours. Uses more battery and keeps a small notice on screen. Off: checks about every 15 minutes.")}
         <div class="two gap"><button class="btn line" data-test>${t("Send a test")}</button><button class="btn line" data-battery>${t("Let it run in the background")}</button></div>` : ""}`}
     <h2>${t("Price alerts")}</h2>${list(alerts, t("No price alert set. Open a share to add one."))}
@@ -519,6 +601,8 @@ document.addEventListener("click", async (e) => {
   else if (d.export !== undefined) exportHistory();
   else if (d.cancelAll !== undefined) { if (await confirmAsk(t("Cancel all {0} waiting orders?", waiting().length))) act(async () => { for (const o of waiting()) await rpc("paper_cancel", { p_id: o.id }).catch(() => {}); return t("Done."); }); }
   else if (d.fraction) { $("#qty").value = Math.max(1, Math.floor(book().holdings.find((x) => x.symbol === open).held * Number(d.fraction))); cost(); }
+  else if (d.month) { month = d.month; picked = ""; render(); }
+  else if (d.day) { picked = d.day; render(); }
   else if (d.range) { range = Number(d.range); drawStock.fresh = true; drawStock(); drawStock.fresh = false; }
   else if (d.amount) { $("#qty").value = Math.max(1, Math.floor(Number(d.amount) / (priceOf(open) * (1 + FEE)))); cost(); }
   else if (d.alert !== undefined) {

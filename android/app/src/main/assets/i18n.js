@@ -39,7 +39,7 @@ const HI = {
   "Cancel this order?": "यह ऑर्डर रद्द करें?", "Order cancelled.": "ऑर्डर रद्द हुआ।",
   "1M": "1 महीना", "3M": "3 महीने", "6M": "6 महीने", "1Y": "1 साल", "All": "सब",
   "Support {0}": "सहारा {0}", "Resistance {0}": "रुकावट {0}", "Lines show prices it turned back from before. Not a forecast.": "रेखाएँ वे भाव दिखाती हैं जहाँ से यह पहले पलटा था। यह अनुमान नहीं है।",
-  "Key figures": "मुख्य आँकड़े", "1 month": "1 महीना", "6 months": "6 महीने", "1 year": "1 साल", "Year high": "साल का ऊँचा", "Company size": "कंपनी का आकार", "P/E": "पी/ई", "Delivery": "डिलीवरी", "Sector": "क्षेत्र",
+  "Key figures": "मुख्य आँकड़े", "1 month": "1 महीना", "6 months": "6 महीने", "1 year": "1 साल", "From year high": "साल के ऊँचे से", "Company size": "कंपनी का आकार", "P/E": "पी/ई", "Delivery": "डिलीवरी", "Sector": "क्षेत्र",
   "{0} Cr": "{0} करोड़", "News on this share": "इस शेयर की ख़बरें", "Price alert": "भाव की सूचना", "Tell me when it reaches": "जब भाव यहाँ पहुँचे तो बताएँ", "Price": "भाव",
   "Add alert": "सूचना जोड़ें", "Alert added.": "सूचना जुड़ गई।", "Enter a price first.": "पहले भाव लिखें।", "rises to {0}": "{0} तक बढ़े", "falls to {0}": "{0} तक गिरे", "Price alerts": "भाव की सूचनाएँ", "No price alert set. Open a share to add one.": "कोई सूचना नहीं लगी। जोड़ने के लिए कोई शेयर खोलें।",
   "Share": "भेजें", "Language": "भाषा", "Appearance": "रूप", "Auto": "अपने आप", "Light": "हल्का", "Dark": "गहरा",
@@ -57,6 +57,11 @@ const HI = {
   "Value": "कीमत", "Profit %": "मुनाफ़ा %", "By share": "शेयर के हिसाब से", "Share my trade history": "मेरा ट्रेड इतिहास भेजें", "Cancel all waiting orders": "सभी इंतज़ार वाले ऑर्डर रद्द करें", "Cancel all {0} waiting orders?": "सभी {0} इंतज़ार वाले ऑर्डर रद्द करें?",
   "Your selling record": "आपकी बिक्री का हिसाब", "Sales in profit": "मुनाफ़े वाली बिक्री", "Charges paid": "कुल शुल्क", "Average gain": "औसत फ़ायदा", "Average loss": "औसत नुक़सान",
   "{0}% of your account in one share.": "आपके खाते का {0}% एक ही शेयर में।", "The stop-loss would lose about {0}.": "स्टॉप-लॉस लगा तो लगभग {0} जाएगा।", "No stop-loss set.": "कोई स्टॉप-लॉस नहीं लगा।", "25%": "25%", "50%": "50%",
+  "Results": "नतीजे", "Dividend": "डिविडेंड", "Share split": "शेयर स्प्लिट", "Bonus issue": "बोनस शेयर", "Rights issue": "राइट्स इश्यू", "Board meeting": "बोर्ड बैठक", "Corporate action": "कंपनी की घोषणा",
+  "The practice account does not adjust for this: the price will drop and a stop-loss may sell.": "अभ्यास खाता इसे नहीं सुधारता: भाव गिरेगा और स्टॉप-लॉस बेच सकता है।",
+  "Coming up on your shares": "आपके शेयरों में आगे क्या", "Coming up": "आगे क्या", "Nothing announced in the next 30 days.": "अगले 30 दिन में कोई घोषणा नहीं।", "Market holiday": "बाज़ार की छुट्टी",
+  "The whole exchange": "पूरा बाज़ार", "Rose / fell": "चढ़े / गिरे", "Fear index (VIX)": "डर सूचकांक (VIX)", "NSE official": "NSE के आधिकारिक भाव", "Day {0} to {1}": "आज {0} से {1}", "delayed 1 to 3 minutes": "1 से 3 मिनट की देरी", "Past dividends and splits": "पिछले डिविडेंड और स्प्लिट",
+  "Results, dividends and splits": "नतीजे, डिविडेंड और स्प्लिट", "Profit by day": "हर दिन का मुनाफ़ा", "No record for this day.": "इस दिन का रिकॉर्ड नहीं।", "Mo": "सो", "Tu": "मं", "We": "बु", "Th": "गु", "Fr": "शु", "Sa": "श", "Su": "र",
   "Pull down to refresh": "ताज़ा करने के लिए नीचे खींचें", "Release to refresh": "छोड़ें और ताज़ा करें",
 };
 // what the database answers with

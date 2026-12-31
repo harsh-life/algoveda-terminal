@@ -21,6 +21,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import org.json.JSONObject;
+
 /**
  * Algoveda on the phone. The screens are inside the app (assets/) and are served to its web view under an address of
  * its own, so nothing is fetched from a website; only the account database is reached over the internet.
@@ -238,6 +240,27 @@ public class MainActivity extends Activity {
                 View top = w.getDecorView();
                 top.setSystemUiVisibility(dark ? top.getSystemUiVisibility() & ~light : top.getSystemUiVisibility() | light);
             });
+        }
+
+        /** NSE's MCP server does not answer a web page, so the phone asks and hands the answer back. */
+        @JavascriptInterface
+        public void nse(int id, String server, String tool, String args) {
+            new Thread(() -> {
+                String answer;
+                try {
+                    answer = Nse.call(server, tool, args);
+                } catch (Exception failed) {
+                    answer = "";
+                }
+                String reply = "window.nseReply && window.nseReply(" + id + "," + JSONObject.quote(answer) + ")";
+                runOnUiThread(() -> run(reply));
+            }).start();
+        }
+
+        /** The newest figures for the home screen card; today is empty while there is no price from today. */
+        @JavascriptInterface
+        public void widget(double value, String today) {
+            Widget.set(MainActivity.this, value, today.isEmpty() ? Double.NaN : Double.parseDouble(today));
         }
 
         @JavascriptInterface

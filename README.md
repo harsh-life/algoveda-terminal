@@ -371,7 +371,10 @@ orders, prices, charts, news, filings and notifications work with the computer o
 computer last sent. English and Hindi, light and dark.
 
 Notifications are the phone checking the database (about every 15 minutes, or every minute with *Instant alerts*); no
-Google push service is involved. `src/pulse/db/site_fresh.sql` holds the two functions the app adds to the database.
+Google push service is involved. `src/pulse/db/site_fresh.sql` and `site_events.sql`
+hold what the app adds to the database: results dates, dividends, splits and holidays are read from NSE twice a day.
+Official quotes, market breadth and past dividends come from NSE's MCP server, asked by the phone itself. A home screen
+widget shows the account.
 
 GitHub builds it on every change, publishes `algoveda.apk` under the release tagged `app`, and starts it on a virtual
 phone. The signing key is kept in the repository's Actions cache; if it is ever lost, uninstall before installing.

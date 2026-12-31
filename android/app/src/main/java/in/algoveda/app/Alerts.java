@@ -94,8 +94,10 @@ final class Alerts {
     static void apply(Context c) {
         JSONObject s = settings(c);
         boolean on = signedIn(c) && s.optBoolean("on", true);
+        Widget.draw(c);
         JobScheduler jobs = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-        if (on) {
+        // the home screen card needs the check too, even with notifications off
+        if (on || (signedIn(c) && Widget.placed(c))) {
             if (jobs.getPendingJob(1) == null) {
                 jobs.schedule(new JobInfo.Builder(1, new ComponentName(c, AlertJob.class))
                         .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(15 * 60 * 1000L).setPersisted(true).build());
@@ -116,10 +118,11 @@ final class Alerts {
         }
     }
 
-    static boolean marketHours() {
+    static boolean marketHours(Context c) {
         Calendar now = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"));
         int day = now.get(Calendar.DAY_OF_WEEK), minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
-        return day != Calendar.SATURDAY && day != Calendar.SUNDAY && minute >= 540 && minute <= 945;
+        boolean shut = store(c).getString("shut", "").contains(format("yyyy-MM-dd", now.getTimeZone()));
+        return !shut && day != Calendar.SATURDAY && day != Calendar.SUNDAY && minute >= 540 && minute <= 945;
     }
 
     private static String format(String pattern, TimeZone zone) {
@@ -128,7 +131,7 @@ final class Alerts {
         return f.format(new Date());
     }
 
-    private static String rupees(double v, int places) {
+    static String rupees(double v, int places) {
         DecimalFormat f = new DecimalFormat(places == 0 ? "#,##0" : "#,##0.00");
         return (v < 0 ? "−₹" : "₹") + f.format(Math.abs(v));
     }
@@ -200,8 +203,13 @@ final class Alerts {
 
     static synchronized void check(Context c) {
         JSONObject s = settings(c);
-        if (!signedIn(c) || !s.optBoolean("on", true)) return;
+        if (!signedIn(c) || (!s.optBoolean("on", true) && !Widget.placed(c))) return;
         try {
+            if (!s.optBoolean("on", true)) {
+                // only the home screen card wants figures: nothing is announced
+                String lang = s.optString("lang");
+                s = new JSONObject("{\"fills\":false,\"moves\":false,\"news\":false,\"daily\":false,\"lists\":false,\"events\":false}").put("lang", lang);
+            }
             look(c, s, new Db(c));
         } catch (Refused r) {
             if (r.status == 400 || r.status == 401) {
@@ -222,7 +230,15 @@ final class Alerts {
         TimeZone ist = TimeZone.getTimeZone("Asia/Kolkata");
         String today = format("yyyy-MM-dd", ist);
 
-        if (marketHours()) {
+        if (!today.equals(p.getString("holidaysRead", ""))) {
+            try {
+                JSONArray shut = db.rows("market_holidays?select=day&day=gte." + today);
+                save.putString("shut", shut.toString()).putString("holidaysRead", today);
+            } catch (Exception later) {
+                // tried again at the next check
+            }
+        }
+        if (marketHours(c)) {
             try {
                 db.call("paper_refresh", new JSONObject());
             } catch (Exception slow) {
@@ -298,7 +314,6 @@ final class Alerts {
             value += price * h.getValue();
             if (prev <= 0 || !quote.optString("market_at").startsWith(today)) continue;
             traded = true;
-            change += (price - prev) * h.getValue();
             double move = (price / prev - 1) * 100;
             String mark = today + (move > 0 ? "+" : "-");
             if (s.optBoolean("moves", true) && Math.abs(move) >= s.optDouble("movePct", 3) && !mark.equals(moved.optString(h.getKey()))) {
@@ -310,11 +325,59 @@ final class Alerts {
         }
         save.putString("moved", moved.toString());
 
+        // today is the whole account since the last close, so that sales and charges count
+        JSONArray account = db.rows("paper_account?select=cash,start&id=eq.1");
+        if (account.length() > 0) {
+            double worth = value + account.getJSONObject(0).optDouble("cash", 0);
+            JSONArray before = db.rows("paper_history?select=equity&market=eq.in&day=lt." + today + "&order=day.desc&limit=1");
+            change = worth - (before.length() > 0 ? before.getJSONObject(0).getDouble("equity") : account.getJSONObject(0).optDouble("start", worth));
+            Widget.set(c, worth, traded ? change : Double.NaN);
+            value = worth;
+        }
+
+        List<String> mine = new ArrayList<>(held.keySet());
+        JSONArray watch = db.rows("paper_watch?select=symbol");
+        for (int i = 0; i < watch.length(); i++) mine.add(watch.getJSONObject(i).getString("symbol"));
+        StringBuilder names = new StringBuilder();
+        for (String symbol : mine) {
+            if (symbol.startsWith("US:")) continue;
+            if (names.length() > 0) names.append(',');
+            names.append(URLEncoder.encode("\"" + symbol + "\"", "UTF-8"));
+        }
+
+        int hour = Calendar.getInstance(ist).get(Calendar.HOUR_OF_DAY);
+        if (s.optBoolean("events", true) && names.length() > 0 && hour >= 8 && hour < 21) {
+            SimpleDateFormat date = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+            date.setTimeZone(ist);
+            String tomorrow = date.format(new Date(System.currentTimeMillis() + 86400000L)), week = date.format(new Date(System.currentTimeMillis() + 7 * 86400000L));
+            JSONArray events = db.rows("stock_events?symbol=in.(" + names + ")&day=gte." + today + "&day=lte." + week + "&order=day");
+            JSONObject told = new JSONObject(p.getString("told", "{}"));
+            for (int i = 0; i < events.length(); i++) {
+                JSONObject e = events.getJSONObject(i);
+                String kind = e.getString("kind"), symbol = e.getString("symbol"), day = e.getString("day"), key = symbol + day + kind;
+                if (kind.equals("meeting") || kind.equals("other")) continue;
+                // once when it comes within the week, and again the day before
+                boolean soon = day.compareTo(tomorrow) <= 0;
+                String stage = soon ? "soon" : "ahead";
+                if (stage.equals(told.optString(key))) continue;
+                told.put(key, stage);
+                String when = day.equals(today) ? (hi ? "आज" : "today") : day.equals(tomorrow) ? (hi ? "कल" : "tomorrow") : new SimpleDateFormat("d MMM", Locale.US).format(date.parse(day));
+                String what = kind.equals("results") ? (hi ? "नतीजे" : "results") : kind.equals("dividend") ? (hi ? "डिविडेंड" : "dividend")
+                        : kind.equals("split") ? (hi ? "शेयर स्प्लिट" : "share split") : kind.equals("bonus") ? (hi ? "बोनस शेयर" : "bonus issue") : (hi ? "राइट्स" : "rights issue");
+                String text = e.getString("detail");
+                if (held.containsKey(symbol) && (kind.equals("split") || kind.equals("bonus"))) {
+                    text += hi ? "\nअभ्यास खाता इसे नहीं सुधारता: भाव गिरेगा और स्टॉप-लॉस बेच सकता है।" : "\nThe practice account does not adjust for this: the price will drop and a stop-loss may sell.";
+                }
+                tell(c, NEWS, "event" + key, symbol + ": " + what + " " + when, text, symbol);
+            }
+            save.putString("told", told.toString());
+        }
+
         Calendar now = Calendar.getInstance(ist);
         if (s.optBoolean("daily", true) && traded && now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE) >= 940 && !today.equals(p.getString("daily", ""))) {
             save.putString("daily", today);
             tell(c, NEWS, "daily", (hi ? "आज: " : "Today: ") + (change >= 0 ? "+" : "") + rupees(change, 0),
-                    (hi ? "आपके शेयरों की कीमत " : "Your shares are worth ") + rupees(value, 0), null);
+                    (hi ? "खाते की कीमत " : "Your account is worth ") + rupees(value, 0), null);
         }
 
         if (s.optBoolean("news", true)) {
@@ -322,15 +385,6 @@ final class Alerts {
                 db.call("live_fresh", new JSONObject());
             } catch (Exception slow) {
                 // read every quarter hour by the database anyway
-            }
-            StringBuilder names = new StringBuilder();
-            List<String> mine = new ArrayList<>(held.keySet());
-            JSONArray watch = db.rows("paper_watch?select=symbol");
-            for (int i = 0; i < watch.length(); i++) mine.add(watch.getJSONObject(i).getString("symbol"));
-            for (String symbol : mine) {
-                if (symbol.startsWith("US:")) continue;
-                if (names.length() > 0) names.append(',');
-                names.append(URLEncoder.encode("\"" + symbol + "\"", "UTF-8"));
             }
             SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
             iso.setTimeZone(TimeZone.getTimeZone("UTC"));

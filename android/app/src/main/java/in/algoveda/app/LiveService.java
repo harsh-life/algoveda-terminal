@@ -19,7 +19,7 @@ public class LiveService extends Service {
     private final Runnable round = new Runnable() {
         @Override
         public void run() {
-            boolean open = Alerts.marketHours();
+            boolean open = Alerts.marketHours(getApplicationContext());
             // the phone may doze between checks; it is held awake only while the market is open
             if (open) awake.acquire(3 * 60 * 1000L);
             else if (awake.isHeld()) awake.release();

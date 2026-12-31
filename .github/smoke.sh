@@ -19,7 +19,12 @@ adb shell am start-foreground-service -n in.algoveda.app/.LiveService
 sleep 10
 adb shell am broadcast -a android.intent.action.MY_PACKAGE_REPLACED -n in.algoveda.app/.BootReceiver
 sleep 5
+adb shell am broadcast -a android.appwidget.action.APPWIDGET_UPDATE -n in.algoveda.app/.Widget
+adb shell am broadcast -a in.algoveda.app.SELFTEST -n in.algoveda.app/.BootReceiver
+sleep 25
 adb logcat -d > log.txt
+# NSE may refuse a build server's address, so this is reported and does not fail the build
+echo "::notice::$(grep -E 'Algoveda *: NSE' log.txt | tail -1 | cut -c1-220)"
 grep -E "chromium.*CONSOLE|AndroidRuntime" log.txt | head -40 || true
 if grep -E "FATAL EXCEPTION|CONSOLE.*Uncaught|ANR in in.algoveda" log.txt; then report $LINENO; exit 1; fi
 adb shell pidof in.algoveda.app
