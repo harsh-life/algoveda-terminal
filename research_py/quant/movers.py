@@ -2,9 +2,11 @@
 
 python -m quant.movers            walk-forward test by year, then today's list (signals/movers.json)
 python -m quant.movers --today    only refresh the list, keeping the stored test results
-The list is ranked by the chance of closing 4% or more up MINUS the chance of closing 4% or more down. Ranking by
-the chance of touching +5% picked the jumpiest shares, which fall as often as they rise (none of 20 closed 5% up on
-30 December 2026 and 16 fell).
+A share is listed only if BOTH rankings put it in their top 20 (about 8 a day): the chance of touching +5% above the
+open, and the chance of closing 4% or more up minus half the chance of closing 4% or more down. No share is left out
+for being risky. On 2022-26, next day from the last close and before costs: +0.44% in 2022-23 and +0.42% in 2024-26,
+against +0.34% and +0.26% for the second ranking alone. The list is made after that close, though, and buying at the
+next open and selling at its close still lost 0.03%. Big falls are commoner than on the second ranking alone.
 Needs ALGOVEDA_DATA pointing at daily prices. Entry is the next open. When one daily bar touches both the
 target and the stop, the STOP is assumed to have come first, because daily data cannot say which did.
 """
@@ -27,6 +29,8 @@ COST = 0.30  # same day round trip, per cent: charges about 0.1 plus slippage bo
 JUMP = 5.0
 MOVE = 4.0  # a close this far up or down counts as a big move
 PICKS = 5
+FALL = 0.5  # how much a likely big fall counts against a likely big rise
+TOP = 20    # a share must be in this many of each ranking to be listed
 SPLIT = pd.Timestamp("2024-01-01")
 
 
@@ -53,10 +57,12 @@ def rank(panel, cols, y, train, test) -> pd.DataFrame:
     """Chance of a big rise and of a big fall for the rows in `test`, from the rows in `train`."""
     usable = train & (y["cc"].abs() < 25).values  # bigger moves are splits and bonus issues, not price moves
     out = {}
-    for name, hit in (("rise", y["cc"] >= MOVE), ("fall", y["cc"] <= -MOVE)):
+    for name, hit in (("rise", y["cc"] >= MOVE), ("fall", y["cc"] <= -MOVE), ("touch", y["up"] >= JUMP)):
         out[name] = model().fit(panel.loc[usable, cols], hit.values[usable]).predict_proba(panel.loc[test, cols])[:, 1]
     p = pd.DataFrame(out, index=panel.index[test])
-    p["p"] = p["rise"] - p["fall"]
+    p["p"] = p["rise"] - FALL * p["fall"]
+    place = p.groupby(level="t")[["p", "touch"]].rank(ascending=False, method="first")
+    p["both"] = (place["p"] <= TOP) & (place["touch"] <= TOP)
     return p
 
 
@@ -67,14 +73,15 @@ def walk_forward(panel, cols, y, day, days, known, ok) -> dict:
         past = days[days < pd.Timestamp(year, 1, 1)][:-2]
         train = day.isin(past[::2]) & known
         test = (day.year == year) & ok & known
-        scored.append(y.loc[test].assign(p=rank(panel, cols, y, train, test)["p"].values))
+        r = rank(panel, cols, y, train, test)
+        scored.append(y.loc[test].assign(p=r["p"].values, both=r["both"].values))
         print(f"  {year} scored", flush=True)
     s = pd.concat(scored)
     s["random"] = np.random.default_rng(0).random(len(s))
 
     report = {"asOfCost": COST, "method": "rise-minus-fall", "periods": {}}
     for label, rows in (("2021-2023", s[s.index.get_level_values("t") < SPLIT]), ("2024 on", s[s.index.get_level_values("t") >= SPLIT])):
-        top = rows.sort_values("p", ascending=False).groupby(level="t").head(PICKS)
+        top = rows[rows["both"].astype(bool)].sort_values("p", ascending=False).groupby(level="t").head(PICKS)
         anyday = rows.sort_values("random").groupby(level="t").head(PICKS)
         print(f"\n=== {label}: share of picks reaching a level above the open the same day")
         for level in (1, 2, 3, 5):
@@ -116,8 +123,7 @@ def main():
 
     # today's list, from a model fitted on everything with a known result
     last = rank(panel, cols, y, day.isin(days[:-1:2]) & known, (day == days[-1]) & ok)
-    # 60, so that 20 are left after the page drops shares that are also on a falling or avoid list
-    best = last.droplevel("t").nlargest(60, "p")
+    best = last[last["both"]].droplevel("t").sort_values("p", ascending=False)
     report["asOf"] = str(days[-1].date())
     report["picks"] = [{"symbol": sym, "rise": round(float(100 * r.rise), 1), "fall": round(float(100 * r.fall), 1), "close": round(float(prices[sym]["c"].iloc[-1]), 2)} for sym, r in best.iterrows()]
     Path("signals").mkdir(exist_ok=True)

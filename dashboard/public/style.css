@@ -221,3 +221,7 @@ body:has(#library) #live{display:none}
 /* on a phone the Sell button stays at the right edge while the row scrolls under it */
 @media (max-width:820px){#live-held td:has([data-sell]){position:sticky;right:0;background:var(--panel);padding-left:6px}#live-held button.tsell{min-width:0}}
 @media (max-width:520px){#live-held .card:has([data-sell]) :is(th,td):nth-child(3){display:none}}
+/* light and dark switch, first in the row on a phone so it is not scrolled away */
+.rail .theme{margin:0 10px;justify-content:center;background:transparent;border-color:#3a4356;color:#c9d0db}
+.rail .theme:hover{background:#2c3547}
+@media (max-width:820px){.rail .theme{order:-1;flex:none;margin:0 6px 0 0;align-self:center}}

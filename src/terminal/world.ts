@@ -38,10 +38,10 @@ export const WORLD_FNS: Fn[] = [
       const m = readJson<Movers>("signals/movers.json");
       if (m?.method !== "rise-minus-fall") return { title: "Rise list", source: "model", blocks: [text("No list yet. Run: python -m quant.movers")] };
       const latest = Object.entries(m.periods).at(-1);
-      // a share this page calls a rise candidate must not be one another page warns against
-      const crash = readJson<{ third?: string[]; avoid?: string[]; next?: unknown[] }>("state/crash.json");
-      const warned = new Set([...(crash?.third ?? []), ...(crash?.avoid ?? [])]);
-      const list = m.picks.filter((p) => !warned.has(p.symbol)).slice(0, 20);
+      // risky shares are labelled, not left out: leaving them out made the list do worse on past years
+      const crash = readJson<{ third?: string[]; avoid?: string[] }>("state/crash.json");
+      const third = new Set(crash?.third ?? []), avoid = new Set(crash?.avoid ?? []);
+      const list = m.picks.slice(0, 20).map((p) => ({ ...p, warning: [third.has(p.symbol) ? "crash risk" : "", avoid.has(p.symbol) ? "avoid for now" : ""].filter(Boolean).join(", ") }));
       // the plain sell at a target with no stop can be measured exactly from daily prices
       const [label, past] = latest ?? ["", null];
       const rules = (past?.rules ?? []).filter((r) => r.stop === null).map((r) => ({ rule: `Buy at the open, sell at +${r.target}% or at the close`, win: r.win, net: r.net }));
@@ -50,8 +50,8 @@ export const WORLD_FNS: Fn[] = [
           { label: "Closed 4% or more up next day", value: `${f(past.moved.picks.up, 0)} in 100`, note: `random stocks: ${f(past.moved.random.up, 0)} in 100` },
           { label: "Closed 4% or more down", value: `${f(past.moved.picks.down, 0)} in 100`, note: `random stocks: ${f(past.moved.random.down, 0)} in 100`, tone: -1 },
         ] }] : []),
-        text(`Ranked by the chance of a big rise minus the chance of a big fall. Shares in the riskiest third or tagged avoid are left out (${m.picks.length - m.picks.filter((p) => !warned.has(p.symbol)).length} of the top ${m.picks.length}); the past odds above were measured without that step. Buying at the open and selling the same day has LOST money after costs: this is a watch list, not a buy list.`),
-        table([col("symbol", "Stock", "sym"), col("rise", "Chance of 4% up, %"), col("fall", "Chance of 4% down, %"), col("close", "Last close")], list),
+        text(`Shares that both rise rankings put in their top 20, so the list is short. ${list.filter((p) => p.warning).length} of these ${list.length} are also rated risky and can fall hard. Buying at the open and selling the same day has LOST money after costs: this is a watch list, not a buy list.`),
+        table([col("symbol", "Stock", "sym"), col("rise", "Chance of 4% up, %"), col("fall", "Chance of 4% down, %"), col("close", "Last close"), col("warning", "Warning")], list),
         ...(past ? [table([col("rule", "Rule", "text"), col("win", "Trades that won, %"), col("net", "Average per trade after 0.3% cost, %", "pct")], rules, `What these picks paid, ${label}`)] : []),
       ] };
     },

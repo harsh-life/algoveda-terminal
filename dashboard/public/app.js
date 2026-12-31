@@ -455,6 +455,7 @@ function viewNews() {
 /** Metals and oil that moved overnight, and the shares whose openings have followed them. */
 let METALS = null;
 function viewMetals() {
+  if (METALS?.old) return '<div class="card empty">The dashboard is still running its old version. Close its window and run Start_Algoveda.bat again.</div>';
   if (!METALS?.series) return '<div class="card empty">Not worked out yet. The 8:15 morning job does it.</div>';
   const names = (list, up) => list.filter((x) => x.expected > 0 === up).map((x) => `<span class="chip" title="Link ${x.link}">${company(x.symbol)} <span class="${cls(x.expected)}">${pct(x.expected, 1)}</span></span>`).join("") || '<span class="mute">none</span>';
   const both = (list) => `<p class="pos">May open higher</p><div class="chips">${names(list, true)}</div><p class="neg">May open lower</p><div class="chips">${names(list, false)}</div>`;
@@ -465,7 +466,11 @@ function viewMetals() {
   return `<p class="hint">Worked out ${esc(METALS.made)}. The percentage is how a share usually opens against the others after a move this size. A warning, not a buy or sell call: by the open the move is mostly in the price.</p>${METALS.series.map(one).join("")}`;
 }
 async function loadMetals() {
-  try { METALS = await (await fetch("/api/commodities")).json(); } catch { return; }
+  try {
+    const r = await fetch("/api/commodities");
+    // a server started before this page was added has no such route
+    METALS = r.status === 404 ? { made: "old server", old: true } : await r.json();
+  } catch { return; }
   if (location.hash === "#news" || isHome()) render();
 }
 setInterval(loadMetals, 300000);

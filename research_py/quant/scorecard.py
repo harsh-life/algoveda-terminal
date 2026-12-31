@@ -34,12 +34,11 @@ def read(path: str) -> dict | None:
 def todays_lists() -> list[dict]:
     out = []
     forecast, movers, crash = read("signals/forecast_today.json"), read("signals/movers.json"), read("state/crash.json")
-    warned = set((crash or {}).get("third", [])) | set((crash or {}).get("avoid", []))
     if forecast:
         out += [{"list": name, "asOf": forecast["asOf"], "symbols": [r["symbol"] for r in forecast.get(key, [])]}
                 for name, key in (("opening", "byGap"), ("day", "byDay"))]
     if movers and movers.get("method") == "rise-minus-fall":
-        out.append({"list": "rise", "asOf": movers["asOf"], "symbols": [p["symbol"] for p in movers["picks"] if p["symbol"] not in warned][:20]})
+        out.append({"list": "rise", "asOf": movers["asOf"], "symbols": [p["symbol"] for p in movers["picks"]][:20]})
     if crash:
         out += [{"list": name, "asOf": crash["asOf"], "symbols": crash.get(key, [])} for name, key in (("may fall fast", "next"), ("riskiest third", "third"))]
     return [x for x in out if x["symbols"]]
