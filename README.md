@@ -364,6 +364,13 @@ Set up: run `src/pulse/db/site_trading.sql` and `src/pulse/db/site_us.sql`, add 
 - **Risky shares** page: shares up 30% or more in 20 sessions, with what happened to past rises like them (`python -m quant.pumps now`).
 - **Terminal:** `TCS FA` (company accounts), `FUT`, `BOND`, `FXX`.
 
+## Splits and bonus issues
+
+The practice account adjusts itself on the ex date, as soon as a price from that day exists and before any stop-loss is
+judged: extra shares are entered at ₹0 (so what was paid is unchanged and the average falls), and stop-losses, targets and
+waiting orders move by the same ratio. Fractions are dropped. Reverse splits, rights issues and demergers are not adjusted,
+and nor are price alerts set on the phone.
+
 ## Android app
 
 `android/` is a self-contained app: its screens are inside the APK and it talks straight to the online database, so

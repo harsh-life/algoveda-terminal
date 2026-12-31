@@ -170,7 +170,7 @@ function dayGain(symbol, held, price) {
   const q = acct.quotes[symbol], now = day(Date.now());
   if (!(q?.prev > 0) || !q.market_at || day(q.market_at) !== now) return 0;
   let fresh = 0, paid = 0;
-  for (const o of acct.orders) if (o.symbol === symbol && o.side === "buy" && o.status === "filled" && day(o.filled_at) === now) { fresh += o.qty; paid += o.qty * o.price; }
+  for (const o of acct.orders) if (o.symbol === symbol && o.side === "buy" && o.status === "filled" && o.price > 0 && day(o.filled_at) === now) { fresh += o.qty; paid += o.qty * o.price; }
   const counted = Math.min(fresh, held);
   return held * price - (held - counted) * q.prev - (fresh ? (paid / fresh) * counted : 0);
 }
@@ -234,7 +234,7 @@ function exportHistory() {
 /* ---------- what is coming, and the calendar ---------- */
 const KIND = { results: "Results", dividend: "Dividend", split: "Share split", bonus: "Bonus issue", rights: "Rights issue", meeting: "Board meeting", other: "Corporate action" };
 const eventRow = (e, held) => `<button class="row" data-stock="${esc(e.symbol)}"><span><b>${esc(e.symbol)} · ${t(KIND[e.kind] ?? "Corporate action")}</b><small>${esc(e.detail)}</small>
-  ${held && (e.kind === "split" || e.kind === "bonus") ? `<small class="neg">${t("The practice account does not adjust for this: the price will drop and a stop-loss may sell.")}</small>` : ""}</span><span class="r"><b>${shortDay(e.day)}</b></span></button>`;
+  ${held && (e.kind === "split" || e.kind === "bonus") ? `<small class="neg">${t("The price will drop on that day. Your shares, average price, stop-loss and target are adjusted to match.")}</small>` : ""}</span><span class="r"><b>${shortDay(e.day)}</b></span></button>`;
 /** Profit or loss of each day the market was open, from the account's value at the end of each. */
 function daily() {
   let before = Number(acct.account?.start ?? 0);
@@ -317,7 +317,7 @@ const SCREENS = {
     }
     if (part === "orders") {
       const done = acct.orders.filter((o) => o.status !== "open").slice(0, 40);
-      const what = (o) => `${t(o.side === "buy" ? "Buy {0}" : "Sell {0}", o.qty)}${o.kind === "market" ? "" : ` · ${t("at {0}", num(o.trigger))}`}`;
+      const what = (o) => o.price != null && Number(o.price) === 0 ? `${t("{0} shares added", o.qty)} · ${t(o.note)}` : `${t(o.side === "buy" ? "Buy {0}" : "Sell {0}", o.qty)}${o.kind === "market" ? "" : ` · ${t("at {0}", num(o.trigger))}`}`;
       return `${head}<h2>${t("Waiting")}</h2>${waiting().length > 1 ? `<button class="link" data-cancel-all>${t("Cancel all waiting orders")}</button>` : ""}${list(waiting().map((o) => `<div class="row"><span><b>${esc(o.symbol)}</b><small>${what(o)}</small></span><button class="link" data-cancel="${o.id}">${t("Cancel")}</button></div>`), t("No order is waiting."))}
         <h2>${t("History")}</h2>${list(done.map((o) => row(o.symbol, `${what(o)} · ${ago(o.filled_at ?? o.created_at)}`, o.price ? num(o.price) : "–", `<span class="${o.status === "filled" ? "pos" : "mute"}">${esc(o.status === "rejected" ? said(o.note) : t(o.status))}</span>`)), t("Nothing yet."))}`;
     }

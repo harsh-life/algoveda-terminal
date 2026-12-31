@@ -93,11 +93,75 @@ create or replace function paper_held(s text, who text) returns bigint language 
   select coalesce(sum(case side when 'buy' then qty else -qty end), 0) from paper_orders where symbol = s and owner = who and status = 'filled'
 $$;
 
+-- Splits and bonus issues. site_events.sql fills stock_events from NSE.
+create table if not exists stock_events (symbol text not null, day date not null, kind text not null, detail text not null, primary key (symbol, day, kind, detail));
+create table if not exists paper_adjusted (owner text not null, symbol text not null, day date not null, ratio numeric not null, at timestamptz not null default now(), primary key (owner, symbol, day));
+alter table paper_adjusted enable row level security;
+revoke all on paper_adjusted from anon, authenticated;
+
+-- how many shares one share becomes, from NSE's wording; 1 when it is not of a kind that is understood
+create or replace function paper_ratio(detail text, what text) returns numeric language plpgsql immutable as $$
+declare a numeric; b numeric;
+begin
+  if what = 'split' and detail ~* '(split|sub-?division)' then
+    a := (regexp_match(detail, 'from\s+r[se]\.?\s*([0-9]+(?:\.[0-9]+)?)', 'i'))[1];
+    b := (regexp_match(detail, '\mto\s+r[se]\.?\s*([0-9]+(?:\.[0-9]+)?)', 'i'))[1];
+    if a > b and b > 0 then return a / b; end if;
+  elsif what = 'bonus' and detail ~* 'bonus' and detail !~* '(debenture|preference|ncrps|dvr)' then
+    a := (regexp_match(detail, 'bonus[^0-9]*([0-9]+)\s*:\s*[0-9]+', 'i'))[1];
+    b := (regexp_match(detail, 'bonus[^0-9]*[0-9]+\s*:\s*([0-9]+)', 'i'))[1];
+    if a > 0 and b > 0 then return 1 + a / b; end if;
+  end if;
+  return 1;
+end $$;
+
+-- Once per login, share and ex date, as soon as a price from that day exists and before any order is judged against it:
+-- the extra shares are entered as bought for nothing, so what was paid stays the same and the average falls, and the
+-- prices and numbers of waiting orders move by the same ratio. Fractions of a share are dropped.
+create or replace function paper_adjust(s text) returns void language plpgsql security definer set search_path = public as $$
+declare e record; h record; q paper_quotes; began timestamptz; have bigint; extra bigint; m numeric; today date := (now() at time zone 'Asia/Kolkata')::date;
+begin
+  for e in select day, max(paper_ratio(detail, 'split')) as split, max(paper_ratio(detail, 'bonus')) as bonus from stock_events
+    where symbol = s and kind in ('split', 'bonus') and day between today - 7 and today group by day order by day loop
+    m := e.split * e.bonus;
+    continue when m <= 1;
+    select * into q from paper_quotes where symbol = s;
+    continue when not found or coalesce((q.market_at at time zone 'Asia/Kolkata')::date < e.day, true);
+    began := e.day::timestamp at time zone 'Asia/Kolkata';
+    for h in select distinct owner from paper_orders where symbol = s order by owner loop
+      perform 1 from paper_account where owner = h.owner and id = 1 for update;
+      insert into paper_adjusted (owner, symbol, day, ratio) values (h.owner, s, e.day, m) on conflict do nothing;
+      continue when not found;
+      select least(paper_held(s, h.owner), coalesce(sum(case side when 'buy' then qty else -qty end), 0)) into have
+        from paper_orders where owner = h.owner and symbol = s and status = 'filled' and filled_at < began;
+      extra := floor(greatest(have, 0) * m) - greatest(have, 0);
+      if extra > 0 then
+        insert into paper_orders (owner, symbol, side, kind, qty, status, filled_at, price, charges, note)
+        values (h.owner, s, 'buy', 'market', least(extra, 1000000), 'filled', now(), 0, 0,
+          case when e.split > 1 and e.bonus > 1 then 'Split and bonus' when e.split > 1 then 'Split' else 'Bonus shares' end);
+      end if;
+      -- stop-losses and targets were worked out from the old price however lately; other orders only if placed before the day
+      update paper_orders set qty = least(1000000, greatest(1, floor(qty * m))), trigger = round(trigger / m, 2)
+        where owner = h.owner and symbol = s and status = 'open' and (created_at < began or (side = 'sell' and note in ('Stop-loss', 'Target')));
+    end loop;
+  end loop;
+end $$;
+
+-- a share with a split or bonus due has its price read first, then its holdings adjusted
+create or replace function paper_due(s text) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from stock_events where symbol = s and kind in ('split', 'bonus') and day between (now() at time zone 'Asia/Kolkata')::date - 7 and (now() at time zone 'Asia/Kolkata')::date) then
+    perform paper_fetch(s, '45 seconds');
+    perform paper_adjust(s);
+  end if;
+end $$;
+
 create or replace function paper_fill(oid bigint) returns void language plpgsql security definer set search_path = public as $$
 declare o paper_orders; q paper_quotes; a paper_account; px numeric; fee numeric;
 begin
   select * into o from paper_orders where id = oid and status = 'open';
   if not found then return; end if;
+  perform paper_due(o.symbol);
   select * into a from paper_account where owner = o.owner and id = case when paper_us(o.symbol) then 2 else 1 end for update; -- one fill at a time
   select * into o from paper_orders where id = oid and status = 'open';
   if not found then return; end if;
@@ -132,6 +196,9 @@ end $$;
 create or replace function paper_run(many int default 12) returns void language plpgsql security definer set search_path = public as $$
 declare r record; q paper_quotes; worth numeric; c paper_calls;
 begin
+  -- shares held through a split or bonus, whether or not an order is waiting on them
+  for r in select distinct e.symbol from stock_events e where e.kind in ('split', 'bonus') and e.day between (now() at time zone 'Asia/Kolkata')::date - 7 and (now() at time zone 'Asia/Kolkata')::date
+    and exists (select 1 from paper_orders o where o.symbol = e.symbol) loop perform paper_due(r.symbol); end loop;
   -- the longest unchecked price first, so with more open orders than `many` none is left waiting for ever
   for r in select o.id from paper_orders o left join paper_quotes p using (symbol) where o.status = 'open' order by p.fetched_at nulls first, o.id limit many loop perform paper_fill(r.id); end loop;
   for r in select w.symbol from (
@@ -234,6 +301,7 @@ begin
   who := paper_owner();
   p_symbol := upper(trim(p_symbol));
   if (p_stop is not null and not (p_stop > 0 and p_stop < 90)) or (p_target is not null and not (p_target > 0 and p_target < 500)) then raise exception 'Stop-loss is 0 to 90%%, target 0 to 500%%'; end if;
+  perform paper_due(p_symbol);
   -- not while a fill is changing what is held
   perform 1 from paper_account where owner = who and id = case when paper_us(p_symbol) then 2 else 1 end for update;
   for r in select side, qty, price, charges from paper_orders where owner = who and symbol = p_symbol and status = 'filled' order by filled_at, id loop

@@ -259,7 +259,11 @@ final class Alerts {
             if (filled) held.put(symbol, (held.containsKey(symbol) ? held.get(symbol) : 0) + (buy ? qty : -qty));
             if ((filled || status.equals("rejected")) && !seen.has(id)) {
                 seen.put(id, 1);
-                if (seenText != null && s.optBoolean("fills", true)) {
+                if (seenText != null && s.optBoolean("fills", true) && filled && o.optDouble("price", -1) == 0) {
+                    // shares added by a split or bonus, not a purchase
+                    tell(c, TRADES, "order" + id, symbol + (hi ? ": " + qty + " शेयर जुड़े" : ": " + qty + " shares added"),
+                            hi ? "स्प्लिट या बोनस के हिसाब से आपका खाता बदला गया। स्टॉप-लॉस और लक्ष्य भी।" : "Adjusted for a split or bonus issue, stop-loss and target included.", symbol);
+                } else if (seenText != null && s.optBoolean("fills", true)) {
                     String price = rupees(o.optDouble("price", 0), 2);
                     String title = filled ? (hi ? symbol + (buy ? " ख़रीदा गया" : " बेचा गया") : (buy ? "Bought " : "Sold ") + symbol)
                             : (hi ? symbol + " का ऑर्डर नहीं हुआ" : symbol + " order not filled");
@@ -366,7 +370,7 @@ final class Alerts {
                         : kind.equals("split") ? (hi ? "शेयर स्प्लिट" : "share split") : kind.equals("bonus") ? (hi ? "बोनस शेयर" : "bonus issue") : (hi ? "राइट्स" : "rights issue");
                 String text = e.getString("detail");
                 if (held.containsKey(symbol) && (kind.equals("split") || kind.equals("bonus"))) {
-                    text += hi ? "\nअभ्यास खाता इसे नहीं सुधारता: भाव गिरेगा और स्टॉप-लॉस बेच सकता है।" : "\nThe practice account does not adjust for this: the price will drop and a stop-loss may sell.";
+                    text += hi ? "\nउस दिन आपके शेयर, स्टॉप-लॉस और लक्ष्य अपने आप बदल दिए जाएँगे।" : "\nYour shares, stop-loss and target are adjusted by themselves on that day.";
                 }
                 tell(c, NEWS, "event" + key, symbol + ": " + what + " " + when, text, symbol);
             }
