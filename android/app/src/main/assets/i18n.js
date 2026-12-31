@@ -54,6 +54,9 @@ const HI = {
   "just now": "अभी", "{0} min ago": "{0} मिनट पहले", "{0} h ago": "{0} घंटे पहले", "{0} d ago": "{0} दिन पहले",
   "Updated {0}": "{0} अपडेट हुआ", "May move shares": "शेयरों पर असर डाल सकती हैं", "Latest headlines": "ताज़ा सुर्ख़ियाँ", "1D": "आज",
   "No prices for today yet.": "आज के भाव अभी नहीं आए।",
+  "Value": "कीमत", "Profit %": "मुनाफ़ा %", "By share": "शेयर के हिसाब से", "Share my trade history": "मेरा ट्रेड इतिहास भेजें", "Cancel all waiting orders": "सभी इंतज़ार वाले ऑर्डर रद्द करें", "Cancel all {0} waiting orders?": "सभी {0} इंतज़ार वाले ऑर्डर रद्द करें?",
+  "Your selling record": "आपकी बिक्री का हिसाब", "Sales in profit": "मुनाफ़े वाली बिक्री", "Charges paid": "कुल शुल्क", "Average gain": "औसत फ़ायदा", "Average loss": "औसत नुक़सान",
+  "{0}% of your account in one share.": "आपके खाते का {0}% एक ही शेयर में।", "The stop-loss would lose about {0}.": "स्टॉप-लॉस लगा तो लगभग {0} जाएगा।", "No stop-loss set.": "कोई स्टॉप-लॉस नहीं लगा।", "25%": "25%", "50%": "50%",
   "Pull down to refresh": "ताज़ा करने के लिए नीचे खींचें", "Release to refresh": "छोड़ें और ताज़ा करें",
 };
 // what the database answers with

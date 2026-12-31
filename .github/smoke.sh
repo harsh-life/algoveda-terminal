@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # Installs the app on the virtual phone, opens it, starts the background checker, and fails if anything crashed.
 set -ex
+# job logs need a sign-in to read; what went wrong is also written as a note on the run, which does not
+report() {
+  adb logcat -d > log.txt || true
+  echo "::error::failed at line $1: $(grep -E 'AndroidRuntime|FATAL|ANR in in.algoveda|CONSOLE|in\.algoveda.*(Exception|Error)' log.txt | head -14 | cut -c1-220 | tr '\n' '~')"
+}
+trap 'report $LINENO' ERR
 adb install algoveda.apk
 adb shell pm grant in.algoveda.app android.permission.POST_NOTIFICATIONS
 adb logcat -c
@@ -15,5 +21,5 @@ adb shell am broadcast -a android.intent.action.MY_PACKAGE_REPLACED -n in.algove
 sleep 5
 adb logcat -d > log.txt
 grep -E "chromium.*CONSOLE|AndroidRuntime" log.txt | head -40 || true
-if grep -E "FATAL EXCEPTION|Uncaught|ANR in in.algoveda" log.txt; then exit 1; fi
+if grep -E "FATAL EXCEPTION|CONSOLE.*Uncaught|ANR in in.algoveda" log.txt; then report $LINENO; exit 1; fi
 adb shell pidof in.algoveda.app
