@@ -10,9 +10,13 @@ COPY engine/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt && rm /tmp/requirements.txt
 WORKDIR /opt/algoveda
 COPY package.json package-lock.json tsconfig.json ./
-RUN npm ci --no-audit --no-fund && npm cache clean --force
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY src src
 COPY dashboard dashboard
 COPY config config
 COPY research_py research_py
-COPY engine/check.sh check.sh
+COPY engine engine
+# nothing on the phone installs packages, reads manuals or runs the libraries' own tests
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/lib/python3.12/site-packages/pip* /usr/share/doc /usr/share/man /usr/share/locale /var/cache/apt /var/lib/apt/lists/* /root/.cache /tmp/* \
+ && rm -rf /usr/local/lib/python3.12/test /usr/local/lib/python3.12/idlelib /usr/local/lib/python3.12/ensurepip \
+ && find /usr/local/lib/python3.12/site-packages -type d \( -name tests -o -name __pycache__ \) -prune -exec rm -rf {} +

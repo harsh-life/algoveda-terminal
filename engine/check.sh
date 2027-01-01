@@ -3,6 +3,8 @@
 set -e
 cd /opt/algoveda
 echo "node $(node -v)"
+kaggle --version
+node --import tsx -e "import('./engine/scheduler.mjs').then((m) => console.log('scheduler ok: ' + m.JOBS.length + ' jobs'))"
 python - <<'PY'
 import numpy as np, pandas, scipy, sklearn, lightgbm, xgboost, talib, yfinance
 x = np.random.default_rng(0).random((20000, 20))
@@ -15,7 +17,7 @@ python - <<'PY'
 import time, urllib.request
 for i in range(90):
     try:
-        page = urllib.request.urlopen("http://127.0.0.1:4177/", timeout=5).read()
+        page = urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:4177/", headers={"Cookie": "av=" + __import__("os").environ["ALGOVEDA_TOKEN"]}), timeout=5).read()
         print(f"dashboard ok: {len(page)} bytes after {i}s")
         break
     except Exception as e:

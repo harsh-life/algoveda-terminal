@@ -17,6 +17,17 @@ for i in $(seq 1 90); do
   adb logcat -d -s AlgovedaEngine | grep -qE "AlgovedaEngine: exit" && break
 done
 report
+# then as the app will run it: the service starts the scheduler, which keeps the dashboard up
+adb shell am start-foreground-service -n $app/.EngineService
+adb forward tcp:4177 tcp:4177
+code=000
+for i in $(seq 1 30); do
+  sleep 4
+  code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4177/)
+  [ "$code" = 403 ] && break
+done
+echo "::notice::service: dashboard without the secret answers $code; $(adb shell cat $dir/computer/logs/phone.log | tail -4 | cut -c1-160 | tr '\n' '~')"
+[ "$code" = 403 ] || exit 1
 # the job log needs a sign-in to read; these notes on the run do not
 echo "::notice::$(grep -E 'AlgovedaEngine|avc: +denied.*(proot|algoveda)' log.txt | tail -14 | sed 's/^.*AlgovedaEngine: //' | cut -c1-200 | tr '\n' '~')"
 grep -q "AlgovedaEngine: exit 0 " log.txt

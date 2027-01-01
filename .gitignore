@@ -25,3 +25,6 @@ android/app/src/main/assets/config.js
 # the phone app's Linux, built by GitHub
 rootfs.tar.gz
 android/app/src/main/jniLibs/
+
+# holds keys: made by Phone_Export.bat
+algoveda-phone.tar.gz

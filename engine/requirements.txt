@@ -9,3 +9,5 @@ yfinance==1.9.0
 requests==2.34.2
 curl_cffi==0.17.1
 TA-Lib==0.8.4
+# sends the weekly model run to Kaggle
+kaggle

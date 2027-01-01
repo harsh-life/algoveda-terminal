@@ -39,7 +39,7 @@ public class BootReceiver extends BroadcastReceiver {
                     Engine.install(app, new File(app.getFilesDir(), "rootfs.tar.gz"));
                     Log.i("AlgovedaEngine", "unpacked in " + (System.currentTimeMillis() - from) / 1000 + "s");
                     from = System.currentTimeMillis();
-                    Process p = Engine.start(app, "sh /opt/algoveda/check.sh");
+                    Process p = Engine.start(app, "sh /opt/algoveda/engine/check.sh");
                     try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                         for (String line; (line = r.readLine()) != null; ) Log.i("AlgovedaEngine", line);
                     }
@@ -49,6 +49,9 @@ public class BootReceiver extends BroadcastReceiver {
                 }
             }).start();
         }
-        if (Intent.ACTION_BOOT_COMPLETED.equals(what) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(what)) Alerts.apply(context);
+        if (Intent.ACTION_BOOT_COMPLETED.equals(what) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(what)) {
+            Alerts.apply(context);
+            EngineService.resume(context);
+        }
     }
 }

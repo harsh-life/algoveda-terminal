@@ -2,9 +2,11 @@
 name: Engine test
 on:
   push:
-    branches: [main]
+    branches: [main, engine-test]
     paths: ["engine/**", ".github/workflows/engine.yml", "android/app/src/main/java/in/algoveda/app/Engine.java"]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -30,3 +32,25 @@ jobs:
           disk-size: 8G
           ram-size: 4096M
           script: bash engine/phone.sh
+  # only a system that has just passed the phone test is offered to the app
+  publish:
+    needs: probe
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-24.04-arm, arch: aarch64 }
+          - { runner: ubuntu-latest, arch: x86_64 }
+      max-parallel: 1
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash engine/rootfs.sh
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name=rootfs-${{ matrix.arch }}.tar.gz
+          mv rootfs.tar.gz $name
+          sha256sum $name > $name.sha256
+          # never "latest": the website's download link is the latest release, which must stay the app
+          gh release view engine >/dev/null 2>&1 || gh release create engine --latest=false --title "Algoveda engine" --notes "The Linux system the app downloads when you set up the computer on your phone. Not something to install yourself."
+          gh release upload engine $name $name.sha256 --clobber

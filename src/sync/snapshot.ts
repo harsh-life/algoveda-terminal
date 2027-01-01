@@ -124,7 +124,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   // headlines, filings and the briefing load in the background, so ask once and give them time
   // the scheduled task leaves it to the dashboard when that is running
   if (process.argv.includes("--unless-dashboard")) {
-    const up = await fetch(`http://localhost:${process.env.ALGOVEDA_PORT ?? 4177}/api/list`, { signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false);
+    const up = await fetch(`http://localhost:${process.env.ALGOVEDA_PORT ?? 4177}/api/list`, { signal: AbortSignal.timeout(5000) }).then((r) => r.ok || r.status === 403, () => false);
     if (up) process.exit(0);
   }
   process.env.ALGOVEDA_DATA ??= "data500";

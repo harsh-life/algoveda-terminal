@@ -3,6 +3,7 @@ package in.algoveda.app;
 import android.app.Activity;
 import android.app.KeyguardManager;
 import android.app.NotificationManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
@@ -82,6 +83,7 @@ public class MainActivity extends Activity {
         setContentView(page);
         page.loadUrl(HOME);
         Alerts.apply(this);
+        EngineService.resume(this);
     }
 
     private boolean night() {
@@ -137,6 +139,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == 9 && result == RESULT_OK && data != null && data.getData() != null) {
+            Uri picked = data.getData();
+            Engine.inBackground(getApplicationContext(), "Bringing your data", () -> Engine.bring(getApplicationContext(), picked));
+        }
         if (request != 7) return;
         asking = false;
         if (result == RESULT_OK) {
@@ -219,6 +225,36 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean lockAvailable() {
             return ((KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isDeviceSecure();
+        }
+
+        /* the computer on this phone */
+        @JavascriptInterface
+        public String engine() {
+            return Engine.state(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void engineInstall() {
+            Context app = getApplicationContext();
+            runOnUiThread(() -> {
+                EngineService.set(app, false);
+                Engine.inBackground(app, "Starting the download", () -> Engine.download(app));
+            });
+        }
+
+        @JavascriptInterface
+        public void engineImport() {
+            runOnUiThread(() -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 9));
+        }
+
+        @JavascriptInterface
+        public void engineRun(boolean on) {
+            runOnUiThread(() -> EngineService.set(getApplicationContext(), on));
+        }
+
+        @JavascriptInterface
+        public void engineOpen() {
+            runOnUiThread(() -> startActivity(new Intent(MainActivity.this, DashboardActivity.class)));
         }
 
         @JavascriptInterface
