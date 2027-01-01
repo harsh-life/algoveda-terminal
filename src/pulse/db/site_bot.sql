@@ -207,7 +207,7 @@ end $$;
 -- learner expects a gain and the limits allow: 10 open at once, 15 a day, nothing after the day's loss limit.
 create or replace function bot_signal(s text, r text, dir int, px numeric, rv numeric) returns boolean language plpgsql security definer set search_path = public as $$
 declare st bot_state; m bot_model; p bot_stocks; d bot_day; today date := (now() at time zone 'Asia/Kolkata')::date; clock time := (now() at time zone 'Asia/Kolkata')::time;
-  o numeric; vwap numeric; mkt numeric; x float8[]; score float8 := 0; i int; fill numeric; qty int; take boolean;
+  o numeric; vwap numeric; hi numeric; lo numeric; move numeric; mkt numeric; x float8[]; score float8 := 0; i int; fill numeric; qty int; take boolean;
 begin
   if px is null or px <= 0 or exists (select 1 from bot_trades where day = today and symbol = s and rule = r and side = dir) then return false; end if;
   select * into st from bot_state where id = 1;
@@ -215,9 +215,13 @@ begin
   select * into p from bot_stocks where symbol = s;
   select * into d from bot_day where day = today and symbol = s;
   if p.atr is null or p.prev is null then return false; end if;
-  select (array_agg(b.o order by b.at))[1], sum((b.h + b.l + b.c) / 3 * b.v) / nullif(sum(b.v), 0) into o, vwap
+  select (array_agg(b.o order by b.at))[1], sum((b.h + b.l + b.c) / 3 * b.v) / nullif(sum(b.v), 0), max(b.h), min(b.l) into o, vwap, hi, lo
     from bot_bars(bot_chart(s, 'range=1d&interval=5m')) b where b.at::date = today and b.at <= (now() at time zone 'Asia/Kolkata') - interval '5 minutes';
   if o is null or vwap is null then return false; end if;
+  -- locked at a price limit: nobody is on the other side, so such a trade could not happen and teaches nothing
+  move := (px / p.prev - 1) * 100;
+  if ((dir = -1 and px <= lo * 1.001 and move < 0) or (dir = 1 and px >= hi * 0.999 and move > 0))
+     and (abs(abs(move) - 5) < 0.25 or abs(abs(move) - 10) < 0.25 or abs(abs(move) - 20) < 0.25) then return false; end if;
   select percentile_cont(0.5) within group (order by y.price / nullif(k.prev, 0) - 1) * 100 into mkt
     from bot_day y join bot_stocks k using (symbol) where y.day = today and y.priced_at > now() - interval '5 minutes';
   -- the same facts, in the same order and with the same limits, as the learner was first taught on
