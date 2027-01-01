@@ -21,3 +21,7 @@ dist/
 logs/
 data_us/
 android/app/src/main/assets/config.js
+
+# the phone app's Linux, built by GitHub
+rootfs.tar.gz
+android/app/src/main/jniLibs/
