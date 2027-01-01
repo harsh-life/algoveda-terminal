@@ -81,4 +81,11 @@ svg.spark{width:100%;display:block;overflow:visible}
 .gate{padding:34px 0 8px}.gate .logo{width:56px;height:56px;display:block;margin-bottom:26px}
 .logo .a,.logo .b{stroke-dasharray:160;stroke-dashoffset:160;animation:draw .7s ease-out forwards}.logo .b{animation-delay:.5s}
 .empty{color:var(--mute);padding:22px 0;font-size:14px;border-bottom:1px solid var(--line)}
+.word{text-decoration:underline dotted var(--mute);text-underline-offset:3px}
+.mover{border-bottom:1px solid var(--line)}.mover>.row{border-bottom:0}
+.why{display:flex;gap:8px;width:100%;text-align:left;padding:0 0 12px;margin-top:-6px;font-size:12.5px;line-height:1.4}
+.why i{font-style:normal;color:var(--accent);font-weight:500;flex:none}.why span{min-width:0;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.fact{padding:10px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+#confirm{position:fixed;inset:0;background:#0009;z-index:8;display:flex;align-items:flex-end}
+#confirm>div{width:100%;background:var(--bg);border-top:1px solid var(--line);padding:22px 20px calc(22px + env(safe-area-inset-bottom));animation:up .22s ease-out}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.spark .line,.logo .a,.logo .b,.tick path{stroke-dashoffset:0}}

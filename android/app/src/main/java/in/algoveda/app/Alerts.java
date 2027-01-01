@@ -205,6 +205,23 @@ final class Alerts {
         }
     }
 
+    /** The newest filing or headline of the last day, on its own line under a big move; empty when there is none. */
+    private static String latest(Db db, String symbol) {
+        try {
+            JSONArray items = new JSONArray(db.call("stock_why", new JSONObject().put("s", symbol)));
+            SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+            iso.setTimeZone(TimeZone.getTimeZone("UTC"));
+            String since = iso.format(new Date(System.currentTimeMillis() - 24 * 3600000L));
+            for (int i = 0; i < items.length(); i++) {
+                // filings come first in the list
+                if (items.getJSONObject(i).getString("at").compareTo(since) > 0) return "\n" + items.getJSONObject(i).getString("title");
+            }
+        } catch (Exception none) {
+            // the move is still announced
+        }
+        return "";
+    }
+
     /* ---------- the check ---------- */
 
     static synchronized void check(Context c) {
@@ -330,7 +347,7 @@ final class Alerts {
                 moved.put(h.getKey(), mark);
                 String pc = String.format(Locale.US, "%.1f%%", Math.abs(move));
                 tell(c, PRICES, "move" + h.getKey(), h.getKey() + " " + (move > 0 ? "▲ " : "▼ ") + pc,
-                        (hi ? "अभी " : "Now ") + rupees(price, 2) + " · " + h.getValue() + (hi ? " शेयर आपके पास" : " held"), h.getKey());
+                        (hi ? "अभी " : "Now ") + rupees(price, 2) + " · " + h.getValue() + (hi ? " शेयर आपके पास" : " held") + latest(db, h.getKey()), h.getKey());
             }
         }
         save.putString("moved", moved.toString());

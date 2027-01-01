@@ -63,6 +63,11 @@ const HI = {
   "Coming up on your shares": "आपके शेयरों में आगे क्या", "Coming up": "आगे क्या", "Nothing announced in the next 30 days.": "अगले 30 दिन में कोई घोषणा नहीं।", "Market holiday": "बाज़ार की छुट्टी",
   "The whole exchange": "पूरा बाज़ार", "Rose / fell": "चढ़े / गिरे", "Fear index (VIX)": "डर सूचकांक (VIX)", "NSE official": "NSE के आधिकारिक भाव", "Day {0} to {1}": "आज {0} से {1}", "delayed 1 to 3 minutes": "1 से 3 मिनट की देरी", "Past dividends and splits": "पिछले डिविडेंड और स्प्लिट",
   "Results, dividends and splits": "नतीजे, डिविडेंड और स्प्लिट", "Profit by day": "हर दिन का मुनाफ़ा", "No record for this day.": "इस दिन का रिकॉर्ड नहीं।", "Mo": "सो", "Tu": "मं", "We": "बु", "Th": "गु", "Fr": "शु", "Sa": "श", "Su": "र",
+  "Why?": "क्यों?", "Why did it move?": "भाव क्यों हिला?", "Looking for news…": "ख़बर ढूँढ रहे हैं…", "News could not be read just now.": "अभी ख़बर पढ़ी नहीं जा सकी।",
+  "No filing or headline since the last close.": "पिछले बंद भाव के बाद कोई फ़ाइलिंग या ख़बर नहीं।", "From before that:": "उससे पहले की:", "Company filing": "कंपनी की फ़ाइलिंग",
+  "These came out around the move. They may not be the reason.": "ये इसी दौरान आईं। ज़रूरी नहीं कि वजह यही हो।",
+  "Results are due today.": "आज नतीजे आने हैं।", "Today is the {0} date: {1}": "आज {0} तारीख़ है: {1}", "Ex date": "एक्स", "The whole market moved the same way: {0} {1}.": "पूरा बाज़ार भी इसी तरफ़ गया: {0} {1}।",
+  "Big moves on your watchlist": "वॉचलिस्ट में बड़े उतार-चढ़ाव", "Words explained": "शब्दों के मतलब", "OK": "ठीक है", "Stop-loss": "स्टॉप-लॉस", "Support": "सहारा", "Resistance": "रुकावट", "Nifty": "निफ़्टी", "Sensex": "सेंसेक्स",
   "Pull down to refresh": "ताज़ा करने के लिए नीचे खींचें", "Release to refresh": "छोड़ें और ताज़ा करें",
 };
 // what the database answers with

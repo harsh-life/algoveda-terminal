@@ -383,6 +383,10 @@ hold what the app adds to the database: results dates, dividends, splits and hol
 Official quotes, market breadth and past dividends come from NSE's MCP server, asked by the phone itself. A home screen
 widget shows the account.
 
+"Why did it move?" shows, under any share that moved 2% or more in a day, its own NSE filings and the headlines that name
+it (`site_why.sql`; NSE and Google News, read when asked). It does not claim a story caused the move. Dotted words such as
+P/E, VIX and stop-loss explain themselves in English or Hindi when tapped.
+
 GitHub builds it on every change as a signed release build and starts it on a virtual phone. The website offers it at
 `/algoveda.apk`, with instructions at `/download.html`. The signing key is kept in the repository's Actions cache; if it is
 ever lost, uninstall before installing.

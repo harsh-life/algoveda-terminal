@@ -159,6 +159,81 @@ window.nseReply = (id, text) => {
   try { wait.done(JSON.parse(text)); } catch (e) { wait.fail(e); }
 };
 
+/* ---------- words explained ---------- */
+const WORDS = {
+  pe: ["P/E", "The share price divided by one year's profit per share. 20 means you pay ₹20 for every ₹1 the company earns in a year. Compare it with companies in the same business. A low number is not always a bargain.", "शेयर के भाव को साल के प्रति-शेयर मुनाफ़े से भाग दें। 20 का मतलब है कि कंपनी साल में जो ₹1 कमाती है, उसके लिए आप ₹20 दे रहे हैं। इसकी तुलना उसी कारोबार की कंपनियों से करें। कम संख्या हमेशा सस्ता सौदा नहीं होती।"],
+  vix: ["Fear index (VIX)", "How big a swing the market expects over the next month, worked out from option prices. About 12 is calm; above 20 is nervous. It says how much prices may move, not which way.", "अगले एक महीने में बाज़ार में कितने उतार-चढ़ाव की उम्मीद है, जो ऑप्शन के भाव से निकलती है। लगभग 12 यानी शांति, 20 से ऊपर यानी घबराहट। यह बताता है कि भाव कितना हिल सकते हैं, किस तरफ़ नहीं।"],
+  stop: ["Stop-loss", "A limit on your loss. With 3%, the shares are sold by themselves once the price is 3% under what you paid. The price is checked every minute, so after a sudden fall the sale can be lower than that.", "नुक़सान की एक सीमा। 3% रखें तो भाव आपके ख़रीद भाव से 3% नीचे आते ही शेयर अपने आप बिक जाते हैं। भाव हर मिनट देखा जाता है, इसलिए अचानक गिरावट में बिक्री उससे भी नीचे हो सकती है।"],
+  support: ["Support", "A price the share fell to and turned back up from more than once in the last year. It can break.", "वह भाव जहाँ तक गिरकर शेयर पिछले एक साल में एक से ज़्यादा बार वापस चढ़ा। यह टूट भी सकता है।"],
+  resistance: ["Resistance", "A price the share rose to and turned back down from more than once in the last year. It can be crossed.", "वह भाव जहाँ तक चढ़कर शेयर पिछले एक साल में एक से ज़्यादा बार वापस गिरा। यह पार भी हो सकता है।"],
+  delivery: ["Delivery", "Of the shares traded that day, the part buyers kept rather than selling the same day. A high figure means more buyers stayed.", "उस दिन जितने शेयरों का सौदा हुआ, उनमें से कितने ख़रीदारों ने उसी दिन बेचने के बजाय अपने पास रखे। ज़्यादा आँकड़ा यानी ज़्यादा ख़रीदार टिके।"],
+  size: ["Company size", "What all the company's shares are worth together, in crore rupees. Small companies usually swing much more than large ones.", "कंपनी के सारे शेयरों की कुल कीमत, करोड़ रुपये में। छोटी कंपनियों के भाव आम तौर पर बड़ी कंपनियों से बहुत ज़्यादा हिलते हैं।"],
+  yearhigh: ["From year high", "How far the price is below its highest of the last year.", "पिछले एक साल के सबसे ऊँचे भाव से अभी का भाव कितना नीचे है।"],
+  nifty: ["Nifty", "One number for 50 of the largest companies on NSE. It is the usual measure of how the market did.", "NSE की 50 सबसे बड़ी कंपनियों की एक संख्या। बाज़ार कैसा रहा, यह आम तौर पर इसी से मापा जाता है।"],
+  sensex: ["Sensex", "One number for 30 of the largest companies on BSE.", "BSE की 30 सबसे बड़ी कंपनियों की एक संख्या।"],
+  charges: ["Charges paid", "What buying and selling costs: brokerage, taxes and exchange fees. Here it is counted at 0.12% of each order, so trading often costs more.", "ख़रीदने और बेचने का ख़र्च: दलाली, टैक्स और एक्सचेंज शुल्क। यहाँ हर ऑर्डर पर 0.12% गिना जाता है, इसलिए बार-बार ट्रेड करने में ज़्यादा ख़र्च होता है।"],
+  exdate: ["Ex date", "From this day a new buyer does not get the dividend, split or bonus. The price usually drops by about what is given away, so that fall is not a loss by itself.", "इस दिन से ख़रीदने वाले को डिविडेंड, स्प्लिट या बोनस नहीं मिलता। भाव आम तौर पर उतना ही गिरता है जितना बाँटा जाता है, इसलिए वह गिरावट अपने आप में नुक़सान नहीं है।"],
+};
+const word = (key, html) => `<span class="word" data-word="${key}">${html ?? t(WORDS[key][0])}</span>`;
+function explain(key) {
+  const [name, en, hi] = WORDS[key];
+  tell(`<h3>${t(name)}</h3><p class="gap">${prefs.lang === "hi" ? hi : en}</p>`);
+}
+
+/* ---------- why a share moved ---------- */
+const BIG = 2; // per cent in a day
+const whys = new Map();
+/** One share's filings and headlines, asked for again after ten minutes. Answers null until they arrive. */
+function why(symbol) {
+  const kept = whys.get(symbol);
+  if (!kept || Date.now() - kept.at > 600000) {
+    const next = { at: Date.now(), items: kept?.items ?? null };
+    whys.set(symbol, next);
+    rpc("stock_why", { s: symbol }).then((items) => { next.items = items ?? []; }, () => { next.items = next.items ?? false; })
+      .then(() => { if (open === symbol && !side && !drag && !document.activeElement?.matches("input")) drawStock(); else if (!open && tab === "home" && !document.activeElement?.matches("input")) render(); });
+  }
+  return whys.get(symbol).items;
+}
+/** What was out between the close before the move and now; filings first, then headlines that speak of the share. */
+function since(symbol, items) {
+  const at = acct.quotes[symbol]?.market_at;
+  let d = new Date(`${day(at ?? Date.now())}T12:00:00+05:30`);
+  do d = new Date(d - 86400000); while ([0, 6].includes(d.getUTCDay()) || holidays.some((x) => x.day === day(d)));
+  const from = Date.parse(`${day(d)}T15:30:00+05:30`);
+  const rank = (n) => (n.kind === "filing" ? 0 : /share|stock|price|surg|jump|rall|gain|fall|drop|slump|crash|result|order|contract|profit|stake|deal|upgrade|downgrade|target/i.test(n.title) ? 1 : 2);
+  const inside = items.filter((n) => Date.parse(n.at) >= from).sort((a, b) => rank(a) - rank(b) || Date.parse(b.at) - Date.parse(a.at));
+  return { inside, before: items.filter((n) => Date.parse(n.at) < from) };
+}
+/** Facts of the day that bear on a move: what the company had set for it, and which way the whole market went. */
+function context(symbol) {
+  const q = acct.quotes[symbol], on = day(q?.market_at ?? Date.now()), move = moveOf(symbol), out = [];
+  for (const e of events.filter((e) => e.symbol === symbol && e.day === on && e.kind !== "meeting" && e.kind !== "other"))
+    out.push(e.kind === "results" ? t("Results are due today.") : `${t("Today is the {0} date: {1}", word("exdate", t("Ex date")), esc(e.detail))}`);
+  const nifty = indices.find((i) => i.key === "^NSEI")?.pct ?? board?.nifty?.change;
+  if (nifty != null && Math.abs(nifty) >= 1 && Math.sign(nifty) === Math.sign(move)) out.push(t("The whole market moved the same way: {0} {1}.", word("nifty"), pct(nifty)));
+  return out;
+}
+/** The line under a big mover on Home. */
+function whyLine(symbol) {
+  if (!(Math.abs(moveOf(symbol)) >= BIG)) return "";
+  const items = why(symbol), facts_ = context(symbol);
+  const top = items ? since(symbol, items).inside[0] : null;
+  const text = facts_[0] ?? (top ? esc(top.title) : items === null ? t("Looking for news…") : items === false ? t("News could not be read just now.") : t("No filing or headline since the last close."));
+  return `<button class="why" data-stock="${esc(symbol)}"><i>${t("Why?")}</i><span>${text}</span></button>`;
+}
+/** The same at the top of a share's own page, with the sources. */
+function whyBlock(symbol) {
+  const move = moveOf(symbol);
+  if (!(Math.abs(move) >= BIG)) return "";
+  const items = why(symbol), facts_ = context(symbol), found = items ? since(symbol, items) : null;
+  const story = (n) => link(n.url, `<small>${n.kind === "filing" ? t("Company filing") : esc(n.source)} · ${ago(n.at)}</small><b>${esc(n.title)}</b>`);
+  return `<h2>${t("Why did it move?")}</h2>${facts_.map((f) => `<p class="fact">${f}</p>`).join("")}
+    ${items === null ? `<div class="skel"></div>` : items === false ? `<p class="empty">${t("News could not be read just now.")}</p>`
+      : found.inside.length ? found.inside.slice(0, 3).map(story).join("")
+      : `<p class="empty">${t("No filing or headline since the last close.")}</p>${found.before.length ? `<p class="mute gap" style="font-size:12.5px">${t("From before that:")}</p>${found.before.slice(0, 2).map(story).join("")}` : ""}`}
+    <p class="mute gap" style="font-size:12px">${t("These came out around the move. They may not be the reason.")}</p>`;
+}
+
 /* ---------- the figures ---------- */
 const priceOf = (s) => Number(acct.quotes[s]?.price ?? facts.get(s)?.close);
 const moveOf = (s) => { const q = acct.quotes[s]; return q?.prev > 0 ? (q.price / q.prev - 1) * 100 : facts.get(s)?.move; };
@@ -231,7 +306,7 @@ function record() {
   }
   if (!sales.length) return "";
   const wins = sales.filter((v) => v > 0), losses = sales.filter((v) => v <= 0), mean = (l) => (l.length ? l.reduce((a, v) => a + v, 0) / l.length : 0);
-  const cell = (label, value, klass = "") => `<div><span class="label">${t(label)}</span><b class="${klass}">${value}</b></div>`;
+  const cell = (label, value, klass = "") => `<div><span class="label">${label === "Charges paid" ? word("charges") : t(label)}</span><b class="${klass}">${value}</b></div>`;
   return `<h2>${t("Your selling record")}</h2><div class="stats" style="margin-top:4px">${cell("Sales in profit", `${wins.length} / ${sales.length}`)}${cell("Charges paid", money(charges))}${cell("Average gain", gain(mean(wins)), "pos")}${cell("Average loss", gain(mean(losses)), "neg")}</div>`;
 }
 function exportHistory() {
@@ -300,7 +375,7 @@ const SCREENS = {
     const b = book(), total = b.worth - b.start;
     const index = (name, key, x) => {
       const line = indices.find((i) => i.key === key), last = line?.last ?? x?.price, change = line?.pct ?? x?.change;
-      return `<div><span class="label">${name}</span>${last ? `<b>${num(last, 0)}</b><small class="${cls(change)}">${pct(change)}</small>${line?.c.length > 1 ? chart(key, line.c, line.t.map((at, i) => `${clock(at)} · ${num(line.c[i], 0)}`), 34, [], true) : ""}` : `<small class="mute" style="display:block">${t("Not answering just now")}</small>`}</div>`;
+      return `<div><span class="label">${word(name.toLowerCase(), name)}</span>${last ? `<b>${num(last, 0)}</b><small class="${cls(change)}">${pct(change)}</small>${line?.c.length > 1 ? chart(key, line.c, line.t.map((at, i) => `${clock(at)} · ${num(line.c[i], 0)}`), 34, [], true) : ""}` : `<small class="mute" style="display:block">${t("Not answering just now")}</small>`}</div>`;
     };
     const by = new Map();
     for (const h of b.holdings) { const k = facts.get(h.symbol)?.sector || t("Other"); by.set(k, (by.get(k) ?? 0) + h.value); }
@@ -312,7 +387,8 @@ const SCREENS = {
       <div class="stats"><div><span class="label">${t("Today")}</span><b class="${cls(b.today)}">${gain(b.today)}</b></div><div><span class="label">${t("Cash")}</span><b>${money(b.cash)}</b></div>${index("Nifty", "^NSEI", board?.nifty)}${index("Sensex", "^BSESN", board?.sensex)}</div>
       ${waiting().length ? `<button class="row" data-go="portfolio:orders"><span><b>${t("{0} orders waiting", waiting().length)}</b><small>${t("They fill by themselves in market hours")}</small></span><span class="mute">›</span></button>` : ""}
       ${ahead(b)}
-      <h2>${t("Biggest moves in your shares today")}</h2>${list([...b.holdings].sort((x, y) => Math.abs(y.today) - Math.abs(x.today)).slice(0, 5).map((h) => row(h.symbol, shares(h.held), `<span class="${cls(h.today)}">${gain(h.today)}</span>`, pct(moveOf(h.symbol)))), t("You hold nothing yet. Open Trade to buy."))}
+      <h2>${t("Biggest moves in your shares today")}</h2>${list([...b.holdings].sort((x, y) => Math.abs(y.today) - Math.abs(x.today)).slice(0, 5).map((h) => `<div class="mover">${row(h.symbol, shares(h.held), `<span class="${cls(h.today)}">${gain(h.today)}</span>`, pct(moveOf(h.symbol)))}${whyLine(h.symbol)}</div>`), t("You hold nothing yet. Open Trade to buy."))}
+      ${watched(b)}
       ${b.worth > 0 && b.holdings.length ? `<h2>${t("Where your money is")}</h2><div class="bar">${parts.map(([, v], i) => `<i style="width:${(v / b.worth) * 100}%;background:${SHADES[i]}"></i>`).join("")}</div>${parts.map(([k, v], i) => `<div class="key"><i style="background:${SHADES[i]}"></i><span>${esc(k)}</span>${((v / b.worth) * 100).toFixed(0)}%</div>`).join("")}` : ""}`;
   },
   portfolio() {
@@ -359,12 +435,18 @@ const SCREENS = {
       <h2>${t("Latest headlines")}</h2>${list((feed?.news ?? []).slice(0, 40).map((n) => link(n.url, `<small>${esc(n.source)} · ${ago(n.published_utc)}</small><b>${esc(n.title)}</b>`)), t("No stories yet."))}`;
   },
 };
+/** Watched shares, not held, that moved a lot today. */
+function watched(b) {
+  const held = new Set(b.holdings.map((h) => h.symbol));
+  const moved = acct.watch.filter((s) => !held.has(s) && Math.abs(moveOf(s)) >= BIG).sort((x, y) => Math.abs(moveOf(y)) - Math.abs(moveOf(x))).slice(0, 5);
+  return moved.length ? `<h2>${t("Big moves on your watchlist")}</h2><div>${moved.map((s) => `<div class="mover">${priceRow(s)}${whyLine(s)}</div>`).join("")}</div>` : "";
+}
 /** On Home: the next results, ex dates and holiday that matter, and how the whole exchange did. */
 function ahead(b) {
   const held = new Set(b.holdings.map((h) => h.symbol)), mine = new Set([...held, ...acct.watch]), until = day(Date.now() + 30 * 86400000);
   const coming = events.filter((e) => mine.has(e.symbol) && e.day <= until && e.kind !== "other").slice(0, 6);
   const shut = holidays.find((x) => x.day >= day(Date.now()) && x.day <= day(Date.now() + 10 * 86400000));
-  const breadth = mood?.stock_breadth ? `<h2>${t("The whole exchange")} · NSE</h2><div class="stats" style="margin-top:4px"><div><span class="label">${t("Rose / fell")}</span><b><span class="pos">${num(mood.stock_breadth.up, 0)}</span> / <span class="neg">${num(mood.stock_breadth.down, 0)}</span></b></div>${mood.india_vix ? `<div><span class="label">${t("Fear index (VIX)")}</span><b>${num(mood.india_vix.level)} <small class="${cls(-mood.india_vix.change_1d_pct)}">${pct(mood.india_vix.change_1d_pct)}</small></b></div>` : ""}</div>` : "";
+  const breadth = mood?.stock_breadth ? `<h2>${t("The whole exchange")} · NSE</h2><div class="stats" style="margin-top:4px"><div><span class="label">${t("Rose / fell")}</span><b><span class="pos">${num(mood.stock_breadth.up, 0)}</span> / <span class="neg">${num(mood.stock_breadth.down, 0)}</span></b></div>${mood.india_vix ? `<div><span class="label">${word("vix")}</span><b>${num(mood.india_vix.level)} <small class="${cls(-mood.india_vix.change_1d_pct)}">${pct(mood.india_vix.change_1d_pct)}</small></b></div>` : ""}</div>` : "";
   return `${shut ? `<div class="row"><span><b>${t("Market holiday")}</b><small>${esc(shut.name)}</small></span><span class="r"><b>${shortDay(shut.day)}</b></span></div>` : ""}
     <h2>${t("Coming up on your shares")}</h2>${list(coming.map((e) => eventRow(e, held.has(e.symbol))), t("Nothing announced in the next 30 days."))}${breadth}`;
 }
@@ -437,7 +519,7 @@ function sheet(html, animate) {
   el.hidden = $("#shade").hidden = false;
   el.scrollTop = animate ? 0 : at;
 }
-const field = (id, label, value = "", hint = "none") => `<div><label for="${id}">${t(label)}</label><input id="${id}" type="number" inputmode="decimal" value="${value}" placeholder="${hint ? t(hint) : ""}"></div>`;
+const field = (id, label, value = "", hint = "none") => `<div><label for="${id}">${t(label)}${/stop-loss/i.test(label) ? ` <span class="word" data-word="stop">?</span>` : ""}</label><input id="${id}" type="number" inputmode="decimal" value="${value}" placeholder="${hint ? t(hint) : ""}"></div>`;
 function exitsForm(symbols) {
   return `<h2>${t("Sell by itself at a percentage")}</h2><div class="two">${field("x-target", "When up %", 2)}${field("x-stop", "Stop-loss when down %")}</div>
     <div class="two gap"><button class="btn" data-set-exits="${esc(symbols)}">${t("Set")}</button><button class="btn line" data-clear-exits="${esc(symbols)}">${t("Remove")}</button></div>`;
@@ -465,7 +547,8 @@ function drawStock(animate = false) {
     <div class="big gap">${rs(price, 2)}</div><span class="${cls(moveOf(s))}">${pct(moveOf(s))} <span class="mute">${t("today")}</span></span>
     ${shown.length ? chart("share", shown.map((r) => r[1]), shown.map((r) => `${today ? clock(r[0]) : shortDay(r[0])} · ${rs(r[1], 2)}`), 150, today ? [] : [lv.support, lv.resistance].filter((v) => v && v >= Math.min(...shown.map((r) => r[1])) * 0.93 && v <= Math.max(...shown.map((r) => r[1])) * 1.07), !animate && !drawStock.fresh) : today && day1 ? `<p class="empty">${t("No prices for today yet.")}</p>` : `<div class="skel gap" style="height:150px"></div>`}
     <div class="chips">${[[1, "1D"], [22, "1M"], [66, "3M"], [126, "6M"], [252, "1Y"], [2000, "All"]].map(([n, label]) => `<button class="chip ${range === n ? "on" : ""}" data-range="${n}">${t(label)}</button>`).join("")}</div>
-    ${lv.support || lv.resistance ? `<p class="mute gap" style="font-size:12.5px">${[lv.support && t("Support {0}", rs(lv.support, 1)), lv.resistance && t("Resistance {0}", rs(lv.resistance, 1))].filter(Boolean).join(" · ")}. ${t("Lines show prices it turned back from before. Not a forecast.")}</p>` : ""}
+    ${lv.support || lv.resistance ? `<p class="mute gap" style="font-size:12.5px">${[lv.support && word("support", t("Support {0}", rs(lv.support, 1))), lv.resistance && word("resistance", t("Resistance {0}", rs(lv.resistance, 1)))].filter(Boolean).join(" · ")}. ${t("Lines show prices it turned back from before. Not a forecast.")}</p>` : ""}
+    ${whyBlock(s)}
     ${h ? `<h2>${t("You hold {0}", h.held)}</h2><div class="row"><span>${t("Bought at {0}", rs(h.cost / h.held, 2))}</span><span class="${cls(h.open)}">${gain(h.open, 2)}</span></div>` : ""}
     ${h ? exitsForm(s) : ""}
     ${events.filter((e) => e.symbol === s).map((e, i) => `${i ? "" : `<h2>${t("Coming up")}</h2>`}${eventRow(e, !!h)}`).join("")}
@@ -473,7 +556,7 @@ function drawStock(animate = false) {
     ${shareNse?.actions?.length ? `<h2>${t("Past dividends and splits")} · NSE</h2>${shareNse.actions.map((a) => `<div class="row"><span><small>${esc(a.purpose)}</small></span><span class="r"><small>${isNaN(Date.parse(a.exDate)) ? esc(a.exDate) : shortDay(a.exDate)}</small></span></div>`).join("")}` : ""}
     <h2>${t("Price alert")}</h2>${alerts.map((a) => `<div class="row"><span>${t(a.above ? "rises to {0}" : "falls to {0}", rs(a.above ?? a.below, 2))}</span><button class="link" data-drop="${a.id}">${t("Remove")}</button></div>`).join("")}
     <label for="a-price">${t("Tell me when it reaches")}</label><div class="two"><input id="a-price" type="number" inputmode="decimal" placeholder="${t("Price")}"><button class="btn line" data-alert>${t("Add alert")}</button></div>
-    ${f ? `<h2>${t("Key figures")}</h2><div class="facts">${[["1 month", pct(f.m1), cls(f.m1)], ["6 months", pct(f.m6), cls(f.m6)], ["1 year", pct(f.y1), cls(f.y1)], ["From year high", pct(f.high), cls(f.high)], ["Company size", f.mcap ? t("{0} Cr", num(f.mcap, 0)) : "–"], ["P/E", f.pe ? num(f.pe, 1) : "–"], ["Delivery", f.deliv ? `${num(f.deliv, 0)}%` : "–"], ["Sector", esc(f.sector || "–")]].map(([k, v, c]) => `<div><span>${t(k)}</span><b class="${c ?? ""}">${v}</b></div>`).join("")}</div>` : ""}
+    ${f ? `<h2>${t("Key figures")}</h2><div class="facts">${[["1 month", pct(f.m1), cls(f.m1)], ["6 months", pct(f.m6), cls(f.m6)], ["1 year", pct(f.y1), cls(f.y1)], ["From year high", pct(f.high), cls(f.high), "yearhigh"], ["Company size", f.mcap ? t("{0} Cr", num(f.mcap, 0)) : "–", "", "size"], ["P/E", f.pe ? num(f.pe, 1) : "–", "", "pe"], ["Delivery", f.deliv ? `${num(f.deliv, 0)}%` : "–", "", "delivery"], ["Sector", esc(f.sector || "–")]].map(([k, v, c, w]) => `<div><span>${w ? word(w, t(k)) : t(k)}</span><b class="${c ?? ""}">${v}</b></div>`).join("")}</div>` : ""}
     ${shareNews.length ? `<h2>${t("News on this share")}</h2>${shareNews.map((n) => newsRow({ symbol: s, ...n })).join("")}` : ""}
     <button class="btn line gap" data-share="${esc(s)}">${t("Share")}</button>
     <div class="dock"><button class="btn buy" data-side="buy">${t("Buy")}</button>${h ? `<button class="btn sell" data-side="sell">${t("Sell")}</button>` : ""}</div>`, animate);
@@ -531,17 +614,25 @@ function drawSettings(animate = false) {
         <div class="two gap"><button class="btn line" data-test>${t("Send a test")}</button><button class="btn line" data-battery>${t("Let it run in the background")}</button></div>` : ""}`}
     <h2>${t("Price alerts")}</h2>${list(alerts, t("No price alert set. Open a share to add one."))}
     <h2>${t("Privacy")}</h2>${toggle("hide", "Hide amounts")}${phone ? toggle("lock", "App lock", "Ask for your phone's lock when opening") : ""}
+    <h2>${t("Words explained")}</h2><div class="chips">${Object.keys(WORDS).map((k) => `<button class="chip" data-word="${k}">${t(WORDS[k][0])}</button>`).join("")}</div>
     <h2>${t("App")}</h2>${phone ? `<div class="set"><span>${t("Version {0}", phone.version())}</span><button class="link" data-update>${t("Check for update")}</button></div>` : ""}
     <button class="btn line gap" data-signout>${t("Sign out")}</button>`, animate);
 }
 
+/** Something to read, on a card from the bottom. */
+function tell(html) {
+  const box = document.createElement("div");
+  box.id = "confirm";
+  box.innerHTML = `<div>${html}<button class="btn line gap">${t("OK")}</button></div>`;
+  box.addEventListener("click", (e) => { e.stopPropagation(); if (e.target.closest("button") || e.target === box) box.remove(); });
+  document.body.append(box);
+}
 /** A question from the bottom of the screen; resolves true when agreed. */
 function confirmAsk(text) {
   return new Promise((done) => {
     const box = document.createElement("div");
     box.id = "confirm";
-    box.style.cssText = "position:fixed;inset:0;background:#0009;z-index:8;display:flex;align-items:flex-end";
-    box.innerHTML = `<div style="width:100%;background:var(--bg);border-top:1px solid var(--line);padding:22px 20px;animation:up .22s ease-out"><p style="white-space:pre-line">${esc(text)}</p><div class="two gap"><button class="btn line">${t("Cancel")}</button><button class="btn">${t("Yes")}</button></div></div>`;
+    box.innerHTML = `<div><p style="white-space:pre-line">${esc(text)}</p><div class="two gap"><button class="btn line">${t("Cancel")}</button><button class="btn">${t("Yes")}</button></div></div>`;
     box.addEventListener("click", (e) => { e.stopPropagation(); const b = e.target.closest("button"); if (b || e.target === box) { box.remove(); done(!!b && !b.classList.contains("line")); } });
     document.body.append(box);
   });
@@ -583,6 +674,9 @@ function redraw() { paint(); if (acct.account) render(); else showSignIn(); if (
 /* ---------- what you press ---------- */
 $("#shade").addEventListener("click", closeSheet);
 document.addEventListener("click", async (e) => {
+  // a dotted word explains itself, and does nothing else
+  const asked_ = e.target.closest("[data-word]");
+  if (asked_) { e.preventDefault(); return explain(asked_.dataset.word); }
   const b = e.target.closest("button");
   if (!b) return;
   const d = b.dataset;
