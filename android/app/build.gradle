@@ -20,10 +20,6 @@ android {
             keyPassword "algoveda"
         }
     }
-    // PRoot is a program as well as a library, so it has to be unpacked to a real file on the phone
-    packaging {
-        jniLibs { useLegacyPackaging true }
-    }
     buildTypes {
         release {
             signingConfig signingConfigs.release

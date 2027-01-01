@@ -3,7 +3,7 @@ name: Android app
 on:
   push:
     branches: [main]
-    paths: ["android/**", "site/config.js", ".github/workflows/android.yml", ".github/smoke.sh", "engine/proot.sh"]
+    paths: ["android/**", "site/config.js", ".github/workflows/android.yml", ".github/smoke.sh"]
   workflow_dispatch:
   # a cache unused for a week is deleted, and with it the signing key that lets a new version install over the old
   schedule:
@@ -33,8 +33,6 @@ jobs:
           mkdir -p ~/.android
           [ -f ~/.android/algoveda.jks ] || keytool -genkeypair -keystore ~/.android/algoveda.jks -storepass algoveda -keypass algoveda -alias algoveda -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Algoveda, O=Algoveda, C=IN"
       - run: cp site/config.js android/app/src/main/assets/config.js
-      # the program that lets the app run the computer's scripts
-      - run: bash engine/proot.sh aarch64 && bash engine/proot.sh x86_64
       - run: gradle -p android assembleRelease --no-daemon
       - run: cp android/app/build/outputs/apk/release/app-release.apk algoveda.apk
       # the signature is checked, and a build that could be debugged on someone's phone is never published

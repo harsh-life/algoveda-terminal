@@ -614,30 +614,11 @@ function drawSettings(animate = false) {
         <div class="two gap"><button class="btn line" data-test>${t("Send a test")}</button><button class="btn line" data-battery>${t("Let it run in the background")}</button></div>` : ""}`}
     <h2>${t("Price alerts")}</h2>${list(alerts, t("No price alert set. Open a share to add one."))}
     <h2>${t("Privacy")}</h2>${toggle("hide", "Hide amounts")}${phone ? toggle("lock", "App lock", "Ask for your phone's lock when opening") : ""}
-    ${computer()}
     <h2>${t("Words explained")}</h2><div class="chips">${Object.keys(WORDS).map((k) => `<button class="chip" data-word="${k}">${t(WORDS[k][0])}</button>`).join("")}</div>
     <h2>${t("App")}</h2>${phone ? `<div class="set"><span>${t("Version {0}", phone.version())}</span><button class="link" data-update>${t("Check for update")}</button></div>` : ""}
     <button class="btn line gap" data-signout>${t("Sign out")}</button>`, animate);
 }
 
-/** The PC's dashboard and jobs, run by the phone itself. */
-function computer() {
-  if (!phone?.engine) return "";
-  const s = JSON.parse(phone.engine());
-  // the screen is drawn again while something long is going on
-  clearTimeout(computer.timer);
-  if (s.work) computer.timer = setTimeout(() => { if (open === "*settings") drawSettings(); }, 1500);
-  const head = `<h2>${t("Computer on this phone")}</h2>`;
-  if (!s.supported) return `${head}<p class="empty">${t("This phone's processor cannot run it.")}</p>`;
-  const trouble = s.trouble ? `<p class="neg gap" style="font-size:12.5px">${esc(s.trouble)}</p>` : "";
-  if (s.work) return `${head}<p class="empty">${esc(said(s.work))}…</p>`;
-  if (!s.installed) return `${head}<p class="mute" style="font-size:13px">${t("Runs your PC's dashboard and daily jobs here. A one-time download, best on Wi-Fi.")}</p><button class="btn gap" data-engine="install">${t("Set up")}</button>${trouble}`;
-  const jobs = Object.values(s.jobs).map((j) => `<div class="row"><span><small>${t(j.name)}</small></span><span class="r"><small class="${j.ok === false ? "neg" : j.ok ? "pos" : "mute"}">${j.ok === false ? t("failed") : j.ok ? t("done") : t("running")} · ${ago(j.started)}</small></span></div>`).join("");
-  return `${head}<div class="set"><span>${t("Run on this phone")}<small>${t("Keep it charging. Turn off the PC's tasks, or jobs run twice.")}</small></span><button class="sw ${s.on ? "on" : ""}" role="switch" aria-checked="${s.on}" aria-label="${t("Run on this phone")}" data-engine="${s.on ? "off" : "on"}"></button></div>
-    ${s.on ? `<button class="btn gap" data-engine="open">${t("Open the dashboard")}</button>` : ""}
-    <p class="mute gap" style="font-size:12.5px">${s.data ? t("Your PC's data is here.") : t("On your PC run Phone_Export.bat, copy the file to this phone, then pick it here.")}</p>
-    <button class="btn line gap" data-engine="import">${t("Bring data from your PC")}</button>${jobs}${trouble}`;
-}
 /** Something to read, on a card from the bottom. */
 function tell(html) {
   const box = document.createElement("div");
@@ -712,13 +693,6 @@ document.addEventListener("click", async (e) => {
   else if (d.toggle) {
     if (d.toggle === "lock" && !prefs.lock && !phone.lockAvailable()) return toast(t("Set a screen lock on your phone first."));
     prefs[d.toggle] = !prefs[d.toggle]; keep(); redraw();
-  }
-  else if (d.engine) {
-    if (d.engine === "install") phone.engineInstall();
-    else if (d.engine === "import") phone.engineImport();
-    else if (d.engine === "open") phone.engineOpen();
-    else phone.engineRun(d.engine === "on");
-    setTimeout(() => { if (open === "*settings") drawSettings(); }, 400);
   }
   else if (d.permit !== undefined) phone.askNotifications();
   else if (d.test !== undefined) phone.test();
@@ -810,7 +784,6 @@ window.goBack = () => {
 };
 /** Called when a notification is tapped. */
 window.showStock = (s) => { if (acct.account) openStock(s); else window.pending = s; };
-document.addEventListener("visibilitychange", () => { if (!document.hidden && open === "*settings") drawSettings(); });
 window.permissionChanged = () => { if (open === "*settings") drawSettings(); };
 
 let last = Date.now();

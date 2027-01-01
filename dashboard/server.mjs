@@ -259,13 +259,6 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
 function handle(req, res) {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const send = (code, body, type = "application/json; charset=utf-8") => { res.writeHead(code, { "Content-Type": type, "Cache-Control": "no-store" }); res.end(body); };
-  // On a phone every app can reach this address, so there the app hands its own web view a secret and no one else is let in.
-  const secret = process.env.ALGOVEDA_TOKEN;
-  if (secret && url.searchParams.get("k") === secret) {
-    res.writeHead(302, { "Set-Cookie": `av=${secret}; HttpOnly; SameSite=Strict; Path=/`, Location: "/" });
-    return res.end();
-  }
-  if (secret && !String(req.headers.cookie ?? "").split("; ").includes(`av=${secret}`)) return send(403, "Forbidden", "text/plain");
   // Only this computer's own pages may talk to the server.
   if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host ?? "")) return send(403, "Forbidden", "text/plain");
   if (req.method === "POST" && req.headers.origin && req.headers.origin !== `http://${req.headers.host}`) return send(403, "Forbidden", "text/plain");
