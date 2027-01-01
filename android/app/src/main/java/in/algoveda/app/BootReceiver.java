@@ -12,6 +12,9 @@ public class BootReceiver extends BroadcastReceiver {
         String what = intent.getAction();
         // used by the build's phone test only (the receiver is not open to other apps)
         if ("in.algoveda.app.SELFTEST".equals(what)) {
+            // what signing in does: a made-up session (it can reach nothing) with every kind of checking switched on
+            Alerts.store(context).edit().putString("refresh", "selftest").putString("settings", "{\"instant\":true}").commit();
+            Alerts.apply(context);
             PendingResult wait = goAsync();
             new Thread(() -> {
                 try {
