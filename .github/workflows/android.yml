@@ -3,7 +3,7 @@ name: Android app
 on:
   push:
     branches: [main]
-    paths: ["android/**", "site/config.js", ".github/workflows/android.yml", ".github/smoke.sh"]
+    paths: ["android/**", "!android/core/**", "site/config.js", ".github/workflows/android.yml", ".github/smoke.sh"]
   workflow_dispatch:
   # a cache unused for a week is deleted, and with it the signing key that lets a new version install over the old
   schedule:
