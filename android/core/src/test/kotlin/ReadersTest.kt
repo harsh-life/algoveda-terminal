@@ -15,6 +15,6 @@ fun readers() {
     check(new.s == "PNB" && new.day == isoDay("2025-01-02") && new.h == 2.0 && new.n == 3.0 && new.prev == 1.1 && new.value == 15.5) { "new layout" }
     val quoted = table("symbol,at,desc,text\nAAA,05-Jan-2026 18:30:01,\"Updates, other\",\"said \"\"new\norder\"\"\"\n").single()
     check(quoted["desc"] == "Updates, other" && quoted["text"] == "said \"new\norder\"") { "quoted fields: $quoted" }
-    check(filedAt("05-Jan-2026 18:30:01").toString() == "2026-01-05T18:30:01" && filedAt("") == null && filedAt("soon") == null) { "filing times" }
+    check(filedAt("05-Jan-2026 18:30:01") == java.time.LocalDateTime.of(2026, 1, 5, 18, 30, 1).toEpochSecond(java.time.ZoneOffset.UTC) && filedAt("") == null && filedAt("soon") == null) { "filing times" }
     println("readers: every layout read as expected")
 }

@@ -37,9 +37,22 @@ object Panel {
         return KINDS.firstOrNull { it.second(d, all) }?.first ?: "Other"
     }
 
-    /** The traded series only, by share and day, one row for each. */
-    fun tidy(bars: List<Bar>): Map<String, List<Bar>> = bars.asSequence().filter { it.series == "EQ" || it.series == "BE" || it.series == "BZ" }
-        .groupBy { cleanSymbol(it.s) }.toSortedMap().mapValues { (_, own) -> own.sortedBy { it.day }.distinctBy { it.day } }
+    /** By share and day, one row for each. */
+    private fun tidy(bars: List<Bar>): Map<String, List<Bar>> = bars.groupBy { cleanSymbol(it.s) }.toSortedMap().mapValues { (_, own) -> own.sortedBy { it.day }.distinctBy { it.day } }
+
+    /** Shares in the order of their symbols, in groups of about `atATime` days of prices each. */
+    private fun groups(shares: Map<String, Int>, atATime: Int): List<Set<String>> {
+        val out = ArrayList<Set<String>>()
+        var group = HashSet<String>()
+        var days = 0
+        for (s in shares.keys.sorted()) {
+            group.add(s)
+            days += shares.getValue(s)
+            if (days >= atATime) { out.add(group); group = HashSet(); days = 0 }
+        }
+        if (group.isNotEmpty()) out.add(group)
+        return out
+    }
 
     private class Quick(val gap: DoubleArray, val day: DoubleArray, val r: DoubleArray, val turnover: DoubleArray)
 
@@ -47,52 +60,63 @@ object Panel {
         DoubleArray(b.size) { (b[it].o / b[it].prev - 1) * 100 }, DoubleArray(b.size) { (b[it].c / b[it].o - 1) * 100 },
         DoubleArray(b.size) { ln(b[it].c / b[it].prev).coerceIn(-0.25, 0.25) }, Roll.mean(DoubleArray(b.size) { b[it].value }, 20, 10))
 
-    /** `today`: the morning a forecast is wanted for; the newest day's rows are then kept although nothing followed. */
+    /** Everything in memory in, every row out: for tests and small jobs. */
     fun make(bars: List<Bar>, delivery: Map<Pair<String, Int>, Double>, filings: List<Filing>, deals: List<Deal>, world: Map<String, Series>, today: Int? = null): Inputs {
-        val shares = tidy(bars)
-        val calendar = shares.values.asSequence().flatten().map { it.day }.distinct().toList().toIntArray().also { it.sort() }
+        val rows = ArrayList<Row>()
+        val names = stream(Held(bars, delivery), filings, deals, world, today) { rows.add(it) }
+        return Inputs(names, rows)
+    }
+
+    /**
+     * Gives `out` one row after another, by share and then day, and returns the inputs' names. Only `atATime` days of
+     * prices are held at once. `today`: the morning a forecast is wanted for; the newest day's rows are then kept
+     * although nothing followed.
+     */
+    fun stream(source: Source, filings: List<Filing>, deals: List<Deal>, world: Map<String, Series>, today: Int? = null, atATime: Int = 250_000, out: (Row) -> Unit): List<String> {
+        val calendar = source.calendar()
         val place = HashMap<Int, Int>(calendar.size * 2).apply { calendar.forEachIndexed { i, d -> put(d, i) } }
         val newest = calendar.last()
+        val groups = groups(source.shares(), atATime)
+        fun next(b: List<Bar>, i: Int): Int? = if (today != null && b[i].day == newest) today else b.getOrNull(i + 1)?.day
 
-        // what the whole market did each day, among shares trading at least 5 crore a day
+        // a first pass: what the whole market did each day, among shares trading at least 5 crore a day, and which filings count
         val gaps = Array(calendar.size) { Numbers() }
         val days = Array(calendar.size) { Numbers() }
         val returns = Array(calendar.size) { Numbers() }
-        for (b in shares.values) {
-            val q = quick(b)
-            for (i in b.indices) if (q.turnover[i] >= 5e7) {
-                val at = place.getValue(b[i].day)
-                returns[at].add(q.r[i]); gaps[at].add(q.gap[i]); days[at].add(q.day[i])
+        val theirs = filings.groupBy { cleanSymbol(it.symbol) }
+        val flags = HashMap<String, HashMap<Int, HashMap<String, Int>>>()
+        val present = sortedSetOf<String>()
+        for (group in groups) {
+            for ((s, b) in tidy(source.bars(group))) {
+                val q = quick(b)
+                for (i in b.indices) if (q.turnover[i] >= 5e7) {
+                    val at = place.getValue(b[i].day)
+                    returns[at].add(q.r[i]); gaps[at].add(q.gap[i]); days[at].add(q.day[i])
+                }
+                // filings made between a day's close and the next morning's auction
+                val own = theirs[s] ?: continue
+                val rowOf = HashMap<Int, Int>(b.size * 2).apply { b.forEachIndexed { i, bar -> put(bar.day, i) } }
+                for (f in own) {
+                    val filed = f.at ?: continue
+                    var i = java.util.Arrays.binarySearch(calendar, Math.floorDiv(filed - (15 * 3600 + 30 * 60), 86400L).toInt())
+                    if (i < 0) i = -i - 2
+                    if (i < 0) continue
+                    val row = rowOf[calendar[i]] ?: continue
+                    val following = next(b, row) ?: continue
+                    if (filed >= following * 86400L + 9 * 3600) continue
+                    present.add(f.kind)
+                    flags.getOrPut(s) { HashMap() }.getOrPut(calendar[i]) { HashMap() }.merge(f.kind, 1, Int::plus)
+                }
             }
         }
         val marketReturn = DoubleArray(calendar.size) { returns[it].median() }
         val marketGap = DoubleArray(calendar.size) { gaps[it].median() }
         val marketDay = DoubleArray(calendar.size) { days[it].median() }
+        val filed = present.toList()
 
         val names = WORLD.filter { it in world }
         val abroad = names.associateWith { onCalendar(world.getValue(it), calendar) }
         val metals = METALS.filter { it in world }
-
-        // filings made between a day's close and the next morning's auction
-        fun next(b: List<Bar>, i: Int): Int? = if (today != null && b[i].day == newest) today else b.getOrNull(i + 1)?.day
-        val flags = HashMap<String, HashMap<Int, HashMap<String, Int>>>()
-        val present = sortedSetOf<String>()
-        val at = shares.mapValues { (_, b) -> HashMap<Int, Int>(b.size * 2).apply { b.forEachIndexed { i, bar -> put(bar.day, i) } } }
-        for (f in filings) {
-            val filed = f.at ?: continue
-            val s = cleanSymbol(f.symbol)
-            val own = shares[s] ?: continue
-            var i = java.util.Arrays.binarySearch(calendar, filed.minusHours(15).minusMinutes(30).toLocalDate().toEpochDay().toInt())
-            if (i < 0) i = -i - 2
-            if (i < 0) continue
-            val row = at.getValue(s)[calendar[i]] ?: continue
-            val following = next(own, row) ?: continue
-            if (!filed.isBefore(java.time.LocalDate.ofEpochDay(following.toLong()).atTime(9, 0))) continue
-            val kind = kind(f.desc, f.text)
-            present.add(kind)
-            flags.getOrPut(s) { HashMap() }.getOrPut(calendar[i]) { HashMap() }.merge(kind, 1, Int::plus)
-        }
-        val filed = present.toList()
 
         val net = HashMap<Pair<String, Int>, Pair<Double, Int>>()
         for (d in deals) {
@@ -110,8 +134,9 @@ object Panel {
             addAll(listOf("deal_net", "deals"))
         }
 
-        val rows = ArrayList<Row>()
-        for ((s, b) in shares) {
+        for (group in groups) {
+        val delivery = source.delivery(group)
+        for ((s, b) in tidy(source.bars(group))) {
             val size = b.size
             val q = quick(b)
             val columns = ArrayList<DoubleArray>(inputs.size)
@@ -180,10 +205,11 @@ object Panel {
                 val after = b.getOrNull(i + 1)
                 val y = if (after == null) Double.NaN else ((after.c / after.o - 1) * 100).coerceIn(-20.0, 20.0)
                 if (y.isNaN() && !(today != null && following == today)) continue
-                rows.add(Row(s, b[i].day, following, DoubleArray(columns.size) { columns[it][i] }, y))
+                out(Row(s, b[i].day, following, DoubleArray(columns.size) { columns[it][i] }, y))
             }
         }
-        return Inputs(inputs, rows)
+        }
+        return inputs
     }
 
     /** A world series as per cent changes on this market's days; their holidays carry the last figure for up to four. */

@@ -2,6 +2,7 @@ package `in`.algoveda.core
 
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
 import java.util.Locale
@@ -10,7 +11,8 @@ import java.util.Locale
 class Bar(val s: String, val series: String, val day: Int, val o: Double, val h: Double, val l: Double, val c: Double, val prev: Double,
           val last: Double, val n: Double, val qty: Double, val value: Double)
 
-class Filing(val symbol: String, val at: LocalDateTime?, val desc: String, val text: String)
+/** A company's filing: when it was made (in seconds, as the exchange's clock reads) and what sort of news it is. */
+class Filing(val symbol: String, val at: Long?, val kind: String)
 
 class Deal(val symbol: String, val day: Int, val side: String, val qty: Double, val price: Double)
 
@@ -70,4 +72,4 @@ fun isoDay(text: String) = LocalDate.parse(text.substring(0, 10)).toEpochDay().t
 
 private val FILED: DateTimeFormatter = DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern("d-MMM-yyyy HH:mm:ss").toFormatter(Locale.ENGLISH)
 
-fun filedAt(text: String): LocalDateTime? = try { LocalDateTime.parse(text.trim(), FILED) } catch (e: Exception) { null }
+fun filedAt(text: String): Long? = try { LocalDateTime.parse(text.trim(), FILED).toEpochSecond(ZoneOffset.UTC) } catch (e: Exception) { null }

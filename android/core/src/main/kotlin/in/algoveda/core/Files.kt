@@ -47,14 +47,18 @@ object Files {
     }
 
     /** Every cm*bhav.csv in the folder. */
-    fun bhav(folder: File): List<Bar> {
-        val files = (folder.listFiles() ?: emptyArray()).filter { it.name.startsWith("cm") && it.name.endsWith("bhav.csv") }.sortedBy { it.name.lowercase() }
-        return files.flatMap { f -> read(f, ::bhavFile) }
+    fun bhav(folder: File): List<Bar> = bhavFiles(folder).flatMap { f -> read(f, ::bhavFile) }
+
+    fun bhavFiles(folder: File) = (folder.listFiles() ?: emptyArray()).filter { it.name.startsWith("cm") && it.name.endsWith("bhav.csv") }.sortedBy { it.name.lowercase() }
+
+    fun delivery(file: File) = read(file) { rows -> deliveryBy(deliveryRows(rows)) }
+
+    fun deliveryRows(rows: Sequence<Map<String, String>>) = rows.map { Triple(it.getValue("symbol"), isoDay(it.getValue("t")), number(it["deliv"])) }
+
+    fun filings(file: File) = read(file) { rows ->
+        val names = HashMap<String, String>()
+        rows.map { val s = it.getValue("symbol"); Filing(names.getOrPut(s) { s }, filedAt(it.getValue("at")), Panel.kind(it["desc"] ?: "", it["text"] ?: "")) }.toList()
     }
-
-    fun delivery(file: File) = read(file) { rows -> deliveryBy(rows.map { Triple(it.getValue("symbol"), isoDay(it.getValue("t")), number(it["deliv"])) }) }
-
-    fun filings(file: File) = read(file) { rows -> rows.map { Filing(it.getValue("symbol"), filedAt(it.getValue("at")), it["desc"] ?: "", it["text"] ?: "") }.toList() }
 
     fun deals(file: File) = read(file) { rows ->
         rows.map { Deal(it.getValue("symbol"), isoDay(it.getValue("day")), it.getValue("side"), number(it["qty"]), number(it["price"])) }.toList()
