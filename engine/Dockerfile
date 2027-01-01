@@ -5,7 +5,7 @@ FROM python:3.12-slim-bookworm
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
- && apt-get update && apt-get install -y --no-install-recommends libgomp1 ca-certificates tzdata && rm -rf /var/lib/apt/lists/*
+ && apt-get update && apt-get install -y --no-install-recommends libgomp1 libatomic1 ca-certificates tzdata && rm -rf /var/lib/apt/lists/*
 COPY engine/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt && rm /tmp/requirements.txt
 WORKDIR /opt/algoveda
