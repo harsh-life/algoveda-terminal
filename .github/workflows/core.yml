@@ -17,7 +17,7 @@ jobs:
       - run: |
           curl -sSfL -o kotlin.zip https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip
           unzip -q kotlin.zip
-          pip install -q numpy pandas lightgbm
+          pip install -q numpy==2.5.5 pandas==3.1.2 lightgbm==4.7.0 scipy scikit-learn
       # the Python is run again, so a change to it that the Kotlin has not followed fails here
       - run: |
           PYTHONPATH=research_py python research_py/tests/make_panel_fixture.py made
