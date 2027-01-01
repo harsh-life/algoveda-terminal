@@ -281,7 +281,8 @@ begin
   end loop;
 
   if clock >= '15:20' and st.learned_day is distinct from today and not exists (select 1 from bot_trades where exit is null) then
-    update bot_state set note = format('Learned from %s signals of today.', bot_learn()) where id = 1;
+    scanned := bot_learn(); -- not inside the update: it changes the same row itself
+    update bot_state set note = format('Learned from %s signals of today.', scanned) where id = 1;
     return;
   end if;
   if clock >= '15:10' then
