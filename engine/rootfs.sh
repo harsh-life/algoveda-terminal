@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Builds the phone's Linux as rootfs.tar.gz, for the kind of processor this machine has.
 set -euo pipefail
-docker build -f engine/Dockerfile -t algoveda-engine .
+# job logs need a sign-in to read; a failed build says why in a note on the run
+docker build --progress=plain -f engine/Dockerfile -t algoveda-engine . > build.log 2>&1 || {
+  echo "::error::$(grep -vE '^#[0-9]+ (sha256|extracting|DONE|CACHED)|^\s*$' build.log | tail -25 | cut -c1-200 | tr '\n' '~')"
+  exit 1
+}
 box=$(docker create algoveda-engine)
 work=$(mktemp -d)
 docker export "$box" | sudo tar -xf - -C "$work"
