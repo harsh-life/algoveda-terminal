@@ -11,6 +11,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.util.Log;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -98,9 +99,14 @@ final class Alerts {
         JobScheduler jobs = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         // the home screen card needs the check too, even with notifications off
         if (on || (signedIn(c) && Widget.placed(c))) {
-            if (jobs.getPendingJob(1) == null) {
-                jobs.schedule(new JobInfo.Builder(1, new ComponentName(c, AlertJob.class))
-                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(15 * 60 * 1000L).setPersisted(true).build());
+            try {
+                if (jobs.getPendingJob(1) == null) {
+                    jobs.schedule(new JobInfo.Builder(1, new ComponentName(c, AlertJob.class))
+                            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(15 * 60 * 1000L).setPersisted(true).build());
+                }
+            } catch (Exception refused) {
+                // the app must still open when a phone will not schedule the check
+                Log.w("Algoveda", "background check not scheduled", refused);
             }
         } else {
             jobs.cancel(1);
