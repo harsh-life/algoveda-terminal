@@ -89,16 +89,22 @@
     [...el.children].forEach((c, i) => (c.scrollTop = places[i] ?? 0));
   }
 
-  const RULES = { fall: "Bought after a sharp fall at the open", volume: "Bought a breakout on heavy volume", news: "Sold short on news and heavy volume", weak: "Sold short the weakest at 11:00" };
+  const RULES = {
+  fall: ["Bought after a sharp fall at the open"], volume: ["Bought a breakout on heavy volume"], news: ["", "Sold short on news and heavy volume"], weak: ["", "Sold short the weakest at 11:00"],
+  gap: ["Bought after a gap down", "Sold short after a gap up"], break15: ["Bought a 15-minute breakout", "Sold short a 15-minute breakdown"], break30: ["Bought a 30-minute breakout", "Sold short a 30-minute breakdown"],
+  vwap10: ["Bought on the 10:00 average-price signal", "Sold short on the 10:00 average-price signal"], vwap11: ["Bought on the 11:00 average-price signal", "Sold short on the 11:00 average-price signal"], vwap13: ["Bought on the 13:00 average-price signal", "Sold short on the 13:00 average-price signal"],
+  };
+  const ruleName = (x) => RULES[x.rule]?.[x.side === 1 ? 0 : 1] || x.rule;
   /** The automatic trader in the online database: it trades every minute of the day with its own pretend money. */
   function autoTrader() {
     const b = data.bot;
     if (!b) return "";
-    const rows = b.trades.map((x) => `<tr><td class="sym">${esc(x.symbol)}</td><td>${esc(RULES[x.rule] ?? x.rule)}</td><td>${x.qty}</td><td>${num(x.entry)}</td><td>${num(x.open ? x.last : x.exit)}</td><td>${x.open ? `open, stop ${num(x.stop)}` : esc(x.why)}</td><td class="${cls(x.pnl)}">${inr(x.pnl)}</td></tr>`).join("");
+    const rows = b.trades.map((x) => `<tr><td class="sym">${esc(x.symbol)}</td><td>${esc(ruleName(x))}</td><td>${x.qty}</td><td>${num(x.entry)}</td><td>${num(x.open ? x.last : x.exit)}</td><td>${x.open ? `open, stop ${num(x.stop)}` : esc(x.why)}</td><td class="${cls(x.pnl)}">${inr(x.pnl)}</td></tr>`).join("");
     return `<div class="card tscroll" style="margin-top:8px"><div class="row" style="justify-content:space-between"><b>Automatic trader, live${b.active ? "" : " (switched off)"}</b><span>Rs ${num(b.balance)} <span class="${cls(b.today)}">${inr(b.today)} today</span></span></div>
       <p class="mute">${esc(b.note ?? "")}</p>
+      ${b.learner ? `<p>Learner: taught by ${num(b.learner.signals)} past signals. Today it saw ${b.learner.today} and passed over ${b.learner.passed}${b.learner.passedAvg == null ? "" : `, which would so far have averaged ${pct(b.learner.passedAvg)}`}.</p>` : ""}
       ${rows ? `<table><tr><th>Stock</th><th>Why</th><th>Shares</th><th>In at</th><th>Now / out</th><th>State</th><th>Result</th></tr>${rows}</table>` : "<p>No trade yet today.</p>"}
-      <p class="mute">Pretend money; no order goes to a broker. Runs in the database every minute, so it trades with this computer off. Rs ${num(b.perTrade)} a trade; no new trades after losing Rs ${num(b.dayLoss)} in a day. In 59 days of testing none of its rules clearly earned.</p></div>`;
+      <p class="mute">Pretend money; no order goes to a broker. Runs in the database every minute, so it trades with this computer off. It buys or sells only when it expects a gain after costs; at most Rs ${num(b.perTrade)} a trade and no new trades after losing Rs ${num(b.dayLoss)} in a day. In tests on past days it did not earn.</p></div>`;
   }
 
   /** The automatic day-trading test: what was ordered this morning and where each order stands. */
