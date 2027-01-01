@@ -89,7 +89,7 @@ function modelPicks() {
   const read = (file: string) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; } };
   const symbols = (list?: { symbol: string }[]) => (list ?? []).slice(0, 10).map((x) => x.symbol);
   const movers = read("signals/movers.json"), forecast = read("signals/forecast_today.json"), crash = read("state/crash.json");
-  return { asOf: movers?.asOf ?? forecast?.asOf, rise: symbols(movers?.picks), opening: symbols(forecast?.byGap), fall: (crash?.next ?? []).slice(0, 10) };
+  return { asOf: movers?.asOf ?? forecast?.asOf, rise: (movers?.picks ?? []).slice(0, 20).map((x: { symbol: string }) => x.symbol), opening: symbols(forecast?.byGap), fall: (crash?.next ?? []).slice(0, 10) };
 }
 
 /** The models' warnings, as the dashboard tags them: symbols only. */
@@ -103,6 +103,15 @@ export function modelWarnings() {
   return { asOf: crash.asOf, third: crash.third ?? [], tenth: crash.tenth ?? [], avoid: crash.avoid ?? [], next: crash.next ?? [], weak, weakDay: today };
 }
 
+/** How the likely-risers list has done on the days it could be checked, beside every share that traded much. */
+export function listRecord() {
+  try {
+    const rows = (JSON.parse(fs.readFileSync("signals/scorecard.json", "utf8")) as { rows: { list: string; openToClose: number; market: { openToClose: number } }[] }).rows.filter((r) => r.list === "rise");
+    const mean = (f: (r: (typeof rows)[number]) => number) => rows.reduce((s, r) => s + f(r), 0) / rows.length;
+    return rows.length ? { days: rows.length, list: mean((r) => r.openToClose), market: mean((r) => r.market.openToClose) } : null;
+  } catch { return null; }
+}
+
 export async function pushSnapshot() {
   if (!canSync()) throw new Error("Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SITE_USERNAME and SITE_PASSWORD (12 characters or more) in .env.");
   const news = liveNews();
@@ -114,6 +123,7 @@ export async function pushSnapshot() {
     intel: await intel(),
     risky: riskyShares(),
     warnings: modelWarnings(),
+    listRecord: listRecord(),
     // the Learn page: sent with the rest, so that our own findings are only readable after signing in
     learn: { lessons: LESSONS, note: HOW_TO_READ },
     holidays: await holidays().catch(() => []),

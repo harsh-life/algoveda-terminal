@@ -237,7 +237,7 @@ final class Alerts {
             if (!s.optBoolean("on", true)) {
                 // only the home screen card wants figures: nothing is announced
                 String lang = s.optString("lang");
-                s = new JSONObject("{\"fills\":false,\"moves\":false,\"news\":false,\"daily\":false,\"lists\":false,\"events\":false}").put("lang", lang);
+                s = new JSONObject("{\"picks\":false,\"fills\":false,\"moves\":false,\"news\":false,\"daily\":false,\"lists\":false,\"events\":false}").put("lang", lang);
             }
             look(c, s, new Db(c));
         } catch (Refused r) {
@@ -422,6 +422,20 @@ final class Alerts {
             save.putString("daily", today);
             tell(c, NEWS, "daily", (hi ? "आज: " : "Today: ") + (change >= 0 ? "+" : "") + rupees(change, 0),
                     (hi ? "खाते की कीमत " : "Your account is worth ") + rupees(value, 0), null);
+        }
+
+        // once each trading morning, when the computer has sent a list within the last day or two
+        int minute = Calendar.getInstance(ist).get(Calendar.HOUR_OF_DAY) * 60 + Calendar.getInstance(ist).get(Calendar.MINUTE);
+        int weekday = Calendar.getInstance(ist).get(Calendar.DAY_OF_WEEK);
+        if (s.optBoolean("picks", true) && weekday != Calendar.SATURDAY && weekday != Calendar.SUNDAY && !p.getString("shut", "").contains(today)
+                && minute >= 525 && minute < 780 && !today.equals(p.getString("picksDay", ""))) {
+            SimpleDateFormat utc = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+            utc.setTimeZone(TimeZone.getTimeZone("UTC"));
+            JSONArray sent = db.rows("site_snapshot?select=updated_at&id=eq.1");
+            if (sent.length() > 0 && sent.getJSONObject(0).getString("updated_at").compareTo(utc.format(new Date(System.currentTimeMillis() - 40 * 3600000L))) > 0) {
+                save.putString("picksDay", today);
+                tell(c, NEWS, "picks", hi ? "आज के सुझाव तैयार हैं" : "Today's suggestions are ready", hi ? "ख़रीदने के लिए सुझाए शेयर देखने को खोलें।" : "Open to see the shares suggested to buy.", null);
+            }
         }
 
         if (s.optBoolean("news", true)) {

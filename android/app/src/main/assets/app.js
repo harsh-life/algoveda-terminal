@@ -3,7 +3,7 @@
    computer off. The research lists are whatever the computer last sent. Practice money only. */
 const $ = (s) => document.querySelector(s);
 const phone = window.Phone; // the installed app; absent in a browser
-const DEFAULTS = { lang: "en", theme: "auto", hide: false, lock: false, on: true, fills: true, moves: true, movePct: 3, news: true, events: true, daily: true, lists: true, instant: false, alerts: [] };
+const DEFAULTS = { lang: "en", theme: "auto", hide: false, lock: false, on: true, fills: true, moves: true, movePct: 3, news: true, events: true, daily: true, lists: true, picks: true, instant: false, alerts: [] };
 let prefs = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("prefs") || "{}") };
 const keep = () => { localStorage.setItem("prefs", JSON.stringify(prefs)); phone?.setSettings(JSON.stringify(prefs)); };
 
@@ -25,6 +25,7 @@ const FEE = 0.0012;
 const PATHS = {
   home: "M4 11l8-7 8 7M6 9.5V20h12V9.5", portfolio: "M4 8h16v11H4zM9 8V5h6v3", trade: "M8 5v14M4 15l4 4 4-4M16 19V5M12 9l4-4 4 4",
   ideas: "M4 6h16M4 12h16M4 18h10", news: "M5 5h14v14H5zM8 9h8M8 12h8M8 15h5",
+  grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   gear: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4", eye: "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
   eyeoff: "M4 4l16 16M9.5 6.3A10 10 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3 3.6M6.3 8A17 17 0 0 0 2 12s3.5 6 10 6a10 10 0 0 0 3.3-.5", back: "M15 5l-7 7 7 7",
 };
@@ -117,7 +118,8 @@ function signOut() {
   session++;
   news = []; events = []; holidays = []; indices = []; month = picked = query = past = "";
   feed = mood = board = calls = pastRows = null; liveAt = moodAt = callsAt = researchAt = 0; byName = null; tab = "home"; part = "holdings";
-  whys.clear(); companies.clear();
+  whys.clear(); companies.clear(); navs.clear();
+  library = market = pc = fundHits = null; marketAt = pcAt = 0; fundText = filter = ""; morePart = "map";
   localStorage.removeItem("refresh");
   store("readwrite", (s) => s.clear()).catch(() => {});
   phone?.clear();
@@ -417,6 +419,7 @@ const SCREENS = {
       <div class="${cls(total)}">${gain(total)} (${pct((b.worth / b.start - 1) * 100)}) <span class="mute">${t("all time")}</span></div>
       ${chart("equity", acct.history.map((h) => Number(h.equity)), acct.history.map((h) => `${shortDay(h.day)} · ${money(h.equity)}`), 96, [], seenTab === "home")}
       <div class="stats"><div><span class="label">${t("Today")}</span><b class="${cls(b.today)}">${gain(b.today)}</b></div><div><span class="label">${t("Cash")}</span><b>${money(b.cash)}</b></div>${index("Nifty", "^NSEI", board?.nifty)}${index("Sensex", "^BSESN", board?.sensex)}</div>
+      ${suggestions()}
       ${waiting().length ? `<button class="row" data-go="portfolio:orders"><span><b>${t("{0} orders waiting", waiting().length)}</b><small>${t("They fill by themselves in market hours")}</small></span><span class="mute">›</span></button>` : ""}
       ${b.holdings.filter((h) => serious(h.symbol)).map((h) => `<button class="row" data-stock="${esc(h.symbol)}"><span><b class="neg">⚠ ${esc(h.symbol)}</b><small>${esc(briefly(h.symbol))}</small></span><span class="mute">›</span></button>`).join("")}
       ${ahead(b)}
@@ -470,6 +473,7 @@ const SCREENS = {
       <h2>${t("Latest headlines")}</h2>${list((feed?.news ?? []).slice(0, 40).map((n) => link(n.url, `<small>${esc(n.source)} · ${ago(n.published_utc)}</small><b>${esc(n.title)}</b>`)), t("No stories yet."))}`;
   },
 };
+SCREENS.more = moreScreen;
 /** Watched shares, not held, that moved a lot today. */
 function watched(b) {
   const held = new Set(b.holdings.map((h) => h.symbol));
@@ -511,11 +515,12 @@ function render(animate = false) {
     if (animate) { void view.offsetWidth; view.classList.add("in"); }
   }
   seenTab = tab;
-  $("#top").innerHTML = `${logo("")}<div><h1>${tab === "home" ? "Algoveda" : t(TABS.find((x) => x[0] === tab)[1])}</h1><p id="sub">${esc(board?.message ? said(board.message) : t("Practice money only"))}</p></div>
-    <button class="icon" data-hide aria-label="${t("Hide amounts")}">${icon(prefs.hide ? "eyeoff" : "eye")}</button><button class="icon" data-settings aria-label="${t("Settings")}">${icon("gear")}</button>`;
+  $("#top").innerHTML = `${logo("")}<div><h1>${tab === "home" ? "Algoveda" : t(TABS.find((x) => x[0] === tab)?.[1] ?? "More")}</h1><p id="sub">${esc(board?.message ? said(board.message) : t("Practice money only"))}</p></div>
+    <button class="icon" data-go="more" aria-label="${t("More")}">${icon("grid")}</button><button class="icon" data-hide aria-label="${t("Hide amounts")}">${icon(prefs.hide ? "eyeoff" : "eye")}</button><button class="icon" data-settings aria-label="${t("Settings")}">${icon("gear")}</button>`;
   const nav = $("#tabs");
   nav.hidden = false;
   if (!nav.querySelector("#mover")) nav.innerHTML = `<span id="mover"></span>${TABS.map(([id]) => `<button data-go="${id}"></button>`).join("")}`;
+  $("#mover").hidden = tab === "more";
   TABS.forEach(([id, label], i) => { const b = nav.querySelector(`[data-go="${id}"]`); b.className = tab === id ? "on" : ""; b.innerHTML = `${icon(id)}<span>${t(label)}</span>`; if (tab === id) $("#mover").style.left = `${i * 20}%`; });
 }
 function showSignIn(message = "") {
@@ -649,10 +654,10 @@ async function openStock(symbol) {
 
 /** While a share is open its price and today's line keep moving. */
 /** The share's page again, unless a finger or a half-typed figure is on it. */
-const redrawStock = () => { if (open && open !== "*settings" && !side && !drag && !document.activeElement?.matches("input")) drawStock(); };
+const redrawStock = () => { if (open && !open.startsWith("*") && !side && !drag && !document.activeElement?.matches("input")) drawStock(); };
 async function tick() {
   const symbol = open;
-  if (!symbol || side || symbol === "*settings" || document.hidden || !trading()) return;
+  if (!symbol || side || symbol.startsWith("*") || document.hidden || !trading()) return;
   const [quote, line] = await Promise.all([rpc("paper_quote", { s: symbol }).catch(() => null), rpc("paper_intraday", { s: symbol }).catch(() => null)]);
   if (quote?.symbol) acct.quotes[quote.symbol] = quote;
   if (line?.length) day1 = line;
@@ -675,7 +680,7 @@ function drawSettings(animate = false) {
       ${toggle("on", "Phone notifications", "They work with your computer off")}
       ${prefs.on ? `${toggle("fills", "Orders bought or sold")}${toggle("moves", "Big moves in your shares")}
         ${prefs.moves ? `<div class="set"><span>${t("When a share moves by")}</span>${choice("move", [[2, "2%"], [3, "3%"], [5, "5%"], [10, "10%"]], prefs.movePct)}</div>` : ""}
-        ${toggle("news", "News on your shares")}${toggle("events", "Results, dividends and splits")}${toggle("daily", "Day's result after the close")}${toggle("lists", "New lists from your computer")}
+        ${toggle("news", "News on your shares")}${toggle("events", "Results, dividends and splits")}${toggle("picks", "Suggestions each trading morning", "A notice from 8:45 when the list is ready")}${toggle("daily", "Day's result after the close")}${toggle("lists", "New lists from your computer")}
         ${toggle("instant", "Instant alerts", "Checks every minute in market hours. Uses more battery and keeps a small notice on screen. Off: checks about every 15 minutes.")}
         <div class="two gap"><button class="btn line" data-test>${t("Send a test")}</button><button class="btn line" data-battery>${t("Let it run in the background")}</button></div>` : ""}`}
     <h2>${t("Price alerts")}</h2>${list(alerts, t("No price alert set. Open a share to add one."))}
@@ -736,7 +741,7 @@ function paint() {
 }
 window.themeChanged = paint;
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint);
-function redraw() { paint(); if (acct.account) render(); else showSignIn(); if (open === "*settings") drawSettings(); else if (side) drawOrder(); else if (open) drawStock(); }
+function redraw() { paint(); if (acct.account) render(); else showSignIn(); if (open === "*settings") drawSettings(); else if (open.startsWith("*")) redrawExtra(); else if (side) drawOrder(); else if (open) drawStock(); }
 
 /* ---------- what you press ---------- */
 $("#shade").addEventListener("click", closeSheet);
@@ -751,6 +756,11 @@ document.addEventListener("click", async (e) => {
   else if (d.part) { part = d.part; render(true); }
   else if (d.news) { newsPart = d.news; render(true); }
   else if (d.ideas) { ideasPart = d.ideas; render(true); }
+  else if (d.more) { morePart = d.more; render(true); }
+  else if (d.fund) { open = `*fund:${d.fund}`; redrawExtra(true); }
+  else if (d.setId) { open = `*set:${d.setId}`; filter = ""; redrawExtra(true); }
+  else if (d.library !== undefined) { library = null; loadLibrary(); render(); }
+  else if (d.job) { b.disabled = true; await rpc("pc_ask", { p_name: d.job }).then((said) => { toast(said === "Asked" ? t("Asked. The computer takes it up within a few seconds.") : t("Already asked for."), said === "Asked"); loadPc(true); }, (x) => toast(x.message)); b.disabled = false; }
   else if (d.level) { level = d.level; render(); }
   else if (d.done) { toggleDone(d.done); render(); }
   else if (d.kind) { kind = d.kind; drawOrder(); if (kind !== "market" && !$("#trigger").value) { $("#trigger").value = priceOf(open).toFixed(2); cost(); } }
@@ -818,6 +828,8 @@ document.addEventListener("input", (e) => {
   if (e.target.id === "search") { query = e.target.value; $("#found").innerHTML = found(); }
   else if (["qty", "stop", "trigger"].includes(e.target.id)) cost();
   else if (e.target.id === "past") searchPast(e.target.value);
+  else if (e.target.id === "fund") searchFunds(e.target.value);
+  else if (e.target.id === "filter") { filter = e.target.value; const d = library?.datasets?.find((x) => x.id === open.slice(5)); if (d) $("#set-rows").innerHTML = setRows(d); }
 });
 document.addEventListener("submit", async (e) => {
   if (e.target.id !== "login") return;

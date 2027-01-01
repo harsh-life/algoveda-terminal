@@ -9,6 +9,7 @@ import { dataDir } from "../src/terminal/market.ts";
 import { liveNews } from "../src/terminal/live_news.ts";
 import { readBars } from "../src/data/store.ts";
 import { execFile } from "node:child_process";
+import { createClient } from "@supabase/supabase-js";
 import { promisify } from "node:util";
 import { leaders } from "../src/terminal/leaders.ts";
 import { overview } from "../src/terminal/overview.ts";
@@ -70,6 +71,43 @@ function summary() {
     reports: fs.existsSync(path.join(root, "reports")) ? fs.readdirSync(path.join(root, "reports")).filter((f) => f.endsWith(".html")) : [],
     serverTime: new Date().toISOString(),
   };
+}
+
+// ---- jobs asked for from the phone (src/pulse/db/site_jobs.sql) ----
+const PHONE_JOBS = ["refresh", "news", "picks", "learn", "forecast", "daily", "pumps", "paper"];
+let phoneDb = null, phoneJob = null, phoneBusy = false, phoneSaid = "";
+/** Says the computer is on, reports how the phone's job went and starts the next one asked for. */
+async function phoneTick() {
+  if (phoneBusy || !canSync()) return;
+  phoneBusy = true;
+  try {
+    const first = !phoneDb;
+    phoneDb ??= createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    const ok = async (q) => { const { data, error } = await q; if (error) throw new Error(error.message); return data; };
+    const now = () => new Date().toISOString();
+    // left "running" by a dashboard that was closed half way
+    if (first) await ok(phoneDb.from("pc_jobs").update({ status: "failed", note: "The dashboard was closed before it finished", ended_at: now() }).eq("status", "running"));
+    await ok(phoneDb.from("pc_seen").upsert({ id: 1, at: now(), busy: running ? jobs.get(running).label : null }));
+    if (phoneJob) {
+      const job = jobs.get(phoneJob.job);
+      if (job.status === "running") return;
+      const note = job.status === "done" ? null : job.log.trim().split("\n").at(-1)?.slice(0, 200) ?? null;
+      await ok(phoneDb.from("pc_jobs").update({ status: job.status, note, ended_at: now() }).eq("id", phoneJob.id));
+      phoneJob = null;
+    }
+    // asked for while the computer was off, long enough ago to be forgotten about
+    await ok(phoneDb.from("pc_jobs").update({ status: "expired", ended_at: now() }).eq("status", "waiting").lt("asked_at", new Date(Date.now() - 12 * 3600_000).toISOString()));
+    if (running) return;
+    const [next] = await ok(phoneDb.from("pc_jobs").select("id,name").eq("status", "waiting").order("id").limit(1));
+    if (!next || !PHONE_JOBS.includes(next.name)) return;
+    const started = startJob(next.name);
+    if (started.error) return;
+    phoneJob = { id: next.id, job: started.id };
+    await ok(phoneDb.from("pc_jobs").update({ status: "running", started_at: now() }).eq("id", next.id));
+  } catch (e) {
+    // said once, not every fifteen seconds
+    if (e.message !== phoneSaid) console.error(`phone requests: ${(phoneSaid = e.message)}`);
+  } finally { phoneBusy = false; }
 }
 
 // ---- website ----
@@ -413,6 +451,7 @@ http.createServer((req, res) => {
   if (canSync()) {
     setTimeout(sendSnapshot, 60_000);
     setInterval(sendSnapshot, 5 * 60_000);
+    setInterval(phoneTick, 15_000);
   }
   // headlines are gathered every minute while the dashboard runs, whichever page is open
   setInterval(() => { try { liveNews(); } catch (e) { console.error(`news: ${e.message}`); } }, 60_000);

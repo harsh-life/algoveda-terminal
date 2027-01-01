@@ -28,6 +28,8 @@ a{color:inherit;text-decoration:none}a.row{display:block}
 a.row b{display:block;font-weight:500;line-height:1.4;margin:2px 0}
 .tags{font-size:12px;font-weight:500;margin-top:4px;display:flex;gap:10px;flex-wrap:wrap}
 .seg{display:flex;gap:22px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}.tiles button{padding:7px 2px;border-radius:4px;display:flex;flex-direction:column;align-items:center;min-width:0}.tiles b{font-size:10px;font-weight:500;max-width:100%;overflow:hidden;white-space:nowrap}.tiles span{font-size:11px}
+#mover[hidden]{display:none}a.chip{color:var(--accent)}
 .seg{overflow-x:auto}.seg button{color:var(--mute);font-size:14px;padding:10px 0;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;transition:color .2s,border-color .2s}
 .seg button.on{color:var(--text);border-bottom-color:var(--accent);font-weight:500}
 input{width:100%;background:none;border:1px solid var(--line);border-radius:6px;color:var(--text);font:16px Roboto,system-ui,sans-serif;padding:12px;outline:0}
