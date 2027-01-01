@@ -119,7 +119,7 @@ function signOut() {
   news = []; events = []; holidays = []; indices = []; month = picked = query = past = "";
   feed = mood = board = calls = pastRows = null; liveAt = moodAt = callsAt = researchAt = 0; byName = null; tab = "home"; part = "holdings";
   whys.clear(); companies.clear(); navs.clear();
-  library = market = pc = fundHits = null; marketAt = pcAt = 0; fundText = filter = ""; morePart = "map";
+  library = market = pc = fundHits = null; marketAt = pcAt = botAt = 0; bot = null; fundText = filter = ""; morePart = "bot";
   localStorage.removeItem("refresh");
   store("readwrite", (s) => s.clear()).catch(() => {});
   phone?.clear();
@@ -419,6 +419,7 @@ const SCREENS = {
       <div class="${cls(total)}">${gain(total)} (${pct((b.worth / b.start - 1) * 100)}) <span class="mute">${t("all time")}</span></div>
       ${chart("equity", acct.history.map((h) => Number(h.equity)), acct.history.map((h) => `${shortDay(h.day)} · ${money(h.equity)}`), 96, [], seenTab === "home")}
       <div class="stats"><div><span class="label">${t("Today")}</span><b class="${cls(b.today)}">${gain(b.today)}</b></div><div><span class="label">${t("Cash")}</span><b>${money(b.cash)}</b></div>${index("Nifty", "^NSEI", board?.nifty)}${index("Sensex", "^BSESN", board?.sensex)}</div>
+      ${botCard()}
       ${suggestions()}
       ${waiting().length ? `<button class="row" data-go="portfolio:orders"><span><b>${t("{0} orders waiting", waiting().length)}</b><small>${t("They fill by themselves in market hours")}</small></span><span class="mute">›</span></button>` : ""}
       ${b.holdings.filter((h) => serious(h.symbol)).map((h) => `<button class="row" data-stock="${esc(h.symbol)}"><span><b class="neg">⚠ ${esc(h.symbol)}</b><small>${esc(briefly(h.symbol))}</small></span><span class="mute">›</span></button>`).join("")}
@@ -757,6 +758,8 @@ document.addEventListener("click", async (e) => {
   else if (d.news) { newsPart = d.news; render(true); }
   else if (d.ideas) { ideasPart = d.ideas; render(true); }
   else if (d.more) { morePart = d.more; render(true); }
+  else if (d.bot !== undefined) { tab = "more"; morePart = "bot"; render(true); }
+  else if (d.botswitch !== undefined) { b.disabled = true; await rpc("bot_switch", { p_on: !bot?.active }).then(() => loadBot(true), (x) => toast(x.message)); b.disabled = false; }
   else if (d.fund) { open = `*fund:${d.fund}`; redrawExtra(true); }
   else if (d.setId) { open = `*set:${d.setId}`; filter = ""; redrawExtra(true); }
   else if (d.library !== undefined) { library = null; loadLibrary(); render(); }
@@ -887,6 +890,7 @@ let last = Date.now();
 setInterval(() => {
   if (document.hidden || !acct.account || !token) return;
   if (!$("#sheet").hidden) return tick();
+  if (tab === "home" || (tab === "more" && morePart === "bot")) loadBot();
   // every ten seconds in market hours, once a minute otherwise
   if (!drag && (trading() || Date.now() - last > 55000)) { last = Date.now(); reload(); }
 }, 10000);

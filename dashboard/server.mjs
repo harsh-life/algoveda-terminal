@@ -421,11 +421,16 @@ function weakToday() {
   } catch { return []; }
 }
 
-let account = null, accountAt = 0;
+let account = null, accountAt = 0, bot = null;
 async function liveNow() {
   if (Date.now() - accountAt > 30_000) {
     accountAt = Date.now();
     account = hasCloudAccount() ? await cloudView().catch(() => account) : manualView();
+    if (canSync()) { // the automatic trader lives in the online database; this only shows it
+      phoneDb ??= createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { data, error } = await phoneDb.rpc("bot_report");
+      if (!error) bot = data;
+    }
   }
   const groups = [
     ...(account ? [{ name: "your account", note: "A waiting order here fills at the live price while the market is open.", holdings: account.holdings.map((h) => ({ symbol: h.symbol, qty: h.qty, paid: h.paid })), waiting: account.open.map((o) => ({ symbol: o.symbol, qty: o.qty, side: o.side })) }] : []),
@@ -436,7 +441,7 @@ async function liveNow() {
   const quotes = await liveQuotes([...(daytrade?.orders ?? []), ...groups.flatMap((g) => [...g.holdings, ...g.waiting])].map((x) => x.symbol));
   const crash = read("state/crash.json");
   const fresh = crash && Date.now() - Date.parse(crash.asOf) < 6 * 86400_000;
-  return { ...(await marketNow()), groups, quotes, daytrade, weak: weakToday(), crash: fresh ? { third: crash.third, tenth: crash.tenth, next: crash.next ?? [], avoid: crash.avoid ?? [] } : null };
+  return { ...(await marketNow()), groups, quotes, daytrade, bot, weak: weakToday(), crash: fresh ? { third: crash.third, tenth: crash.tenth, next: crash.next ?? [], avoid: crash.avoid ?? [] } : null };
 }
 
 http.createServer((req, res) => {

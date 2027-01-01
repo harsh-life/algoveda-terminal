@@ -179,10 +179,44 @@ function suggestions() {
     ${list(clear.map(priceRow), t("No share on the newest list is free of warnings."))}`;
 }
 
+/* the automatic trader: it runs in the online database and has its own pretend money */
+const RULES = { fall: "Bought after a sharp fall at the open", volume: "Bought a breakout on heavy volume", news: "Sold short on news and heavy volume", weak: "Sold short the weakest at 11:00" };
+const WHY = { "Stop reached": "Stop reached", "End of day": "End of day" };
+let bot = null, botAt = 0;
+function loadBot(now = false) {
+  if (!now && Date.now() - botAt < 14000) return;
+  botAt = Date.now();
+  const mine = session;
+  rpc("bot_status").then((b) => { if (mine !== session) return; bot = b; if (tab === "home" || tab === "more") render(); }, () => { bot = bot || false; if (tab === "more") render(); });
+}
+const gainRs = (v) => `${v > 0 ? "+" : ""}${rs(v, 0)}`;
+const botRow = (x) => `<button class="row" data-stock="${esc(x.symbol)}"><span><b>${esc(x.symbol)}</b><small>${t(RULES[x.rule] ?? x.rule)}<br>${x.qty} × ${rs(x.entry, 2)} → ${rs(x.open ? x.last : x.exit, 2)} · ${x.open ? t("Open, stop {0}", rs(x.stop, 2)) : t(WHY[x.why] ?? x.why)}</small></span><span class="r"><b class="${cls(x.pnl)}">${gainRs(x.pnl)}</b></span></button>`;
+/** One line on Home: how the trader is doing today. */
+function botCard() {
+  loadBot();
+  if (!bot) return "";
+  const open = bot.trades.filter((x) => x.open).length;
+  return `<h2>${t("Auto trader")}</h2><button class="row" data-bot><span><b>${bot.active ? t("{0} open, {1} closed today", open, bot.trades.length - open) : t("Switched off")}</b><small>${t("Practice money. Tap to see every trade.")}</small></span><span class="r"><b class="${cls(bot.today)}">${gainRs(bot.today)}</b></span></button>`;
+}
+function botScreen() {
+  loadBot();
+  if (bot === null) return '<div class="skel gap"></div><div class="skel"></div>';
+  if (!bot) return `<p class="empty">${t("The trader could not be reached. Check the internet.")}</p>`;
+  const open = bot.trades.filter((x) => x.open), done = bot.trades.filter((x) => !x.open);
+  return `<div class="stats gap"><div><span class="label">${t("Balance")}</span><b>${rs(bot.balance, 0)}</b><small class="${cls(bot.balance - bot.start)}">${gainRs(bot.balance - bot.start)}</small></div><div><span class="label">${t("Today")}</span><b class="${cls(bot.today)}">${gainRs(bot.today)}</b></div></div>
+    <div class="set"><span>${t("Trading by itself")}<small>${t("Checks every minute, 9:15 to 3:15, with your computer off")}</small></span><button class="sw ${bot.active ? "on" : ""}" role="switch" aria-checked="${!!bot.active}" aria-label="${t("Trading by itself")}" data-botswitch></button></div>
+    ${bot.note ? `<p class="mute" style="font-size:12px">${esc(bot.note)}${bot.lastRun ? ` · ${ago(bot.lastRun)}` : ""}</p>` : ""}
+    <h2>${t("Open now")}</h2>${list(open.map(botRow), t("Nothing open."))}
+    <h2>${t("Closed today")}</h2>${list(done.map(botRow), t("Nothing closed yet."))}
+    ${bot.rules.length ? `<h2>${t("How each rule has done")}</h2>${bot.rules.map((r) => `<div class="row"><span><b>${t(RULES[r.rule] ?? r.rule)}</b><small>${t("{0} trades, {1} won", r.n, r.won)}${r.benched ? ` · ${t("Losing lately: one trade a day")}` : ""}</small></span><span class="${cls(r.pnl)}">${gainRs(r.pnl)}</span></div>`).join("")}` : ""}
+    ${bot.days.length ? `<h2>${t("Day by day")}</h2>${bot.days.map((d) => `<div class="row"><span>${shortDay(d.day)}</span><span class="${cls(d.pnl)}">${gainRs(d.pnl)}</span></div>`).join("")}` : ""}
+    <p class="mute gap" style="font-size:12px">${t("Pretend money; no order goes to a broker. {0} a trade, and no new trades after losing {1} in a day. Tested on 59 days, none of its rules clearly earned: watch it before trusting it.", rs(bot.perTrade, 0), rs(bot.dayLoss, 0))}</p>`;
+}
+
 /* ---------- market map, funds, data, the computer's jobs ---------- */
-let morePart = "map";
+let morePart = "bot";
 function moreScreen() {
-  return seg("more", [["map", "Market map"], ["funds", "Funds"], ["data", "Data"], ["pc", "Computer"]], morePart) + { map: mapScreen, funds: fundsScreen, data: dataScreen, pc: pcScreen }[morePart]();
+  return seg("more", [["bot", "Auto trader"], ["map", "Map"], ["funds", "Funds"], ["data", "Data"], ["pc", "Computer"]], morePart) + { bot: botScreen, map: mapScreen, funds: fundsScreen, data: dataScreen, pc: pcScreen }[morePart]();
 }
 /** Draws the screen again when something it was waiting for arrives. */
 const arrived = () => { if (tab === "more" && !document.activeElement?.matches("input")) render(); };

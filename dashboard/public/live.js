@@ -61,7 +61,7 @@
       if (tab === "bots") return !own && (g.holdings.length || g.waiting.length);
       return tab === "orders" && !own && g.waiting.length;
     });
-    el.innerHTML = (tab === "day" || tab === "orders" ? dayTest() : "") + shown.map((g) => {
+    el.innerHTML = (tab === "day" || tab === "orders" ? autoTrader() + (tab === "day" ? dayTest() : "") : "") + shown.map((g) => {
       let gain = 0, owned = 0;
       const mine = g.name === "your account";
       const line = (symbol, qty, bought, state, q, sell = false) => {
@@ -87,6 +87,18 @@
         <table><tr><th>Stock</th><th>Shares</th><th>Bought at</th><th>Now</th><th>Today</th><th>Gain</th>${mine ? "<th>Value</th><th>Gain %</th><th></th>" : ""}</tr>${rows}${waiting}</table>${mine && said ? `<p>${esc(said)}</p>` : ""}<p class="mute">${esc(g.note)}</p></div>`;
     }).join("");
     [...el.children].forEach((c, i) => (c.scrollTop = places[i] ?? 0));
+  }
+
+  const RULES = { fall: "Bought after a sharp fall at the open", volume: "Bought a breakout on heavy volume", news: "Sold short on news and heavy volume", weak: "Sold short the weakest at 11:00" };
+  /** The automatic trader in the online database: it trades every minute of the day with its own pretend money. */
+  function autoTrader() {
+    const b = data.bot;
+    if (!b) return "";
+    const rows = b.trades.map((x) => `<tr><td class="sym">${esc(x.symbol)}</td><td>${esc(RULES[x.rule] ?? x.rule)}</td><td>${x.qty}</td><td>${num(x.entry)}</td><td>${num(x.open ? x.last : x.exit)}</td><td>${x.open ? `open, stop ${num(x.stop)}` : esc(x.why)}</td><td class="${cls(x.pnl)}">${inr(x.pnl)}</td></tr>`).join("");
+    return `<div class="card tscroll" style="margin-top:8px"><div class="row" style="justify-content:space-between"><b>Automatic trader, live${b.active ? "" : " (switched off)"}</b><span>Rs ${num(b.balance)} <span class="${cls(b.today)}">${inr(b.today)} today</span></span></div>
+      <p class="mute">${esc(b.note ?? "")}</p>
+      ${rows ? `<table><tr><th>Stock</th><th>Why</th><th>Shares</th><th>In at</th><th>Now / out</th><th>State</th><th>Result</th></tr>${rows}</table>` : "<p>No trade yet today.</p>"}
+      <p class="mute">Pretend money; no order goes to a broker. Runs in the database every minute, so it trades with this computer off. Rs ${num(b.perTrade)} a trade; no new trades after losing Rs ${num(b.dayLoss)} in a day. In 59 days of testing none of its rules clearly earned.</p></div>`;
   }
 
   /** The automatic day-trading test: what was ordered this morning and where each order stands. */
