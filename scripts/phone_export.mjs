@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 process.chdir(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."));
+// the model's score dumps are left behind: the phone writes them again when it next learns
 const OUT = "algoveda-phone.tar.gz";
 
 const history = fs.existsSync("data_history")
@@ -17,7 +18,7 @@ const parts = [".env", "state", "signals", "reports", "data500", "data_bhav", "d
 const kaggle = fs.existsSync(path.join(os.homedir(), ".kaggle")) ? ["-C", os.homedir(), ".kaggle"] : [];
 
 console.log("Packing for the phone. This takes a few minutes.");
-const made = spawnSync("tar", ["--exclude=state/removed", "--exclude=*.lock", "-czf", OUT, ...parts, ...kaggle], { stdio: "inherit" });
+const made = spawnSync("tar", ["--exclude=state/removed", "--exclude=*.lock", "--exclude=signals/ml_scores*.csv", "--exclude=signals/oos_scores*.pkl", "-czf", OUT, ...parts, ...kaggle], { stdio: "inherit" });
 if (made.status !== 0) { console.log("That did not work."); process.exit(1); }
 console.log(`\nMade ${path.resolve(OUT)} (${Math.round(fs.statSync(OUT).size / 1e6)} MB).`);
 console.log("1. Copy it to your phone by USB cable.\n2. In the app: Settings, Computer on this phone, Bring data from your PC.\n3. Delete the file from the phone and from here: it holds your keys.");
