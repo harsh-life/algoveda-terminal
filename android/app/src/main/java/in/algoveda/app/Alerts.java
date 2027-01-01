@@ -181,6 +181,7 @@ final class Alerts {
 
         Db(Context c) throws Exception {
             SharedPreferences p = store(c);
+            long who = p.getLong("who", 0);
             url = p.getString("url", "");
             key = p.getString("key", "");
             String kept = p.getString("access", null);
@@ -194,6 +195,11 @@ final class Alerts {
             // the refresh token works once: the new one is written down before anything else
             p.edit().putString("refresh", a.getString("refresh_token")).putString("access", token)
                     .putLong("until", System.currentTimeMillis() + (a.optLong("expires_in", 3600) - 120) * 1000).commit();
+            // signed out while the answer was on its way: nothing of it is kept
+            if (p.getLong("who", 0) != who) {
+                p.edit().remove("refresh").remove("access").commit();
+                throw new Exception("signed out");
+            }
         }
 
         JSONArray rows(String path) throws Exception {
@@ -249,6 +255,17 @@ final class Alerts {
     private static void look(Context c, JSONObject s, Db db) throws Exception {
         SharedPreferences p = store(c);
         SharedPreferences.Editor save = p.edit();
+        long who = p.getLong("who", 0);
+        try {
+            announce(c, s, db, p, save);
+        } finally {
+            // what has been announced is written down even when a later question fails, so that it is not said again;
+            // not after a sign-out, which would put one account's notes into the next one's
+            if (p.getLong("who", 0) == who && signedIn(c)) save.apply();
+        }
+    }
+
+    private static void announce(Context c, JSONObject s, Db db, SharedPreferences p, SharedPreferences.Editor save) throws Exception {
         boolean hi = hindi(c);
         TimeZone ist = TimeZone.getTimeZone("Asia/Kolkata");
         String today = format("yyyy-MM-dd", ist);
@@ -440,6 +457,5 @@ final class Alerts {
                 save.putString("listsDay", day);
             }
         }
-        save.apply();
     }
 }

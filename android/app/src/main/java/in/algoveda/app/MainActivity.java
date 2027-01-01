@@ -165,7 +165,7 @@ public class MainActivity extends Activity {
     private class Bridge {
         @JavascriptInterface
         public void setSession(String url, String key, String refresh) {
-            Alerts.store(MainActivity.this).edit().clear().putString("url", url).putString("key", key).putString("refresh", refresh).commit();
+            Alerts.store(MainActivity.this).edit().clear().putString("url", url).putString("key", key).putString("refresh", refresh).putLong("who", System.currentTimeMillis()).commit();
         }
 
         @JavascriptInterface

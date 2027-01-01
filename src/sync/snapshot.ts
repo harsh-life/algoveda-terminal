@@ -92,6 +92,17 @@ function modelPicks() {
   return { asOf: movers?.asOf ?? forecast?.asOf, rise: symbols(movers?.picks), opening: symbols(forecast?.byGap), fall: (crash?.next ?? []).slice(0, 10) };
 }
 
+/** The models' warnings, as the dashboard tags them: symbols only. */
+export function modelWarnings() {
+  const text = (file: string) => { try { return fs.readFileSync(file, "utf8"); } catch { return ""; } };
+  let crash: { asOf?: string; third?: string[]; tenth?: string[]; avoid?: string[]; next?: string[] } = {};
+  try { crash = JSON.parse(text("state/crash.json")); } catch { /* not worked out yet */ }
+  // this morning's list of shares expected to fall, kept by the morning job: one row a share, day first
+  const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  const weak = [...new Set(text("state/morning_record.csv").split(/\r?\n/).map((l) => l.split(",")).filter((r) => r[0] === today).map((r) => r[3]!))];
+  return { asOf: crash.asOf, third: crash.third ?? [], tenth: crash.tenth ?? [], avoid: crash.avoid ?? [], next: crash.next ?? [], weak, weakDay: today };
+}
+
 export async function pushSnapshot() {
   if (!canSync()) throw new Error("Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SITE_USERNAME and SITE_PASSWORD (12 characters or more) in .env.");
   const news = liveNews();
@@ -102,6 +113,7 @@ export async function pushSnapshot() {
     stocks: stockTable(),
     intel: await intel(),
     risky: riskyShares(),
+    warnings: modelWarnings(),
     // the Learn page: sent with the rest, so that our own findings are only readable after signing in
     learn: { lessons: LESSONS, note: HOW_TO_READ },
     holidays: await holidays().catch(() => []),
